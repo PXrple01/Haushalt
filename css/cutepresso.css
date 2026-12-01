@@ -32,8 +32,21 @@
 html[data-motion="reduced"] .cp-t { animation: none !important; }
 
 /* ---------- Spielbereich ---------- */
-.cp-play { display: flex; flex-direction: column; gap: 12px; }
-.cp-top { display: flex; justify-content: space-between; align-items: center; font-weight: 800; color: var(--ink-soft); }
+.cp-play { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.cp-play > .cp-buddy, .cp-play > .cp-top, .cp-play > [data-slot="opp"] { flex: none; }
+/* Bisherige Versuche: füllen den freien Platz, scrollen in sich, neueste unten (ältere wandern nach oben weg) */
+.cp-hist { flex: 1 1 auto; min-height: 60px; overflow-y: auto; overscroll-behavior: contain; justify-content: flex-start; padding: 4px 2px;
+  scrollbar-width: none; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18px); mask-image: linear-gradient(to bottom, transparent 0, #000 18px); }
+.cp-hist::-webkit-scrollbar { display: none; }
+.cp-hist > .cp-row:first-child { margin-top: auto; }
+.cp-hist-empty { margin: auto; color: var(--ink-faint); font-size: var(--fs-s); text-align: center; }
+/* Eingabe direkt über der Tastatur */
+.cp-bottom { flex: none; display: flex; flex-direction: column; gap: 10px; padding-top: 8px; border-top: 2px dashed var(--line); }
+.cp-inbox { gap: 4px; }
+.cp-try { margin: 0; font-size: var(--fs-xs); font-weight: 800; color: var(--ink-soft); }
+.cp-giveup { margin-left: auto; }
+.cp-top { gap: 12px; }
+.cp-top { display: flex; align-items: center; font-weight: 800; color: var(--ink-soft); }
 .cp-clock { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
 .cp-clock b { font-size: 1.15rem; color: var(--ink); }
 .cp-actions { display: flex; justify-content: center; }

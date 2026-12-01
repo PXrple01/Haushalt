@@ -179,20 +179,23 @@ export function play(root, sid) {
       <div class="cp-top">
         <span class="cp-round">${st.day ? 'Tages-Redewendung' : `Runde ${r + 1}/${st.rounds}`}</span>
         <span class="cp-clock" aria-label="Zeit">${icon('star')}<b>0:00</b></span>
+        <button class="btn quiet small cp-giveup" type="button" data-a="giveup">${icon('flag')}<span>Aufgeben</span></button>
       </div>
       <div data-slot="opp"></div>
-      <div class="cp-board" data-slot="board"></div>
-      <div class="kb cp-kb" data-slot="kb"></div>
-      <div class="cp-actions"><button class="btn quiet small" type="button" data-a="giveup">${icon('flag')}<span>Aufgeben</span></button></div>`;
+      <div class="cp-board cp-hist" data-slot="board" aria-label="Bisherige Versuche"></div>
+      <div class="cp-bottom">
+        <div class="cp-board cp-inbox" data-slot="in"></div>
+        <div class="kb cp-kb" data-slot="kb"></div>
+      </div>`;
     const buddy = mascotBox(q);
     box.prepend(buddy);
-    if (remote) box.append(reactionBar(sid));
-    Object.assign(el, { box, buddy, board: box.querySelector('[data-slot="board"]'), kb: box.querySelector('[data-slot="kb"]'), opp: box.querySelector('[data-slot="opp"]'), clock: box.querySelector('.cp-clock b') });
+    if (remote) box.querySelector('.cp-bottom').append(reactionBar(sid));
+    Object.assign(el, { box, buddy, board: box.querySelector('[data-slot="board"]'), inbox: box.querySelector('[data-slot="in"]'), kb: box.querySelector('[data-slot="kb"]'), opp: box.querySelector('[data-slot="opp"]'), clock: box.querySelector('.cp-clock b') });
     el.kb.addEventListener('click', (e) => {
       const b = e.target.closest('[data-k]');
       if (b) press(b.dataset.k);
     });
-    el.board.addEventListener('click', (e) => {
+    el.inbox.addEventListener('click', (e) => {
       const t = e.target.closest('.cp-row.in .cp-t');
       if (!t) return;
       draft.pos = Number(t.dataset.k); sfx.tap(); paintInput();
@@ -214,18 +217,22 @@ export function play(root, sid) {
     const ans = st.list[r].words;
     const key = `${q}:${r}`;
     const before = shownRows[key] ?? pr.rows.length;
+    // Alte Versuche stehen oben und rutschen nach oben weg; die Eingabe bleibt direkt über der Tastatur
     let html = '';
     pr.guesses.forEach((g, i) => { html += rowHTML(splitLike(g, ans), pr.rows[i], { flip: animate && motionOK() && i >= before }); });
-    if (pr.status === 'playing') html += rowHTML(splitLike(draft.cur, ans), null, { cls: 'in', cursor: draft.pos });
-    for (let i = pr.guesses.length + (pr.status === 'playing' ? 1 : 0); i < MAX; i++) html += rowHTML(blankWords(ans), null, { cls: 'empty' });
-    el.board.innerHTML = html;
+    el.board.innerHTML = html || '<p class="cp-hist-empty">Deine Versuche erscheinen hier – die neuesten unten.</p>';
+    el.inbox.innerHTML = pr.status === 'playing'
+      ? `<p class="cp-try">Versuch ${pr.guesses.length + 1} von ${MAX}</p>${rowHTML(splitLike(draft.cur, ans), null, { cls: 'in', cursor: draft.pos })}`
+      : '';
+    const grew = pr.rows.length > before;
+    el.board.scrollTo({ top: el.board.scrollHeight, behavior: grew && motionOK() ? 'smooth' : 'auto' });
     shownRows[key] = pr.rows.length;
     paintInput();
     paintKeys(pr);
   }
   // Eingabezeile: die Buchstaben stehen im Entwurf an fester Stelle (Lücken möglich)
   function paintInput() {
-    const tiles = el.board?.querySelectorAll('.cp-row.in .cp-t');
+    const tiles = el.inbox?.querySelectorAll('.cp-row.in .cp-t');
     if (!tiles?.length) return;
     tiles.forEach((t, i) => {
       const c = draft.cur[i] || '';
@@ -260,7 +267,7 @@ export function play(root, sid) {
       const any = draft.cur.findIndex((c) => !c);
       draft.pos = next >= 0 ? next : any >= 0 ? any : Math.min(draft.pos + 1, n - 1);
       if (Math.random() < .04) say(el.buddy, 'type', 'happy', a.p);
-      const t = el.board.querySelector(`.cp-row.in .cp-t[data-k="${draft.cur.lastIndexOf(k)}"]`);
+      const t = el.inbox.querySelector(`.cp-row.in .cp-t[data-k="${draft.cur.lastIndexOf(k)}"]`);
       if (t && motionOK()) t.animate([{ transform: 'scale(1.18)' }, { transform: 'none' }], { duration: 140 });
     } else if (k === 'Left') draft.pos = Math.max(0, draft.pos - 1);
     else if (k === 'Right') draft.pos = Math.min(n - 1, draft.pos + 1);
@@ -271,7 +278,7 @@ export function play(root, sid) {
   function submit(q, r) {
     const ans = st.list[r].words;
     const gap = draft.cur.findIndex((c) => !c);
-    const row = el.board.querySelector('.cp-row.in');
+    const row = el.inbox.querySelector('.cp-row.in');
     const nope = (msg) => { toast(msg, { key: 'game', icon: 'info' }); sfx.bad(); if (row && motionOK()) shake(row, 6); };
     if (gap >= 0) { draft.pos = gap; paintInput(); return nope('Da fehlen noch Buchstaben! 🥺'); }
     const g = draft.cur.join('');
@@ -426,17 +433,24 @@ export function play(root, sid) {
 
   // ---------- Kachelgröße ----------
   function fit() {
-    const b = body.querySelector('.cp-board');
-    if (!b) return;
+    const boards = [...body.querySelectorAll('.cp-board')];
+    if (!boards.length) return;
     const a = active();
     const ans = st.list[Math.min(a.r, st.rounds - 1)]?.words || [];
-    const W = b.clientWidth || 340;
+    const W = (boards.at(-1).clientWidth || 340) - 4;
     const L = ans.join('').length, n = ans.length;
     let size = Math.floor((W - (L - n) * 3 - (n - 1) * 12) / Math.max(L, 1));
     let wrap = false;
     if (size < 24) { wrap = true; const mw = Math.max(...ans.map((w) => w.length)); size = Math.min(34, Math.floor((W - (mw - 1) * 3) / mw)); }
-    b.style.setProperty('--cp-t', Math.min(size, 46) + 'px');
-    b.classList.toggle('wrap', wrap);
+    for (const b of boards) { b.style.setProperty('--cp-t', Math.min(size, 46) + 'px'); b.classList.toggle('wrap', wrap); }
+    // Spielfläche genau so hoch wie der Bildschirm: Versuche scrollen in sich, Eingabe + Tastatur bleiben unten
+    const play = body.querySelector('.cp-play');
+    if (play) {
+      const top = play.getBoundingClientRect().top + scrollY;
+      const vh = window.visualViewport?.height || innerHeight;
+      play.style.height = Math.max(420, vh - top - 10) + 'px';
+      el.board?.scrollTo({ top: el.board.scrollHeight });
+    }
   }
   const onResize = () => fit();
   addEventListener('resize', onResize);
