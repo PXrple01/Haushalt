@@ -7,8 +7,9 @@ import * as draw from './draw/logic.js';
 import * as ships from './ships/logic.js';
 import * as escape from './escape/logic.js';
 import * as krimi from './krimi/logic.js';
+import * as cutepresso from './cutepresso/logic.js';
 
-export const LOGIC = { hangman, whoami, number, mime, draw, ships, escape, krimi };
+export const LOGIC = { hangman, whoami, number, mime, draw, ships, escape, krimi, cutepresso };
 
 export const VIEW = {
   hangman: () => import('./hangman/view.js'),
@@ -19,6 +20,7 @@ export const VIEW = {
   ships: () => import('./ships/view.js'),
   escape: () => import('./escape/view.js'),
   krimi: () => import('./krimi/view.js'),
+  cutepresso: () => import('./cutepresso/view.js'),
 };
 
 // Spielstand einer gespeicherten Partie berechnen

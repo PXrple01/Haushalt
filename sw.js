@@ -1,13 +1,14 @@
 // Offline-Start für die Kicherkiste.
 // Immer zuerst aus dem Netz laden (neue Versionen kommen sofort an). Ohne Netz startet die zuletzt gespeicherte Version.
 // Die Dateiliste wird mit `node tests/update-sw.mjs` neu erzeugt (Version hochzählen bei jeder Veröffentlichung).
-const CACHE = 'kicherkiste-v8';
+const CACHE = 'kicherkiste-v9';
 const FILES = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./css/base.css",
   "./css/components.css",
+  "./css/cutepresso.css",
   "./css/escape.css",
   "./css/fonts.css",
   "./css/games.css",
@@ -39,11 +40,14 @@ const FILES = [
   "./js/data/levels.js",
   "./js/data/questions-more.js",
   "./js/data/questions.js",
+  "./js/data/redewendungen.js",
   "./js/data/terms-more.js",
   "./js/data/terms.js",
   "./js/data/words-more.js",
   "./js/data/words.js",
   "./js/games/common.js",
+  "./js/games/cutepresso/logic.js",
+  "./js/games/cutepresso/view.js",
   "./js/games/draw/canvas.js",
   "./js/games/draw/logic.js",
   "./js/games/draw/view.js",

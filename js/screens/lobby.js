@@ -59,6 +59,14 @@ export function mount(root) {
       <div data-slot="link"></div>
     </div>
     <div data-slot="resume" style="--i:3"></div>
+    <button class="toy cute" type="button" data-game="cutepresso" style="--i:3">
+      <span class="t-text">
+        <span class="t-badge">Neu – Redewendungs-Rätsel</span>
+        <span class="t-title">${GAMES.cutepresso.title}</span>
+        <span class="t-sub">${GAMES.cutepresso.sub}</span>
+      </span>
+      <span class="cute-tiles" aria-hidden="true"><span><i class="g">H</i><i class="y">A</i><i class="g">L</i><i class="p">S</i></span><span><i class="x">Ü</i><i class="g">B</i><i class="p">E</i><i class="g">R</i></span><span><i class="g">K</i><i class="y">O</i><i class="g">P</i><i class="g">F</i></span></span>
+    </button>
     <button class="toy escape" type="button" data-game="escape" style="--i:3">
       <span class="t-text">
         <span class="t-badge">Neu – zu zweit mit zwei Handys</span>

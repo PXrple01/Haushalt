@@ -7,6 +7,8 @@ import * as SH from '../js/games/ships/logic.js';
 import * as MI from '../js/games/mime/logic.js';
 import * as ES from '../js/games/escape/logic.js';
 import * as KR from '../js/games/krimi/logic.js';
+import * as CP from '../js/games/cutepresso/logic.js';
+import { PHRASES } from '../js/data/redewendungen.js';
 import { PUZZLES, hintsFor, wireAnswer } from '../js/games/escape/puzzles.js';
 import { THEMES } from '../js/games/escape/themes.js';
 import { SYMBOLS, COLORS } from '../js/games/escape/symbols.js';
@@ -374,6 +376,64 @@ test('Fragekarten: gültig', () => {
     for (let n = 1; n <= 100; n++) { const r = c.test(n); assert.equal(typeof r, 'boolean', c.id); if (r) yes++; }
     assert.ok(yes > 0 && yes < 100, `Karte ${c.id} streicht nichts`);
   }
+});
+
+// ---------------- Cutepresso ----------------
+test('Cutepresso: Farben grün/gelb/lila/grau stimmen', () => {
+  const sc = (g, a) => CP.score(g.split(' ').map((w) => [...w]), a.split(' ').map((w) => [...w])).map((w) => w.join('')).join(' ');
+  assert.equal(sc('ABC CAX', 'CAT ABZ'), 'ypy xyx');
+  assert.equal(sc('HALS UBER', 'HALS UBER'), 'gggg gggg');
+  assert.equal(sc('EEEE EEEE', 'HALS UBER'), 'xxxx xxgx');   // nur ein E in der Lösung
+  assert.equal(sc('SLAH REBU', 'HALS UBER'), 'yyyy yyyy');
+  assert.equal(CP.norm('beißen'), 'BEISSEN');
+});
+
+test('Cutepresso: Pool, Tagesrätsel, Runden', () => {
+  assert.ok(PHRASES.length >= 300);
+  assert.equal(new Set(PHRASES.map((x) => x.p.toLowerCase())).size, PHRASES.length);
+  assert.ok(PHRASES.every((x) => x.p && x.m && /^[A-ZÄÖÜ ]+$/.test(CP.norm(x.p))));
+  for (const l of ['leicht', 'mittel', 'schwer']) assert.ok(PHRASES.filter((x) => CP.levelOf(x.p) === l).length >= 60, l);
+  // Tagesrätsel: gleich für beide, verschieden an aufeinanderfolgenden Tagen
+  const N = PHRASES.length;
+  const days = Array.from({ length: N }, (_, i) => CP.dailyIndex(CP.dayKey(new Date(1970, 0, 1 + 60 * N + i))));  // ein voller Durchgang
+  assert.equal(new Set(days).size, PHRASES.length);
+  const five = CP.phrasesFor({ seed: 'x', rounds: 5, level: 'schwer' });
+  assert.equal(five.length, 5); assert.equal(new Set(five).size, 5);
+  assert.ok(five.every((i) => CP.levelOf(PHRASES[i].p) === 'schwer'));
+  assert.deepEqual(CP.phrasesFor({ seed: 'x', rounds: 5, level: 'schwer' }), five);
+});
+
+test('Cutepresso: Duell – schneller gewinnt, 6 Fehlversuche verlieren', () => {
+  let n = 0;
+  const ev = (by, ty, d, t) => ({ id: 'e' + ++n, n, by, ty, d, t });
+  const meta = { id: 'cp1', mode: 'remote' };
+  const evs = [ev('jos', 'setup', { seed: 's', rounds: 3, level: 'leicht', first: 'jos' }, 0)];
+  let st = CP.reduce(meta, evs);
+  const sol = (r) => st.list[r].words.join('');
+  const wrong = (r) => 'E'.repeat(sol(r).length);
+  // Runde 1: beide lösen, Johann schneller
+  evs.push(ev('jos', 'start', { r: 0 }, 1000), ev('joh', 'start', { r: 0 }, 5000));
+  evs.push(ev('jos', 'guess', { r: 0, g: sol(0) }, 40000), ev('joh', 'guess', { r: 0, g: wrong(0) }, 9000), ev('joh', 'guess', { r: 0, g: sol(0) }, 20000));
+  st = CP.reduce(meta, evs);
+  assert.equal(st.results[0], 'joh');
+  // Runde 2: Baby löst, Johann scheitert nach 6 Versuchen
+  evs.push(ev('jos', 'start', { r: 1 }, 50000), ev('jos', 'guess', { r: 1, g: sol(1) }, 90000));
+  evs.push(ev('joh', 'start', { r: 1 }, 50000));
+  for (let i = 0; i < 6; i++) evs.push(ev('joh', 'guess', { r: 1, g: wrong(1) }, 51000 + i));
+  evs.push(ev('joh', 'guess', { r: 1, g: sol(1) }, 60000)); // zu spät, wird ignoriert
+  st = CP.reduce(meta, evs);
+  assert.equal(st.pl.joh[1].status, 'lost'); assert.equal(st.pl.joh[1].guesses.length, 6);
+  assert.equal(st.results[1], 'jos');
+  // falsche Länge und falsche Runde werden ignoriert
+  evs.push(ev('jos', 'guess', { r: 2, g: 'ABC' }, 1), ev('jos', 'guess', { r: 0, g: sol(0) }, 1));
+  // Runde 3: beide geben auf → unentschieden, Gesamt 1:1 → unentschieden
+  evs.push(ev('jos', 'giveup', { r: 2 }, 100000), ev('joh', 'giveup', { r: 2 }, 100000));
+  st = CP.reduce(meta, evs);
+  assert.equal(st.results[2], 'draw'); assert.equal(st.phase, 'end'); assert.equal(st.winner, 'draw');
+  // Nebeneinander: Reihenfolge wechselt jede Runde
+  const c = CP.reduce({ id: 'cp2', mode: 'couch' }, [ev('jos', 'setup', { seed: 't', rounds: 3, level: 'mittel', first: 'joh' }, 0)]);
+  assert.deepEqual(CP.couchTurn(c), { r: 0, p: 'joh' });
+  assert.deepEqual(CP.orderOf(c, 1), ['jos', 'joh']);
 });
 
 // ---------------- Krimi für zwei ----------------

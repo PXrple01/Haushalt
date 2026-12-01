@@ -4,6 +4,7 @@ Spiele für zwei – mit Baby-Design (Einhorn Kiki) und Lila-Design (Katze Kuro)
 
 - **Krimi für zwei** – zwei Fälle, beide blutig (ab 16), beide mit zwei Handys. Fall 1 „Blutnacht im Hotel Edelweiß“: ein eingeschneites Berghotel, ein Toter im Weinkeller, acht Verdächtige. Jeder hat seine **eigene Akte**, die Uhr läuft für beide von 23 bis 6 Uhr. Durchsuchen, verhören, Beweise vorhalten, funken, rote Fäden ziehen – und am Ende **gemeinsam** die Anklage unterschreiben. Lang, schwer und blutig (ab 16). Fall 2 „Seid ihr alle da?“: ein Escape-Krimi im ausgebrannten Wiener Puppentheater – ein mörderischer Kasperl, fünf neue Zwei-Handy-Rätsel, Blut statt Leben, Entscheidungen über Leben und Tod, mehrere Enden (ca. 45–60 Minuten).
 - **Escape-Abenteuer** – zusammen statt gegeneinander: 7 Geschichten (z. B. „Flucht aus dem Regenbogenschloss“), je 4 Räume. Einer ist an den **Händen**, der andere hat das **Wissen** – nur wer redet, kommt raus. Braucht zwei Handys.
+- **Cutepresso** – erratet eine deutsche Redewendung in 6 Versuchen (grün = richtig, gelb = im Wort, lila = in einem anderen Wort). Runden-Duell oder Redewendung des Tages, 335 Redewendungen mit Bedeutung, süßes Maskottchen mit Sprüchen.
 - **Galgenmännchen**, **Wer bin ich?**, **Zahl erraten** (1–100)
 - **Kritzelspiel** (einer zeichnet, einer rät) und **Pantomime** (einer stellt dar, einer rät)
 - **Herzchen versenken** – Einhörner, Wolken und Katzen verstecken und finden, mit Einhorn-Bombe. Wahlweise **kurvig**: Regenbogen-Bogen, Seeschlange (S) und Raupe (L) – kniffliger!
