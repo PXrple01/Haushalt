@@ -24,15 +24,16 @@ Danach startet die Kicherkiste wie eine App – im Modus „Nebeneinander“ sog
 2. **Modus wählen:**
    - **Nebeneinander:** ein Handy reicht. Geheimes wird mit Sichtschutz eingegeben („Gib das Handy an …“), Fragen sagt ihr euch laut.
    - **Weit weg:** jeder spielt am eigenen Handy, live verbunden. Beim ersten Mal auf **beiden** Handys denselben Code eingeben (z. B. ein Wort, das nur ihr kennt).
-3. Spiel antippen, loslegen. Die **Duell-Bilanz** zählt mit, wer wie oft gewonnen hat.
+3. Spiel antippen, loslegen. Die **Duell-Bilanz** zählt mit, wer wie oft gewonnen hat (Stand auch oben unter der Begrüßung).
+4. **Abenteuer:** Escape-Abenteuer und Krimi für zwei wohnen hinter der Tür am Ende der Lobby – getrennt von den schnellen Minispielen.
 
 ## Escape-Abenteuer in Kürze
-- Auf beiden Handys denselben Code eingeben (Weit weg), dann eine Geschichte antippen und **Abenteuer starten**. Das andere Handy bekommt eine Einladung.
+- Auf beiden Handys denselben Code eingeben (Weit weg), in der Lobby die Tür **Abenteuer** öffnen, dann eine Geschichte antippen und **Abenteuer starten**. Das andere Handy bekommt eine Einladung.
 - Stufen: **Gemütlich** (ohne Zeit), **Normal** (25 Minuten), **Knifflig** (15 Minuten, schwerere Rätsel). Fehler kosten 20 Sekunden, ein Tipp 1 Minute.
 - Die Rätsel werden jedes Mal neu gemischt – jede Geschichte kann man immer wieder spielen. Am Ende gibt es bis zu 3 Sterne und einen Rekord pro Geschichte.
 
 ## Krimi für zwei in Kürze
-- Auf beiden Handys denselben Code eingeben (Weit weg), **Krimi für zwei** antippen, Schwierigkeit und Spurensicherung wählen, **Ermittlung beginnen**. Das andere Handy bekommt eine Einladung.
+- Auf beiden Handys denselben Code eingeben (Weit weg), Tür **Abenteuer** öffnen, **Krimi für zwei** antippen, Schwierigkeit und Spurensicherung wählen, **Ermittlung beginnen**. Das andere Handy bekommt eine Einladung.
 - **Eine Uhr für beide:** 23 bis 6 Uhr (Chefinspektoren: ab 23:30). Laufen, Durchsuchen, Verhören, Funken und Tipps kosten Minuten – egal, wer es macht. Wer die **Spurensicherung** ist, durchsucht schneller; der andere verhört schneller.
 - **Getrennte Akten:** Was du findest, sieht nur dein Handy. Erzählt euch alles – oder hängt Spuren an die gemeinsame **Ermittlungstafel** (Nadeln sind begrenzt). Zwei passende Spuren mit einem **roten Faden** verbinden ergibt eine **Erkenntnis**.
 - **Verhöre:** Fragen stellen, Beweise vorhalten, Fingerabdrücke nehmen. Zwei Personen gleichzeitig getrennt verhören oder eine zu zweit – dann geht manchmal mehr.

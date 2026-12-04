@@ -9,7 +9,7 @@ import { sheet, toast, confirmBox, announce } from '../../core/ui.js';
 import { motionOK } from '../../core/theme.js';
 import { burst, ring, celebrate, stamp, flash } from '../../core/fx.js';
 import { sfx, haptic } from '../../core/sound.js';
-import { nav } from '../../core/router.js';
+import { nav, goBack } from '../../core/router.js';
 import { netState } from '../../core/net.js';
 import { createSession, addEvent, getSession } from '../../core/sync.js';
 import { shell, whoSeg, resolveWho, radioCards, partnerNote, resultCard } from '../common.js';
@@ -121,7 +121,7 @@ export function setup(root) {
     if (!code) {
       linkEl.innerHTML = `<div class="panel link-card es-link">
         <label class="label" for="es-code">Erst verbinden: euer gemeinsamer Code</label>
-        <div class="row"><input id="es-code" class="field grow" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" placeholder="z. B. einhorn42">
+        <div class="row"><input id="es-code" class="field grow" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" placeholder="einhorn42">
         <button class="btn primary" type="button" data-a="code">${icon('link')}<span>Verbinden</span></button></div>
         <p class="hint">Gebt auf beiden Handys denselben Code ein – ein Wort, das nur ihr kennt.</p></div>`;
       return;
@@ -597,7 +597,7 @@ export function play(root, sid) {
     clearInterval(iv);
     timeupEl?.remove(); timeupEl = null;
     if (st.aborted) {
-      body.replaceChildren(resultCard({ title: 'Abenteuer beendet', sad: true, lines: [`${esc(nameOf(st.abortBy))} hat das Abenteuer beendet.`], onRematch: () => nav('#/neu/escape'), rematchLabel: 'Neues Abenteuer' }));
+      body.replaceChildren(resultCard({ title: 'Abenteuer beendet', sad: true, lines: [`${esc(nameOf(st.abortBy))} hat das Abenteuer beendet.`], onRematch: () => nav('#/neu/escape'), rematchLabel: 'Neues Abenteuer', game: 'escape' }));
       return;
     }
     const won = st.won;
@@ -623,7 +623,7 @@ export function play(root, sid) {
       <div class="es-end-acts">
         <button class="btn primary big block" type="button" data-a="again">${icon('refresh')}<span>Nochmal – neue Rätsel</span></button>
         <button class="btn block" type="button" data-a="other">${icon('sparkle')}<span>Andere Geschichte</span></button>
-        <button class="btn quiet block" type="button" data-a="home">${icon('home')}<span>Zur Lobby</span></button>
+        <button class="btn quiet block" type="button" data-a="home">${icon('home')}<span>Zu den Abenteuern</span></button>
       </div>`;
     body.replaceChildren(view);
     view.addEventListener('click', (e) => {
@@ -633,7 +633,7 @@ export function play(root, sid) {
         const id = createSession('escape', 'remote', { theme: th.id, diff: st.diff, seed: uid(8), first: other(st.first) });
         nav('#/spiel/' + id, { replace: true });
       } else if (a === 'other') nav('#/neu/escape');
-      else if (a === 'home') nav('#/lobby');
+      else if (a === 'home') goBack('#/abenteuer');
     });
     if (!animated || !motionOK()) { view.classList.add('still'); return; }
     // Statistik zählt hoch (Zeit in Sekunden, sonst ganze Zahlen)

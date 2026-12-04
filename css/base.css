@@ -68,6 +68,7 @@ a { color: inherit; }
 /* ---------- Ebenen ---------- */
 #scene { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 #app { position: relative; z-index: 1; min-height: 100vh; min-height: 100dvh; }
+#app:focus { outline: none; } /* Fokus-Anker nach Seitenwechsel, kein Bedienelement */
 #layer { position: relative; z-index: 40; }
 #toasts {
   position: fixed; left: 0; right: 0; top: calc(var(--safe-t) + 10px); z-index: 70;
@@ -119,10 +120,13 @@ a { color: inherit; }
 .ic { width: 1.25em; height: 1.25em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .ic.fill { fill: currentColor; stroke: none; }
 
-/* Bildschirm-Wechsel über View Transitions (wo unterstützt) */
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: 260ms; }
-html.vt-theme::view-transition-old(root), html.vt-theme::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
-html.vt-theme::view-transition-new(root) { z-index: 2; }
+/* Bildschirm-Wechsel über View Transitions (wo unterstützt). Der Router setzt vt-open/close/expand/shrink
+   und animiert nur eine Maske (clip-path) – keine Überblendung, also nie zwei Seiten übereinander. */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 240ms; }
+html:is(.vt-theme, .vt-open, .vt-close, .vt-expand, .vt-shrink)::view-transition-old(root),
+html:is(.vt-theme, .vt-open, .vt-close, .vt-expand, .vt-shrink)::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+html:is(.vt-theme, .vt-open, .vt-expand)::view-transition-new(root) { z-index: 2; }
+html:is(.vt-close, .vt-shrink)::view-transition-old(root) { z-index: 2; }
 
 /* ---------- Ruhige Bewegung ---------- */
 html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after {

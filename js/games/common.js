@@ -10,10 +10,10 @@ import { segmented, sheet, confirmBox } from '../core/ui.js';
 import { currentTheme, motionOK } from '../core/theme.js';
 import { burst, celebrate, stamp } from '../core/fx.js';
 import { sfx, haptic } from '../core/sound.js';
-import { nav } from '../core/router.js';
+import { nav, goBack } from '../core/router.js';
 import { addEvent, getSession, sendFx } from '../core/sync.js';
 import { netState } from '../core/net.js';
-import { GAMES } from './info.js';
+import { GAMES, homeOf, homeLabel } from './info.js';
 
 export const modeOf = (sid) => (sid ? getSession(sid)?.meta.mode : prefs.get('mode')) || 'couch';
 
@@ -23,7 +23,7 @@ export function shell({ root, game, sid, rules = [], mode: forced }) {
   const s = h('section', { class: `screen game g-${game}`, dataset: { mode } });
   s.innerHTML = `
     <header class="g-top">
-      <button class="iconbtn" type="button" data-a="back" aria-label="Zur Lobby">${icon('back')}</button>
+      <button class="iconbtn" type="button" data-a="back" aria-label="${homeLabel(game)}">${icon('back')}</button>
       <div class="g-head"><h1 class="g-title">${esc(GAMES[game].title)}</h1><p class="g-sub" data-slot="sub"></p></div>
       <button class="iconbtn" type="button" data-a="menu" aria-label="Regeln und Menü">${icon('question')}</button>
     </header>
@@ -34,11 +34,17 @@ export function shell({ root, game, sid, rules = [], mode: forced }) {
     if (mode !== 'remote') { sub.innerHTML = `${icon('sofa')}<span>Nebeneinander</span>`; return; }
     const n = netState();
     const on_ = n.status === 'online' && n.partner;
-    sub.innerHTML = `<span class="dot ${on_ ? 'on' : n.status === 'online' || n.status === 'connecting' ? 'wait' : 'off'}"></span><span>${on_ ? `${nameOf(other(me.get()))} ist da` : n.status === 'online' ? `${nameOf(other(me.get()))} ist nicht online` : n.status === 'connecting' ? 'Verbinde …' : 'Offline'}</span>`;
+    const text = !prefs.get('code') ? 'Noch kein Code'
+      : on_ ? `${nameOf(other(me.get()))} ist da`
+      : n.status === 'online' ? `${nameOf(other(me.get()))} ist nicht online`
+      : n.status === 'connecting' ? 'Verbinde …' : 'Keine Verbindung';
+    sub.innerHTML = `<span class="dot ${on_ ? 'on' : n.status === 'online' || n.status === 'connecting' ? 'wait' : 'off'}"></span><span>${text}</span>`;
   };
   renderSub();
-  const off = on('net', renderSub);
-  s.querySelector('[data-a="back"]').addEventListener('click', () => { sfx.tap(); nav('#/lobby'); });
+  const offNet = on('net', renderSub);
+  const offCode = on('prefs', ({ k }) => { if (k === 'code') renderSub(); });
+  const off = () => { offNet(); offCode(); };
+  s.querySelector('[data-a="back"]').addEventListener('click', () => { sfx.tap(); goBack(homeOf(game)); });
   s.querySelector('[data-a="menu"]').addEventListener('click', () => openMenu({ game, sid, rules }));
   return { el: s, body: s.querySelector('.g-body'), mode, cleanup: off };
 }
@@ -53,7 +59,7 @@ function openMenu({ game, sid, rules }) {
     end.addEventListener('click', async () => {
       sh.close(true);
       const ok = await confirmBox({ title: 'Partie beenden?', text: 'Sie zählt dann nicht für die Duell-Bilanz.', ok: 'Beenden', danger: true });
-      if (ok) { addEvent(sid, 'abort', {}); nav('#/lobby'); }
+      if (ok) { addEvent(sid, 'abort', {}); goBack(homeOf(game)); }
     });
     body.append(end);
   }
@@ -222,7 +228,7 @@ export function logView(entries, { mine, empty = 'Noch keine Fragen.' } = {}) {
 }
 
 // ---------- Ergebnis ----------
-export function resultCard({ winner, title, lines = [], rematchLabel = 'Nochmal spielen', onRematch, aborted, sad = false }) {
+export function resultCard({ winner, title, lines = [], rematchLabel = 'Nochmal spielen', onRematch, aborted, sad = false, game = null }) {
   const el = h('div', { class: `result ${winner || ''}`, role: 'status' });
   const theme = currentTheme();
   el.innerHTML = `
@@ -238,11 +244,20 @@ export function resultCard({ winner, title, lines = [], rematchLabel = 'Nochmal 
     b.addEventListener('click', () => { sfx.pop(); onRematch(); });
     acts.append(b);
   }
-  const l = h('button', { class: 'btn block', type: 'button' }, 'Zur Lobby');
+  const l = h('button', { class: 'btn block', type: 'button' }, homeLabel(game));
   l.insertAdjacentHTML('afterbegin', icon('home'));
-  l.addEventListener('click', () => nav('#/lobby'));
+  l.addEventListener('click', () => goBack(homeOf(game)));
   acts.append(l);
+  setTimeout(() => revealResult(el), 160);
   return el;
+}
+
+// Ergebnis ins Bild holen: Knöpfe sichtbar, ohne die Überschrift oben abzuschneiden
+function revealResult(el) {
+  if (!el.isConnected) return;
+  const r = el.getBoundingClientRect();
+  const down = Math.min(r.bottom - window.innerHeight + 16, r.top - 34);
+  if (down > 4) window.scrollBy({ top: down, behavior: motionOK() ? 'smooth' : 'auto' });
 }
 
 // Feier oder Trost – einmal pro Partie (auch nach Neuladen nicht doppelt)

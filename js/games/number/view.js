@@ -251,8 +251,11 @@ export function play(root, sid) {
     tools.innerHTML = `<button class="btn grow" type="button" data-a="ideas">${icon('bulb')}<span>Fragen-Ideen</span></button>
       <button class="btn grow" type="button" data-a="guess">${icon('target')}<span>Zahl tippen</span></button>`;
     wrap.append(tools);
-    wrap.insertAdjacentHTML('beforeend', `<p class="ans-label">Frage laut gestellt? Antwort von ${esc(nameOf(answerer))}:</p>`);
-    wrap.append(answerRow({ options: ANS, onPick: (a) => answer(a) }));
+    // Antwort-Leiste klebt unten am Bildschirm – das Brett ist lang, die Antwort braucht man jeden Zug
+    const dock = h('div', { class: 'ans-dock' });
+    dock.insertAdjacentHTML('beforeend', `<p class="ans-label">Frage laut gestellt? Antwort von ${esc(nameOf(answerer))}:</p>`);
+    dock.append(answerRow({ options: ANS, onPick: (a) => answer(a) }));
+    wrap.append(dock);
     const give = h('button', { class: 'btn small quiet', type: 'button' });
     give.innerHTML = `${icon('flag')}<span>${esc(nameOf(asker))} gibt auf</span>`;
     give.addEventListener('click', async () => {
@@ -332,7 +335,9 @@ export function play(root, sid) {
       const truth = c?.test && st.secrets[p] != null ? (c.test(st.secrets[p]) ? 'Ja' : 'Nein') : '';
       box.innerHTML = `<div class="q-card">${c ? `<span class="q-emoji" aria-hidden="true">${c.e}</span>` : ''}<span class="q-from">${esc(nameOf(st.pending.by))} fragt:</span><span class="q-text">${esc(st.pending.q)}</span>
         ${truth ? `<span class="soft small">Für deine ${st.secrets[p]} wäre das: <b>${truth}</b></span>` : ''}</div>`;
-      box.append(answerRow({ options: ANS, onPick: (a) => answer(a) }));
+      const dock = h('div', { class: 'ans-dock' });
+      dock.append(answerRow({ options: ANS, onPick: (a) => answer(a) }));
+      box.append(dock);
     } else if (asker === p && !st.done[p]) {
       if (st.pending) box.append(waitCard(`Warte auf ${nameOf(other(p))}s Antwort`, st.pending.q));
       else box.append(composer());

@@ -5,7 +5,7 @@ import { logo, miniHalf, fullHeart } from '../art/heart.js';
 import { mascot, setMood } from '../art/mascots.js';
 import { me, prefs, on } from '../core/store.js';
 import { nameOf, other, pick, rint } from '../core/util.js';
-import { currentTheme } from '../core/theme.js';
+import { currentTheme, motionOK } from '../core/theme.js';
 import { buildScene } from '../core/scene.js';
 import { segmented, toast } from '../core/ui.js';
 import { burst } from '../core/fx.js';
@@ -50,7 +50,7 @@ export function mount(root) {
       <button class="iconbtn" type="button" data-a="settings" aria-label="Einstellungen">${icon('gear')}</button>
     </header>
     <div class="hello" style="--i:1">
-      <div class="hello-text"><h1>Hallo ${nameOf(p)}!</h1><p>${greeting()}</p></div>
+      <div class="hello-text"><h1>Hallo ${nameOf(p)}!</h1><p>${greeting()}</p><button class="score-pill" type="button" data-a="score" data-slot="pill"></button></div>
       ${mascot(mk, 'idle')}
     </div>
     <div class="mode-box" style="--i:2">
@@ -59,45 +59,15 @@ export function mount(root) {
       <div data-slot="link"></div>
     </div>
     <div data-slot="resume" style="--i:3"></div>
-    <button class="toy cute" type="button" data-game="cutepresso" style="--i:3">
-      <span class="t-text">
-        <span class="t-badge">Neu – Redewendungs-Rätsel</span>
-        <span class="t-title">${GAMES.cutepresso.title}</span>
-        <span class="t-sub">${GAMES.cutepresso.sub}</span>
-      </span>
-      <span class="cute-tiles" aria-hidden="true"><span><i class="g">H</i><i class="y">A</i><i class="g">L</i><i class="p">S</i></span><span><i class="x">Ü</i><i class="g">B</i><i class="p">E</i><i class="g">R</i></span><span><i class="g">K</i><i class="y">O</i><i class="g">P</i><i class="g">F</i></span></span>
-    </button>
-    <button class="toy escape" type="button" data-game="escape" style="--i:3">
-      <span class="t-text">
-        <span class="t-badge">Neu – zu zweit mit zwei Handys</span>
-        <span class="t-title">${GAMES.escape.title}</span>
-        <span class="t-sub">7 Geschichten. Befreit euch gemeinsam – jeder sieht etwas anderes.</span>
-      </span>
-      <svg class="t-art door" viewBox="0 0 120 150" aria-hidden="true">
-        <defs><radialGradient id="kh-glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="var(--door-glow)"/><stop offset="1" stop-color="var(--door-glow)" stop-opacity="0"/></radialGradient></defs>
-        <path class="d-frame" d="M8 150 V62 A52 52 0 0 1 112 62 V150 Z"/>
-        <path class="d-door" d="M18 150 V64 A42 42 0 0 1 102 64 V150 Z"/>
-        <path class="d-line" d="M60 22 V150 M30 84 H50 M70 84 H90 M30 120 H50 M70 120 H90"/>
-        <circle class="d-glowc" cx="60" cy="100" r="34" fill="url(#kh-glow)"/>
-        <path class="d-hole" d="M60 90 a8 8 0 0 1 4.5 14.6 L67 118 H53 l2.5 -13.4 A8 8 0 0 1 60 90 z"/>
-        <path class="d-spark s1" d="M100 18 l2.4 -7 2.4 7 7 2.4 -7 2.4 -2.4 7 -2.4 -7 -7 -2.4 z"/>
-        <path class="d-spark s2" d="M14 36 l1.8 -5 1.8 5 5 1.8 -5 1.8 -1.8 5 -1.8 -5 -5 -1.8 z"/>
-      </svg>
-    </button>
-    <button class="toy krimi" type="button" data-game="krimi" style="--i:3">
-      <span class="t-text">
-        <span class="t-badge">Neu – zwei Fälle für zwei Handys</span>
-        <span class="t-title">${GAMES.krimi.title}</span>
-        <span class="t-sub">»Blutnacht im Hotel Edelweiß« und »Seid ihr alle da?«. Schwer, blutig, ab 16.</span>
-      </span>
-      <svg class="t-art lens" viewBox="0 0 120 130" aria-hidden="true">
-        <g class="k-drops"><circle cx="30" cy="102" r="7"/><circle cx="46" cy="114" r="3.4"/><circle cx="18" cy="118" r="2.6"/><circle cx="58" cy="100" r="2"/></g>
-        <path class="k-print" d="M70 30a14 14 0 0 1 28 0v12M76 30a8 8 0 0 1 16 0v18M84 30v22M64 42v-10a20 20 0 0 1 40 0v6"/>
-        <circle class="k-glass" cx="52" cy="58" r="30"/><circle class="k-shine" cx="52" cy="58" r="22"/>
-        <path class="k-handle" d="M74 80l26 26"/>
-      </svg>
-    </button>
     <div class="toys" style="--i:4">
+        <button class="toy cute" type="button" data-game="cutepresso">
+          <span class="t-text">
+            <span class="t-badge">Neu</span>
+            <span class="t-title">${GAMES.cutepresso.title}</span>
+            <span class="t-sub">${GAMES.cutepresso.sub}</span>
+          </span>
+          <span class="cute-tiles" aria-hidden="true"><span><i class="g">H</i><i class="y">A</i><i class="g">L</i><i class="p">S</i></span><span><i class="x">Ü</i><i class="g">B</i><i class="p">E</i><i class="g">R</i></span><span><i class="g">K</i><i class="y">O</i><i class="g">P</i><i class="g">F</i></span></span>
+        </button>
       <button class="toy hang" type="button" data-game="hangman">
         <svg class="t-art" viewBox="0 0 100 110" aria-hidden="true">
           <path d="M8 102 Q50 95 92 102"/><path d="M28 101 V10"/><path d="M28 10 H74"/><path d="M28 30 L47 10"/><path d="M74 10 V23"/>
@@ -134,6 +104,13 @@ export function mount(root) {
         <span class="t-text"><span class="t-title">${GAMES.ships.title}</span><span class="t-sub">Versteckt Einhörner, Wolken und Katzen – und findet die des anderen.</span></span>
         <span class="mini-sea" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => `<i class="${[3, 4, 13].includes(i) ? 'hit' : [7, 10, 17, 20].includes(i) ? 'miss' : ''}"></i>`).join('')}</span>
       </button>
+      <button class="toy portal" type="button" data-a="adventures" aria-label="Abenteuer öffnen: Escape-Abenteuer und Krimi für zwei">
+        <span class="t-text">
+          <span class="t-title">Abenteuer</span>
+          <span class="t-sub">Zusammen statt gegeneinander: Escape und Krimi. Jeder braucht sein Handy.</span>
+        </span>
+        <span class="portal-door" aria-hidden="true"><span class="pd-light"></span><span class="pd-wing l"></span><span class="pd-wing r"></span></span>
+      </button>
     </div>
     <section class="panel score" style="--i:5" aria-label="Duell-Bilanz" data-slot="score"></section>`;
   root.append(s);
@@ -164,7 +141,7 @@ export function mount(root) {
     if (!code) {
       box.innerHTML = `
         <label class="label" for="kk-code">Euer gemeinsamer Code</label>
-        <div class="row"><input id="kk-code" class="field grow" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" placeholder="z. B. einhorn42">
+        <div class="row"><input id="kk-code" class="field grow" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" placeholder="einhorn42">
         <button class="btn primary" type="button" data-a="code">${icon('link')}<span>Verbinden</span></button></div>
         <p class="hint">Gebt auf beiden Handys denselben Code ein – ein Wort, das nur ihr kennt.</p>`;
     } else {
@@ -189,8 +166,12 @@ export function mount(root) {
 
   // ---------- Bilanz ----------
   const scoreEl = s.querySelector('[data-slot="score"]');
+  const pillEl = s.querySelector('[data-slot="pill"]');
   function renderScore() {
     const t = tally();
+    pillEl.hidden = !(t.jos + t.joh + t.draw);
+    pillEl.setAttribute('aria-label', `Duell-Bilanz: ${nameOf('jos')} ${t.jos}, ${nameOf('joh')} ${t.joh}`);
+    pillEl.innerHTML = `<span class="sp-n jos tnum">${t.jos}</span>${fullHeart()}<span class="sp-n joh tnum">${t.joh}</span>`;
     const total = t.jos + t.joh + t.draw;
     const per = Object.entries(t.games).map(([g, v]) => `<span>${esc(gameTitle(g))} ${v.jos}:${v.joh}</span>`).join('');
     scoreEl.innerHTML = `
@@ -244,11 +225,15 @@ export function mount(root) {
         s.querySelector('#kk-code')?.focus();
         return;
       }
-      nav('#/neu/' + g.dataset.game);
+      nav('#/neu/' + g.dataset.game, { origin: g, sel: `[data-game="${g.dataset.game}"]` });
       return;
     }
     const a = e.target.closest('[data-a]')?.dataset.a;
-    if (a === 'who') nav('#/wer');
+    if (a === 'adventures') openDoor(e.target.closest('[data-a]'));
+    else if (a === 'score') {
+      scoreEl.scrollIntoView({ behavior: motionOK() ? 'smooth' : 'auto', block: 'center' });
+      if (motionOK()) scoreEl.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.03)' }, { transform: 'scale(1)' }], { duration: 500, delay: 350, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+    } else if (a === 'who') nav('#/wer', { replace: true });
     else if (a === 'settings') openSettings();
     else if (a === 'retry') reconnect();
     else if (a === 'poke') {
@@ -256,6 +241,22 @@ export function mount(root) {
     } else if (a === 'code') saveCode();
   });
   s.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'kk-code') saveCode(); });
+  // Die Tür geht auf, Licht fällt heraus – dann wächst der Abenteuer-Bereich aus der Karte
+  let opening = false;
+  async function openDoor(card) {
+    if (opening) return;
+    opening = true;
+    sfx.door(); haptic([10, 30, 16]);
+    if (motionOK()) {
+      card.classList.add('open');
+      const d = card.querySelector('.portal-door').getBoundingClientRect();
+      setTimeout(() => burst(d.left + d.width / 2, d.top + d.height * .55, { count: 18, speed: [80, 260], gravity: -40, size: [5, 11], shapes: ['sparkle', 'star'] }), 260);
+      await new Promise((r) => setTimeout(r, 420));
+    }
+    await nav('#/abenteuer', { origin: card, sel: '[data-a="adventures"]' });
+    opening = false;
+  }
+
   function saveCode() {
     const v = (s.querySelector('#kk-code')?.value || '').trim();
     if (v.length < 4) { toast('Der Code braucht mindestens 4 Zeichen.', { icon: 'info' }); return; }

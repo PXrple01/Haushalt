@@ -1,7 +1,7 @@
 // Offline-Start für die Kicherkiste.
 // Immer zuerst aus dem Netz laden (neue Versionen kommen sofort an). Ohne Netz startet die zuletzt gespeicherte Version.
 // Die Dateiliste wird mit `node tests/update-sw.mjs` neu erzeugt (Version hochzählen bei jeder Veröffentlichung).
-const CACHE = 'kicherkiste-v10';
+const CACHE = 'kicherkiste-v11';
 const FILES = [
   "./",
   "./index.html",
@@ -89,6 +89,7 @@ const FILES = [
   "./js/games/whoami/logic.js",
   "./js/games/whoami/view.js",
   "./js/main.js",
+  "./js/screens/abenteuer.js",
   "./js/screens/dev.js",
   "./js/screens/game.js",
   "./js/screens/lobby.js",

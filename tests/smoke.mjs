@@ -9,6 +9,9 @@ let shots = 0;
 
 async function check(page, errors, label) {
   if (!(await noHScroll(page))) problems.push(`${label}: seitliches Scrollen`);
+  // Der Hintergrund (Wolken, Sterne …) muss den Bildschirm füllen – eine fremde CSS-Klasse hatte ihn einmal auf Höhe 0 gedrückt
+  const sceneH = await page.evaluate(() => document.querySelector('#scene .scn')?.getBoundingClientRect().height ?? -1);
+  if (sceneH === 0) problems.push(`${label}: Hintergrund hat keine Höhe`);
   if (errors.length) { problems.push(`${label}: ${errors.join(' | ')}`); errors.length = 0; }
   if (OUT) { await page.screenshot({ path: `${OUT}/smoke-${label}.png` }); shots++; }
 }
@@ -66,6 +69,9 @@ async function tour({ p, w, h, reduced = false }) {
     await check(page, errors, `${tag}-${g}-setup`);
     await page.click('[data-a="back"]'); await W(900);
   }
+  // Abenteuer-Bereich hinter der Tür
+  await page.click('[data-a="adventures"]'); await W(1500);
+  await check(page, errors, `${tag}-abenteuer`);
   // Escape-Abenteuer: Auswahl der Geschichte + Detail-Blatt
   await page.click('[data-game="escape"]'); await W(1600);
   await check(page, errors, `${tag}-escape-auswahl`);
@@ -76,6 +82,11 @@ async function tour({ p, w, h, reduced = false }) {
   await page.click('[data-a="back"]'); await W(900);
   await page.click('[data-game="krimi"]'); await W(1400);
   await check(page, errors, `${tag}-krimi-setup`);
+  // zurück: erst in den Abenteuer-Bereich, dann in die Lobby
+  await page.click('[data-a="back"]'); await W(900);
+  if (await page.evaluate(() => location.hash) !== '#/abenteuer') problems.push(`${tag}: Zurück aus dem Krimi führt nicht in den Abenteuer-Bereich`);
+  await page.click('[data-a="back"]'); await W(900);
+  if (await page.evaluate(() => location.hash) !== '#/lobby') problems.push(`${tag}: Zurück aus dem Abenteuer-Bereich führt nicht in die Lobby`);
   await ctx.close();
 }
 

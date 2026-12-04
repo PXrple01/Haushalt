@@ -8,7 +8,7 @@ import { sheet, toast, confirmBox, announce } from '../../core/ui.js';
 import { motionOK } from '../../core/theme.js';
 import { burst, flash, stamp } from '../../core/fx.js';
 import { sfx, haptic } from '../../core/sound.js';
-import { nav } from '../../core/router.js';
+import { nav, goBack } from '../../core/router.js';
 import { netState } from '../../core/net.js';
 import { createSession, addEvent, getSession } from '../../core/sync.js';
 import { shell, whoSeg, resolveWho, radioCards, partnerNote } from '../common.js';
@@ -50,7 +50,7 @@ function codeLink(linkEl) {
     if (!code) {
       linkEl.innerHTML = `<div class="panel link-card kr-link">
         <label class="label" for="kr-code">Erst verbinden: euer gemeinsamer Code</label>
-        <div class="row"><input id="kr-code" class="field grow" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" placeholder="z. B. einhorn42">
+        <div class="row"><input id="kr-code" class="field grow" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" placeholder="einhorn42">
         <button class="btn primary" type="button" data-a="code">Verbinden</button></div>
         <p class="hint">Gebt auf beiden Handys denselben Code ein – ein Wort, das nur ihr kennt.</p></div>`;
       return;
@@ -1154,7 +1154,7 @@ export function play(root, sid) {
     if (st.aborted) {
       view = h('div', { class: 'kr-end aborted' });
       view.innerHTML = `<h2 class="kr-end-rank">Ermittlung abgebrochen</h2><p class="kr-end-rx">${esc(nameOf(st.abortBy))} hat die Ermittlung beendet. Der Mörder schläft heute Nacht ruhig.</p>
-        <div class="kr-end-acts"><button class="btn primary big block" type="button" data-a="again">${clueIcon('search')}<span>Neu ermitteln</span></button><button class="btn block" type="button" data-a="home">Zur Lobby</button></div>`;
+        <div class="kr-end-acts"><button class="btn primary big block" type="button" data-a="again">${clueIcon('search')}<span>Neu ermitteln</span></button><button class="btn block" type="button" data-a="home">Zu den Abenteuern</button></div>`;
       body.replaceChildren(view);
       view.addEventListener('click', endClick);
       return;
@@ -1208,7 +1208,7 @@ export function play(root, sid) {
       </dl>
       <div class="kr-end-acts">
         <button class="btn primary big block" type="button" data-a="again">${clueIcon('search')}<span>Nochmal ermitteln</span></button>
-        <button class="btn block" type="button" data-a="home">Zur Lobby</button>
+        <button class="btn block" type="button" data-a="home">Zu den Abenteuern</button>
       </div>`;
     body.replaceChildren(view);
     view.addEventListener('click', endClick);
@@ -1277,7 +1277,7 @@ export function play(root, sid) {
   function endClick(e) {
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (a === 'again') { sfx.pop(); nav('#/neu/krimi'); }
-    else if (a === 'home') nav('#/lobby');
+    else if (a === 'home') goBack('#/abenteuer');
   }
 
   // ---------- Verbindung ----------

@@ -15,6 +15,7 @@ const a = A.page, b = B.page; const W = (ms) => a.waitForTimeout(ms);
 const pageOf = { jos: a, joh: b };
 const nsOf = { jos: 'a', joh: 'b' };
 await a.click('.wer-name.jos'); await b.click('.wer-name.joh'); await W(2200);
+await a.click('[data-a="adventures"]'); await W(1300);
 await a.click('[data-game="escape"]'); await W(1200);
 await a.click(`.es-tcard[data-theme="${THEME}"]`); await W(700);
 await a.click(`.es-detail .rcard[data-value="${DIFF}"]`);

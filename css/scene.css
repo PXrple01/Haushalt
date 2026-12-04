@@ -3,7 +3,9 @@
    .amb = bewegte Deko (wird bei „Bewegung reduzieren“ ausgeblendet).
    ===================================================================== */
 
-.sc { position: absolute; inset: 0; overflow: hidden; }
+/* Eigener Klassenname „scn“: „.sc“ gehört den Feldern von Herzchen versenken (ships.css) */
+.scn { position: absolute; inset: 0; overflow: hidden; }
+.scn-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
 
 /* ================= Baby ================= */
 .sc-baby .sky {

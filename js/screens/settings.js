@@ -29,7 +29,7 @@ export function openSettings() {
     </div>
     <div class="set-group">
       <h3>Code für „Weit weg“</h3>
-      <div class="row"><input class="field grow" data-slot="code" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" placeholder="z. B. einhorn42">
+      <div class="row"><input class="field grow" data-slot="code" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" placeholder="einhorn42">
       <button class="btn" type="button" data-a="code">Speichern</button></div>
       <p class="hint">Auf beiden Handys muss derselbe Code stehen.</p>
     </div>
@@ -37,7 +37,7 @@ export function openSettings() {
       <button class="btn block" type="button" data-a="who">${icon('users')}<span>Person wechseln</span></button>
       <button class="btn quiet block" type="button" data-a="reset">${icon('trash')}<span>Duell-Bilanz zurücksetzen</span></button>
     </div>
-    <p class="ver">Kicherkiste 1.0 – gemacht für ${esc(nameOf('jos'))} und ${esc(nameOf('joh'))}</p>`;
+    <p class="ver">Kicherkiste 3.4 – gemacht für ${esc(nameOf('jos'))} und ${esc(nameOf('joh'))}</p>`;
   body.querySelector('[data-slot="code"]').value = prefs.get('code') || '';
 
   const themeSeg = segmented({

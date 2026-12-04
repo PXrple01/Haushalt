@@ -8,7 +8,7 @@ import { sheet, toast, confirmBox, announce } from '../../../core/ui.js';
 import { motionOK } from '../../../core/theme.js';
 import { burst, flash, stamp, shake } from '../../../core/fx.js';
 import { sfx, haptic } from '../../../core/sound.js';
-import { nav } from '../../../core/router.js';
+import { nav, goBack } from '../../../core/router.js';
 import { addEvent, getSession, sendFx, createSession } from '../../../core/sync.js';
 import { netState } from '../../../core/net.js';
 import { shell } from '../../common.js';
@@ -317,7 +317,8 @@ export function play2(root, sid) {
           waitLine(doneBox);
         }
       },
-      tick: (now) => inner.tick?.(now),
+      // Während des Vorhangs gehört st schon zur nächsten Szene – dann nicht mehr zeichnen
+      tick: (now) => { if (st.scene === s) inner.tick?.(now); },
       destroy: () => inner.destroy?.(),
     };
   }
@@ -932,7 +933,7 @@ export function play2(root, sid) {
     if (st.aborted) {
       view = h('div', { class: 'k2-end' });
       view.innerHTML = `<h2 class="kr-end-rank">Stück abgebrochen</h2><p class="kr-end-rx">${esc(nameOf(st.abortBy))} hat das Stück beendet. Der Kasperl verbeugt sich vor leeren Rängen.</p>
-        <div class="kr-end-acts"><button class="btn primary big block" type="button" data-a="again">Nochmal spielen</button><button class="btn block" type="button" data-a="home">Zur Lobby</button></div>`;
+        <div class="kr-end-acts"><button class="btn primary big block" type="button" data-a="again">Nochmal spielen</button><button class="btn block" type="button" data-a="home">Zu den Abenteuern</button></div>`;
       body.replaceChildren(view);
       view.addEventListener('click', endClick);
       return;
@@ -962,7 +963,7 @@ export function play2(root, sid) {
       <div class="kr-end-acts">
         <button class="btn primary big block" type="button" data-a="again">Nochmal spielen – neue Rätsel</button>
         <button class="btn block" type="button" data-a="other">Anderen Fall wählen</button>
-        <button class="btn quiet block" type="button" data-a="home">Zur Lobby</button>
+        <button class="btn quiet block" type="button" data-a="home">Zu den Abenteuern</button>
       </div>`;
     body.replaceChildren(view);
     view.addEventListener('click', endClick);
@@ -984,7 +985,7 @@ export function play2(root, sid) {
       const id = createSession('krimi', 'remote', { case: 'puppe', diff: st.diff, first: other(st.first), seed: Math.random().toString(36).slice(2, 10) });
       nav('#/spiel/' + id, { replace: true });
     } else if (a === 'other') nav('#/neu/krimi');
-    else if (a === 'home') nav('#/lobby');
+    else if (a === 'home') goBack('#/abenteuer');
   }
 
   // ---------- kleine Symbole ----------

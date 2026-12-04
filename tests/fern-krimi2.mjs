@@ -32,6 +32,7 @@ const closeSheets = async (pg) => { for (let i = 0; i < 3; i++) { if (await pg.l
 const next = async () => { for (const pg of [a, b]) { await closeSheets(pg); await pg.locator('.k2-stagebox [data-a="next"]').last().click(); await pg.waitForTimeout(300); } await W(2600); };
 
 await a.click('.wer-name.jos'); await b.click('.wer-name.joh'); await W(2200);
+await a.click('[data-a="adventures"]'); await W(1300);
 await a.click('[data-game="krimi"]'); await W(1200);
 await a.click('.kr-casebtn[data-case="puppe"]'); await W(700);
 await shot(a, '00-auswahl');

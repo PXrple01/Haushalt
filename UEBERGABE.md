@@ -1,6 +1,6 @@
 # Übergabe für spätere Sitzungen – Kicherkiste
 
-Stand: 01.12.2026, Version 3.3: + Cutepresso (Redewendungs-Rätsel). Version 3.2: + Schwierigkeitsstufen pro Begriff (`js/data/levels.js`). Version 3.1: + Krimi-Fall 2 „Seid ihr alle da?“. Version 3.0: + Krimi für zwei (vorher: Pantomime, Kritzelspiel, Herzchen versenken, Escape-Abenteuer, riesige Pools). Cache-Version steht in `sw.js`. Bauplan mit Design-System und Etappen: `PLAN.md`.
+Stand: 04.12.2026, Version 3.4: Design-Umbau – Abenteuer-Bereich, neue Lobby, Seitenübergänge, Bugfixes (siehe 3b). Version 3.3: + Cutepresso (Redewendungs-Rätsel). Version 3.2: + Schwierigkeitsstufen pro Begriff (`js/data/levels.js`). Version 3.1: + Krimi-Fall 2 „Seid ihr alle da?“. Version 3.0: + Krimi für zwei (vorher: Pantomime, Kritzelspiel, Herzchen versenken, Escape-Abenteuer, riesige Pools). Cache-Version steht in `sw.js`. Bauplan mit Design-System und Etappen: `PLAN.md`.
 
 ## 1. Was das Projekt ist
 - Private PWA mit acht Spielen für Johann (`joh`) und Josefine (`jos`), Sprache Deutsch: `hangman`, `whoami`, `number`, `mime` (Pantomime), `draw` (Kritzelspiel – nicht „Montagsmaler“ nennen!), `ships` (Herzchen versenken), `escape` (Escape-Abenteuer, kooperativ), `krimi` (Krimi für zwei, kooperativ, ab 16).
@@ -17,13 +17,21 @@ Stand: 01.12.2026, Version 3.3: + Cutepresso (Redewendungs-Rätsel). Version 3.2
 
 ## 3. Aufbau
 - Kein Build-Schritt. ES-Module, `index.html` lädt `js/main.js`.
-- `js/core/`: `router` (Hash-Routen `#/wer`, `#/lobby`, `#/neu/<spiel>`, `#/spiel/<id>`, `#/dev`), `store` (localStorage mit Präfix `kk:`, Test-Namensraum `?ns=a`), `theme`, `scene` (Hintergründe), `fx` (Partikel-Leinwand), `sound` (Web Audio), `ui` (Toast/Blatt/Dialog/Übergabe/Segment), `net` (Supabase Realtime), `sync` (Ereignis-Protokoll), `stats` (Duell-Bilanz), `notify` (Einladungen, „Du bist dran“, Bilanz-Einträge), `util`.
+- `js/core/`: `router` (Hash-Routen `#/wer`, `#/lobby`, `#/abenteuer`, `#/neu/<spiel>`, `#/spiel/<id>`, `#/dev`), `store` (localStorage mit Präfix `kk:`, Test-Namensraum `?ns=a`), `theme`, `scene` (Hintergründe), `fx` (Partikel-Leinwand), `sound` (Web Audio), `ui` (Toast/Blatt/Dialog/Übergabe/Segment), `net` (Supabase Realtime), `sync` (Ereignis-Protokoll), `stats` (Duell-Bilanz), `notify` (Einladungen, „Du bist dran“, Bilanz-Einträge), `util`.
 - `js/games/<spiel>/logic.js` = reine Logik (`reduce(meta, evs)`, `todo`, `label`), `view.js` = Oberfläche (`setup(root)`, `play(root, sid)`). Gemeinsames in `js/games/common.js`.
 - `js/data/`: Grundpools + große Erweiterungen in `*-more.js` (werden beim Laden zusammengeführt, Dopplungen fliegen raus): Wörter ~4000 (`words.js` + `words-more.js`), Figuren ~2300 (`characters.js` + `characters-more.js`), Begriffe Pantomime/Kritzelspiel je ~1200 (`terms.js` + `terms-more.js`, `!` = schwer, `~` = leicht), Fragen-Ideen 159 mit Regeln `test(n)` und Kategorien (`questions.js` + `questions-more.js`). `tests/logic.test.mjs` prüft alle Einträge (Galgenmännchen-Wörter nur Buchstaben/Leerzeichen/Bindestrich, keine Kommas in Namen).
 - Neue Spiele hängen in `js/games/registry.js` (LOGIC/VIEW), `js/games/info.js` (Titel), `js/core/sync.js` (`GAMES` zur Prüfung), `js/core/router.js` (Route `#/neu/<spiel>`) und in der Lobby.
 - Rundenspiele (Pantomime, Kritzelspiel): gemeinsame Logik `js/games/rounds.js`, Oberfläche `rounds-ui.js` (Einstellungen, Punkte-Leiste, Ring-Timer, 3-2-1, Vorhang). Leinwand `js/games/draw/canvas.js` (Koordinaten 0–1000, Striche vereinfacht), Kunstbuch lokal (`kunstbuch`).
 - Herzchen versenken: `js/games/ships/` (8×8, Flotte verschleiert, Treffer = nochmal, Bombe 3×3), Figuren-SVGs in `art.js`. Zwei Flotten (`FLEETS`: klassisch/kurvig, im `setup`-Ereignis `fleet`). Figuren = Felder in Grundform (`SHAPES`), Lage `o` = Index in `orientsOf(id)` (Drehen + Spiegeln, mit `rot`/`flip` für die Grafik); alte Partien mit `dir: 'h'|'v'` gelten weiter. Achtung: `--cell` erst setzen, wenn das Meer im DOM ist (`setBody` räumt alte Meere weg).
 - `vendor/realtime.js` = `@supabase/realtime-js` 2.119.1, mit esbuild gebündelt (nur `RealtimeClient`).
+
+## 3b. Lobby, Abenteuer-Bereich, Übergänge (Version 3.4)
+- **Lobby** (`js/screens/lobby.js`): Begrüßung mit Bilanz-Knopf (`.score-pill`, springt zur Bilanz), Modus, laufende Partien, ein Raster aller Minispiele, am Ende die Tür **Abenteuer** (`.toy.portal`: Flügel öffnen sich, Funken, dann `nav('#/abenteuer')`). Ab 960 px zweispaltig (links Begrüßung/Modus/Bilanz, rechts Spiele).
+- **Abenteuer** (`js/screens/abenteuer.js`, Route `#/abenteuer`): Escape und Krimi, Verbindungs-Zeile (Code fehlt / Partner online …), laufende Abenteuer (`resumeList({ only, title })`). `ADVENTURES`, `homeOf(game)`, `homeLabel(game)` in `js/games/info.js`: Zurück aus Escape/Krimi führt in den Abenteuer-Bereich, sonst in die Lobby.
+- **Router** (`js/core/router.js`): Verlaufseinträge tragen `{ i, from, sel }`. `nav(hash, { origin, sel })` merkt sich die angetippte Karte; `goBack(ziel)` macht `history.back()`, wenn man von dort kam (kein Verlaufs-Pingpong mehr). Übergänge sind reine Masken auf der ganzen Seite (kein Überblenden): vorwärts wächst die Seite aus der Karte (`expand`) oder öffnet sich als Kreis am Tipp-Punkt (`open`), zurück schrumpft sie in ihre Karte (`shrink`) bzw. schließt sich (`close`). Scroll-Position wird beim Zurückgehen wiederhergestellt; Fokus springt nach dem Wechsel auf `#app`.
+- **Spiel-CSS lädt mit dem Spiel** (`STYLES` in `js/games/registry.js`): `rounds`, `ships`, `escape`, `krimi`+`krimi2`, `cutepresso` stehen nicht mehr in `index.html`. Neue Spiel-CSS dort eintragen. `<link rel="modulepreload">` in `index.html` erzeugt `node tests/update-sw.mjs` aus den Importen.
+- **Feststehender Start-Knopf:** `.setup > [data-a="start"]` und `.kr-setup > .kr-start` kleben unten (Daumen-Zone). „Zahl erraten“ hat eine feste Antwort-Leiste (`.ans-dock`).
+- Hintergrund-Szenen heißen `.scn` (nicht `.sc` – das ist das Meer-Feld in Herzchen versenken). `tests/smoke.mjs` prüft, dass der Hintergrund eine Höhe hat.
 
 ## 4. Abgleich (wichtig!)
 - Jede Partie = Liste von Ereignissen `{id, n (Lamport), by, t, ty, d}`; Zustand wird immer neu berechnet. Sortierung `(n, by, id)`.
@@ -84,6 +92,8 @@ Stand: 01.12.2026, Version 3.3: + Cutepresso (Redewendungs-Rätsel). Version 3.2
 - Neue Dateien → `tests/update-sw.mjs` laufen lassen, sonst fehlen sie offline.
 - Overlays (Übergabe, Dialoge, Blätter, Vorhang, Countdown, Escape-Türen, Krimi-Einblendungen) räumt der Router bei jedem Bildschirmwechsel weg (`clearOverlays` in `ui.js`). Wartender Code in Spielansichten prüft `alive`, damit nach dem Verlassen nichts mehr auftaucht.
 - View Transitions: Namen (`view-transition-name`) nie doppelt vergeben – sonst bricht der Übergang ab. Escape setzt `es-hero`/`es-sheet` nur für die Dauer des Karten-Übergangs.
+- Seitenübergänge animieren nur `clip-path` auf `::view-transition-old/new(root)` (Klassen `vt-open/close/expand/shrink` an `<html>`). Kein Überblenden einbauen – sonst sieht man beide Seiten übereinander.
+- Klassennamen vor dem Anlegen suchen (`grep`): `.sc` war doppelt vergeben und hat alle Hintergründe unsichtbar gemacht.
 
 ## 7. Ideen für später
 - Weitere Krimi-Fälle: `CASE` in `fall.js` hat dieselbe Form – ein zweiter Fall bräuchte nur eigene Daten-Dateien und eine Auswahl im Setup.

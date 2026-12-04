@@ -11,6 +11,7 @@ const A = await openPage(browser, { context: ctx, ns: 'a', query: 'net=local', s
 const B = await openPage(browser, { context: ctx, ns: 'b', query: 'net=local', store: { me: 'joh', prefs } });
 const a = A.page, b = B.page; const W = (ms) => a.waitForTimeout(ms);
 await a.click('.wer-name.jos'); await b.click('.wer-name.joh'); await W(2200);
+await a.click('[data-a="adventures"]'); await W(1300);
 await a.click('[data-game="escape"]'); await W(1000);
 await a.click('.es-tcard[data-theme="spuk"]'); await W(600);
 await a.click('.es-detail .rcard[data-value="knifflig"]');
@@ -44,6 +45,7 @@ const C = await openPage(browser, { context: ctx, ns: 'c', query: 'net=local', s
 const D = await openPage(browser, { context: ctx, ns: 'd', query: 'net=local', store: { me: 'joh', prefs: { mode: 'remote', code: 'escapezeit2' } } });
 const c = C.page, d = D.page;
 await c.click('.wer-name.jos'); await d.click('.wer-name.joh'); await W(2200);
+await c.click('[data-a="adventures"]'); await W(1300);
 await c.click('[data-game="escape"]'); await W(1000);
 await c.click('.es-tcard[data-theme="mond"]'); await W(600);
 await c.click('.es-start'); await W(1200);

@@ -179,7 +179,7 @@ export function mount(root) {
     if (document.startViewTransition && motionOK()) {
       root.classList.add('vt-theme');
       try {
-        const t = document.startViewTransition(async () => { setTheme(theme); await nav('#/lobby', { vt: false }); });
+        const t = document.startViewTransition(async () => { setTheme(theme); await nav('#/lobby', { vt: false, replace: true }); });
         await t.ready;
         const r = Math.hypot(Math.max(c.x, innerWidth - c.x), Math.max(c.y, innerHeight - c.y));
         await done(root.animate({ clipPath: [`circle(0px at ${c.x}px ${c.y}px)`, `circle(${r}px at ${c.x}px ${c.y}px)`] },
@@ -190,7 +190,7 @@ export function mount(root) {
       }
     } else {
       setTheme(theme);
-      nav('#/lobby', { vt: false });
+      nav('#/lobby', { vt: false, replace: true });
     }
   }
 

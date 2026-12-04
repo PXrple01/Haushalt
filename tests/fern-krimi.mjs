@@ -34,8 +34,10 @@ const closeSheets = async (pg) => { for (let i = 0; i < 3; i++) { if (await pg.l
 const dismissNews = async (pg) => { for (let i = 0; i < 6; i++) { const n = pg.locator('.kr-news .btn.primary'); if (await n.count()) { await n.first().click(); await pg.waitForTimeout(450); } else break; } };
 
 await a.click('.wer-name.jos'); await b.click('.wer-name.joh'); await W(2200);
-check(await a.locator('.toy.krimi').count() === 1, 'Lobby-Karte vorhanden');
+check(await a.locator('.toy.krimi').count() === 0, 'Krimi steht nicht mehr zwischen den Minispielen');
 await shot(a, '00-lobby');
+await a.click('[data-a="adventures"]'); await W(1300);
+check(await a.locator('.toy.krimi').count() === 1, 'Karte im Abenteuer-Bereich vorhanden');
 await a.click('[data-game="krimi"]'); await W(1400);
 await shot(a, '01-setup');
 check(await noHScroll(a), 'Einstellungen ohne seitliches Scrollen');

@@ -11,3 +11,7 @@ export const GAMES = {
   krimi: { id: 'krimi', title: 'Krimi für zwei', sub: 'Ein blutiger Fall, zwei Handys, eine lange Nacht.', coop: true },
 };
 export const gameTitle = (id) => GAMES[id]?.title ?? 'Spiel';
+// Abenteuer (lang, zwei Handys) wohnen hinter der Tür in #/abenteuer, alle anderen in der Lobby
+export const ADVENTURES = ['escape', 'krimi'];
+export const homeOf = (id) => (ADVENTURES.includes(id) ? '#/abenteuer' : '#/lobby');
+export const homeLabel = (id) => (ADVENTURES.includes(id) ? 'Zu den Abenteuern' : 'Zur Lobby');
