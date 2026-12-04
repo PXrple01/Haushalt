@@ -50,7 +50,9 @@ Stand: 01.12.2026, Version 3.3: + Cutepresso (Redewendungs-Rätsel). Version 3.2
 - Übernommen aus dem eigenständigen Cutepresso-Spiel (Redewendungen + Maskottchen-Sprüche); Supabase/Push/Wörterbuch-Prüfung von dort sind **nicht** dabei – Abgleich läuft über die normale Kicherkiste-Verbindung.
 - Ereignisse: `setup {seed, rounds, level} | {day}`, `start {p, r}` (Uhr startet), `guess {p, r, g}`, `giveup {p, r}`, `abort`. Bewertung `score()`: g/y/p/x. Runde: wer löst und ≥1 s schneller ist, gewinnt (sonst weniger Versuche). Tagesrätsel: `dailyIndex(dayKey)`, pro Durchgang der Liste neu gemischt.
 - Weit weg: jeder spielt in seinem Tempo, sieht die Farben (ohne Buchstaben) des anderen. Nebeneinander: abwechselnd mit Übergabe, Reihenfolge wechselt je Runde (`orderOf`).
-- Test: `node tests/fern-cutepresso.mjs [bilder]` (zwei Handys + Nebeneinander/Tagesrätsel).
+- Rätselbrett: Maskottchen klein in der Kopfzeile (Sprechblase schwebt ~4 s über dem Verlauf), Gegner als schmale Leiste (Kästchen per Antippen), Verlauf scrollt in sich und bleibt per `ResizeObserver` unten. `fit()` rechnet die Abstände unter der Spielfläche mit, damit die Seite nicht verrutscht.
+- Knopf „Grüne einsetzen“: trägt `knownGreens()` in die Eingabe ein, Cursor springt in die erste Lücke; ⌫ rückwärts lässt richtige Grüne stehen.
+- Tests: `node tests/fern-cutepresso.mjs [bilder]` (zwei Handys + Nebeneinander/Tagesrätsel), `node tests/cutepresso-layout.mjs [bilder]` (Handygrößen: kein Seiten-Scrollen, Grüne einsetzen, Gegner-Leiste).
 
 ## 4c2. Schwierigkeitsstufen der Pools (`js/data/levels.js`)
 - Pantomime, Kritzelspiel und „Wer bin ich?“: pro Spiel und Kategorie `{ def, leicht, mittel, schwer }` (Komma-Listen). Reihenfolge: Eintrag dort → `!`/`~` im Begriff → `def` → Grundstufe der Kategorie. Neue Begriffe ohne Eintrag landen in `def`.
