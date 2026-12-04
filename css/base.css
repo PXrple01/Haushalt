@@ -127,6 +127,24 @@ html:is(.vt-theme, .vt-open, .vt-close, .vt-expand, .vt-shrink)::view-transition
 html:is(.vt-theme, .vt-open, .vt-close, .vt-expand, .vt-shrink)::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 html:is(.vt-theme, .vt-open, .vt-expand)::view-transition-new(root) { z-index: 2; }
 html:is(.vt-close, .vt-shrink)::view-transition-old(root) { z-index: 2; }
+/* Seitenwechsel (vt-page): Der Seiteninhalt (#app) wird als eigene, durchsichtige Ebene aufgenommen. Darunter liegt
+   der Hintergrund (#scene) als lebendige Ebene – die Wolken ziehen weiter, statt einzufrieren. Funken (#fx) obendrauf. */
+html.vt-page #scene { view-transition-name: kk-scene; }
+html.vt-page #app { view-transition-name: kk-app; }
+html.vt-page #fx { view-transition-name: kk-fx; }
+::view-transition-group(root) { z-index: 0; }
+::view-transition-group(kk-scene) { z-index: 1; animation: none; }
+::view-transition-group(kk-app) { z-index: 2; animation: none; }
+::view-transition-group(kk-title) { z-index: 3; }
+::view-transition-group(kk-fx) { z-index: 4; animation: none; }
+::view-transition-old(kk-scene), ::view-transition-old(kk-fx) { display: none; }
+::view-transition-new(kk-scene), ::view-transition-new(kk-fx) { animation: none; }
+::view-transition-old(kk-app), ::view-transition-new(kk-app) { animation: none; mix-blend-mode: normal; }
+html:is(.vt-close, .vt-shrink)::view-transition-old(kk-app) { z-index: 1; }
+/* Kartentitel ↔ Titel in der Kopfzeile */
+::view-transition-group(kk-title) { animation-duration: 560ms; animation-timing-function: cubic-bezier(.2, .9, .1, 1); }
+::view-transition-old(kk-title) { animation-duration: 220ms; }
+::view-transition-new(kk-title) { animation-duration: 420ms; }
 
 /* ---------- Ruhige Bewegung ---------- */
 html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after {

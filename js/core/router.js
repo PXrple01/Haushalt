@@ -3,8 +3,10 @@
 //
 // Verlauf: Jeder Eintrag merkt sich seine Nummer (i), woher man kam (from) und welche Karte ihn geöffnet hat (sel).
 // Damit weiß der Router, ob es vorwärts oder zurück geht, und kann beim Zurückgehen in die Karte „zurückschrumpfen“.
-// Übergänge (View Transitions, nur Masken auf der ganzen Seite – der Hintergrund ist vorher und nachher gleich
-// und bleibt deshalb ruhig): Karte → Seite wächst aus der Karte, sonst öffnet sich ein Kreis am Tipp-Punkt.
+// Übergänge (View Transitions): Karte → Seite wächst aus der Karte, sonst öffnet sich ein Kreis am Tipp-Punkt.
+// Nur Masken, kein Überblenden: alte und neue Seite teilen sich den Bildschirm (die eine zeigt die Form, die andere
+// alles außerhalb). Der Hintergrund (#scene) ist eine eigene, lebendige Ebene darunter – die Wolken ziehen weiter.
+// Der Titel der angetippten Karte fliegt in die Kopfzeile der neuen Seite (und beim Zurückgehen wieder hinein).
 import { me } from './store.js';
 import { motionOK } from './theme.js';
 import { clearOverlays } from './ui.js';
@@ -79,6 +81,7 @@ async function render(o = {}) {
   curSel = stateNow().sel ?? null;
   const restore = dir === 'back' ? scrollMem.get(idx) ?? 0 : 0;
 
+  let afterMount = null;
   const swap = async () => {
     try { current?.(); } catch (e) { console.error(e); }
     current = null;
@@ -90,6 +93,7 @@ async function render(o = {}) {
     window.scrollTo(0, restore);
     // Tastatur und Screenreader: der angetippte Knopf ist weg – Fokus an den Anfang der neuen Seite
     if (!app.contains(document.activeElement)) app.focus({ preventScroll: true });
+    afterMount?.();
   };
 
   const useVT = o.vt !== false && !!document.startViewTransition && motionOK() && app.childElementCount > 0;
@@ -99,36 +103,54 @@ async function render(o = {}) {
   // Zurück: die Seite schrumpft in ihre Karte zurück, sonst schließt sich der Kreis zum Zurück-Knopf.
   const from = o.origin?.isConnected ? o.origin.getBoundingClientRect() : null;
   const tap = tapPoint();
-  let kind = dir === 'back' ? (leavingSel ? 'shrink' : 'close') : (from ? 'expand' : 'open');
-  root.classList.add('vt-' + kind);
+  const kind = dir === 'back' ? (leavingSel ? 'shrink' : 'close') : (from ? 'expand' : 'open');
+
+  // Gemeinsamer Titel: Kartentitel ↔ Titel in der Kopfzeile
+  const named = [];
+  const nameIt = (el) => { if (el) { el.style.viewTransitionName = 'kk-title'; named.push(el); } };
+  let card = null;
+  if (kind === 'expand') nameIt(o.origin.querySelector(TITLE));
+  if (kind === 'shrink') nameIt(app.querySelector('.g-title'));
+  afterMount = () => {
+    const had = named.length > 0;
+    named.forEach((el) => { el.style.viewTransitionName = ''; });
+    named.length = 0;
+    if (kind === 'expand' && had) nameIt(app.querySelector('.g-title'));
+    if (kind === 'shrink') {
+      card = app.querySelector(leavingSel);
+      const r = card?.getBoundingClientRect();
+      if (!r || r.bottom < 40 || r.top > window.innerHeight - 40) card = null;
+      else if (had) nameIt(card.querySelector(TITLE));
+    }
+  };
+
+  root.classList.add('vt-page', 'vt-' + kind);
   try {
+    const oldBox = app.getBoundingClientRect();
     const t = document.startViewTransition(swap);
     await t.ready;
+    const boxes = { old: oldBox, new: app.getBoundingClientRect() };
     if (kind === 'expand') {
-      clip('new', rectInset(from), FULL, 600);
-    } else if (kind === 'shrink') {
-      const card = app.querySelector(leavingSel);
-      const r = card?.getBoundingClientRect();
-      if (r && r.bottom > 40 && r.top < window.innerHeight - 40) {
-        clip('old', FULL, rectInset(r), 520);
-        card.animate([{ transform: 'scale(.95)' }, { transform: 'scale(1.03)', offset: .6 }, { transform: 'none' }], { duration: 640, delay: 360, easing: 'cubic-bezier(.34,1.56,.64,1)' });
-      } else {
-        clip('old', circle(tap, 1), circle(tap, 0), 480);
-      }
-    } else if (kind === 'close') {
-      clip('old', circle(tap, 1), circle(tap, 0), 480);
+      shape('new', roundRect(from, 26), roundRect(VIEW(), 0), 600, boxes);
+    } else if (kind === 'shrink' && card) {
+      shape('old', roundRect(VIEW(), 0), roundRect(card.getBoundingClientRect(), 26), 520, boxes);
+      card.animate([{ transform: 'scale(.95)' }, { transform: 'scale(1.03)', offset: .6 }, { transform: 'none' }], { duration: 640, delay: 360, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+    } else if (kind === 'shrink' || kind === 'close') {
+      shape('old', circle(tap, 1), circle(tap, 0), 480, boxes);
     } else {
-      clip('new', circle(tap, 0), circle(tap, 1), 560);
+      shape('new', circle(tap, 0), circle(tap, 1), 560, boxes);
     }
     await t.finished.catch(() => {});
   } catch { /* Übergang abgebrochen – Inhalt ist trotzdem getauscht */ }
   finally {
-    root.classList.remove('vt-open', 'vt-close', 'vt-expand', 'vt-shrink');
+    root.classList.remove('vt-page', 'vt-open', 'vt-close', 'vt-expand', 'vt-shrink');
+    named.forEach((el) => { el.style.viewTransitionName = ''; });
   }
 }
 
 // ---------- Hilfen für die Übergänge ----------
-const FULL = 'inset(0px 0px 0px 0px round 0px)';
+const TITLE = '.t-title, .r-text b';
+const VIEW = () => ({ left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight });
 let lastTap = null;
 window.addEventListener('pointerdown', (e) => { lastTap = { x: e.clientX, y: e.clientY, t: performance.now() }; }, true);
 function tapPoint() {
@@ -137,22 +159,42 @@ function tapPoint() {
   if (f && f.width) return { x: f.left + f.width / 2, y: f.top + f.height / 2 };
   return { x: window.innerWidth / 2, y: window.innerHeight / 2 };
 }
+// Formen als SVG-Pfade (gleicher Aufbau in jedem Schritt, damit sie sich weich verwandeln).
+// Jede Form ist eine Funktion (g, dx, dy): g verkleinert sie um g Pixel, dx/dy verschieben sie
+// (die Aufnahmen von alter und neuer Seite haben eigene Koordinaten – die Seite kann gescrollt sein).
 // Kreis um den Tipp-Punkt: k = 0 (zu) bis 1 (ganzer Bildschirm)
 function circle(p, k) {
-  const r = Math.hypot(Math.max(p.x, window.innerWidth - p.x), Math.max(p.y, window.innerHeight - p.y));
-  return `circle(${k ? r : 0}px at ${p.x}px ${p.y}px)`;
+  const R = k ? Math.hypot(Math.max(p.x, window.innerWidth - p.x), Math.max(p.y, window.innerHeight - p.y)) : 0;
+  return (g = 0, dx = 0, dy = 0) => {
+    const r = Math.max(0, R - g), x = p.x + dx, y = p.y + dy;
+    return `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+  };
 }
-// Rechteck → clip-path inset() mit runden Ecken
-function rectInset(r) {
+// Rechteck mit runden Ecken (Bildschirm-Koordinaten)
+function roundRect(b, rad) {
+  return (g = 0, dx = 0, dy = 0) => {
+    const l = b.left + g + dx, t = b.top + g + dy;
+    const w = Math.max(0, b.right - b.left - 2 * g), h = Math.max(0, b.bottom - b.top - 2 * g);
+    const k = Math.min(rad, w / 2, h / 2);
+    return `M${l + k} ${t}H${l + w - k}A${k} ${k} 0 0 1 ${l + w} ${t + k}V${t + h - k}A${k} ${k} 0 0 1 ${l + w - k} ${t + h}H${l + k}A${k} ${k} 0 0 1 ${l} ${t + h - k}V${t + k}A${k} ${k} 0 0 1 ${l + k} ${t}Z`;
+  };
+}
+// which = Seite, die die Form zeigt ('new' wächst, 'old' schrumpft). Die andere Seite zeigt alles außerhalb
+// (Loch 1 px kleiner, damit an der Kante kein Spalt entsteht). Die alte Aufnahme bleibt dort stehen,
+// wo die alte Seite war.
+function shape(which, a, b, duration, boxes) {
+  const other = which === 'new' ? 'old' : 'new';
   const W = window.innerWidth, H = window.innerHeight;
-  const t = Math.max(0, r.top), l = Math.max(0, r.left);
-  const b = Math.max(0, H - r.bottom), rt = Math.max(0, W - r.right);
-  return `inset(${t}px ${rt}px ${b}px ${l}px round 26px)`;
-}
-function clip(which, a, b, duration) {
-  root.animate({ clipPath: [a, b] }, {
-    duration, easing: which === 'new' ? 'cubic-bezier(.2,.9,.1,1)' : 'cubic-bezier(.55,0,.75,.2)', fill: 'both', pseudoElement: `::view-transition-${which}(root)`,
-  });
+  const o = { duration, easing: which === 'new' ? 'cubic-bezier(.2,.9,.1,1)' : 'cubic-bezier(.55,0,.75,.2)', fill: 'both' };
+  const pe = (w) => `::view-transition-${w}(kk-app)`;
+  const off = (w) => ({ dx: -boxes[w].left, dy: -boxes[w].top });
+  const outer = ({ dx, dy }) => `M${dx - 2} ${dy - 2}H${dx + W + 2}V${dy + H + 2}H${dx - 2}Z`;
+  const s = off(which), t = off(other);
+  root.animate({ clipPath: [`path('${a(0, s.dx, s.dy)}')`, `path('${b(0, s.dx, s.dy)}')`] }, { ...o, pseudoElement: pe(which) });
+  root.animate({ clipPath: [`path(evenodd, '${outer(t)}${a(1, t.dx, t.dy)}')`, `path(evenodd, '${outer(t)}${b(1, t.dx, t.dy)}')`] }, { ...o, pseudoElement: pe(other) });
+  // alte Aufnahme an ihren alten Platz (die Gruppe steht schon dort, wo die neue Seite ist)
+  const shift = `translate(${boxes.old.left - boxes.new.left}px, ${boxes.old.top - boxes.new.top}px)`;
+  root.animate({ transform: [shift, shift] }, { ...o, pseudoElement: pe('old') });
 }
 
 export function startRouter(el) {

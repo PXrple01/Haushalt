@@ -3,6 +3,14 @@
 import { motionOK, currentTheme } from './theme.js';
 import { rnd, pick } from './util.js';
 
+// Vorfreude: Die angetippte Karte reagiert kurz (CSS-Klasse .go), bevor die Seite wechselt.
+// Gibt ein Promise zurück, das nach der Reaktion erfüllt ist (bei ruhiger Bewegung sofort).
+export function anticipate(el, ms = 230) {
+  if (!el || !motionOK()) return Promise.resolve();
+  el.classList.add('go');
+  return new Promise((r) => setTimeout(r, ms));
+}
+
 let canvas, ctx, W = 0, H = 0, DPR = 1;
 const parts = [];
 let raf = 0;

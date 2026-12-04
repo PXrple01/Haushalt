@@ -7,6 +7,7 @@ import { nameOf, other } from '../core/util.js';
 import { currentTheme } from '../core/theme.js';
 import { buildScene } from '../core/scene.js';
 import { sfx, haptic } from '../core/sound.js';
+import { anticipate } from '../core/fx.js';
 import { nav, goBack } from '../core/router.js';
 import { connect, netState, setWhere } from '../core/net.js';
 import { GAMES } from '../games/info.js';
@@ -91,8 +92,9 @@ export function mount(root) {
   s.addEventListener('click', (e) => {
     const g = e.target.closest('[data-game]');
     if (g) {
+      if (g.classList.contains('go')) return;
       sfx.pop(); haptic(10);
-      nav('#/neu/' + g.dataset.game, { origin: g, sel: `[data-game="${g.dataset.game}"]` });
+      anticipate(g).then(() => nav('#/neu/' + g.dataset.game, { origin: g, sel: `[data-game="${g.dataset.game}"]` }));
       return;
     }
     if (e.target.closest('[data-a="back"]')) { sfx.tap(); goBack('#/lobby'); }

@@ -8,13 +8,13 @@ import { nameOf, other, pick, rint } from '../core/util.js';
 import { currentTheme, motionOK } from '../core/theme.js';
 import { buildScene } from '../core/scene.js';
 import { segmented, toast } from '../core/ui.js';
-import { burst } from '../core/fx.js';
+import { burst, anticipate } from '../core/fx.js';
 import { sfx, haptic } from '../core/sound.js';
 import { nav } from '../core/router.js';
 import { connect, netState, setWhere, reconnect } from '../core/net.js';
 import { sendFx } from '../core/sync.js';
-import { tally } from '../core/stats.js';
-import { GAMES, gameTitle } from '../games/info.js';
+import { tally, records } from '../core/stats.js';
+import { GAMES, gameTitle, ADVENTURES } from '../games/info.js';
 import { openSettings } from './settings.js';
 import { resumeList } from './resume.js';
 
@@ -62,7 +62,7 @@ export function mount(root) {
     <div class="toys" style="--i:4">
         <button class="toy cute" type="button" data-game="cutepresso">
           <span class="t-text">
-            <span class="t-badge">Neu</span>
+            <span class="t-badge" data-slot="cute-new">Neu</span>
             <span class="t-title">${GAMES.cutepresso.title}</span>
             <span class="t-sub">${GAMES.cutepresso.sub}</span>
           </span>
@@ -86,7 +86,7 @@ export function mount(root) {
       </button>
       <button class="toy draw" type="button" data-game="draw">
         <svg class="t-art" viewBox="0 0 100 70" aria-hidden="true">
-          <path class="dd" d="M30 36 C18 22 32 8 44 22 C54 8 70 20 58 36 L44 52 Z"/>
+          <path class="dd" pathLength="1" d="M30 36 C18 22 32 8 44 22 C54 8 70 20 58 36 L44 52 Z"/>
           <path class="dd2" d="M66 52 c6 -10 14 -10 18 -2 c3 6 -4 10 -7 4 M12 60 q14 -8 26 0 t26 0"/>
         </svg>
         <span class="t-title">${GAMES.draw.title}</span><span class="t-sub">Einer kritzelt, einer rät.</span>
@@ -183,12 +183,37 @@ export function mount(root) {
       ${total ? `<div class="score-games">${per}${t.draw ? `<span>Unentschieden ${t.draw}</span>` : ''}</div>` : '<p class="score-empty">Noch keine Runde gespielt. Wer holt sich den ersten Punkt?</p>'}`;
   }
 
+  // ---------- Große Karte oben: zuletzt gespielt → Revanche ----------
+  // Steht über dem Raster, sobald ein Minispiel beendet wurde (letzte 14 Tage). Sonst führt Cutepresso („Neu“) an.
+  const toysEl = s.querySelector('.toys');
+  function renderFeat() {
+    toysEl.querySelector('[data-feat]')?.remove();
+    const recent = records().filter((r) => GAMES[r.game] && !ADVENTURES.includes(r.game) && Date.now() - r.ts < 14 * 864e5);
+    const last = recent.reduce((a, r) => (!a || r.ts > a.ts ? r : a), null);
+    const t = tally();
+    s.querySelector('[data-slot="cute-new"]').hidden = !!t.games.cutepresso;
+    if (!last) return;
+    const v = t.games[last.game] || { jos: 0, joh: 0 };
+    const line = last.winner === 'draw' ? 'Zuletzt unentschieden – wer holt sich die Revanche?' : `${nameOf(last.winner)} hat zuletzt gewonnen – Revanche?`;
+    const card = h('button', { class: 'toy again', type: 'button', 'data-game': last.game, 'data-feat': '' });
+    card.innerHTML = `
+      <span class="t-text">
+        <span class="t-badge">Zuletzt gespielt</span>
+        <span class="t-title">${esc(gameTitle(last.game))}</span>
+        <span class="t-sub">${esc(line)}</span>
+      </span>
+      <span class="ag-score" aria-hidden="true"><b class="jos tnum">${v.jos}</b>${fullHeart()}<b class="joh tnum">${v.joh}</b></span>
+      <span class="sr-only">Stand in diesem Spiel: ${esc(nameOf('jos'))} ${v.jos}, ${esc(nameOf('joh'))} ${v.joh}</span>`;
+    toysEl.prepend(card);
+  }
+
   // ---------- Laufende Partien ----------
   const resumeEl = s.querySelector('[data-slot="resume"]');
   const renderResume = () => resumeEl.replaceChildren(...resumeList());
 
   renderMode();
   renderScore();
+  renderFeat();
   renderResume();
 
   // ---------- Aktionen ----------
@@ -219,13 +244,15 @@ export function mount(root) {
   s.addEventListener('click', (e) => {
     const g = e.target.closest('[data-game]');
     if (g) {
+      if (g.classList.contains('go')) return;
       sfx.pop(); haptic(10);
       if (prefs.get('mode') === 'remote' && !prefs.get('code')) {
         toast('Gebt zuerst euren gemeinsamen Code ein.', { icon: 'link' });
         s.querySelector('#kk-code')?.focus();
         return;
       }
-      nav('#/neu/' + g.dataset.game, { origin: g, sel: `[data-game="${g.dataset.game}"]` });
+      const sel = g.hasAttribute('data-feat') ? '[data-feat]' : `[data-game="${g.dataset.game}"]:not([data-feat])`;
+      anticipate(g).then(() => nav('#/neu/' + g.dataset.game, { origin: g, sel }));
       return;
     }
     const a = e.target.closest('[data-a]')?.dataset.a;
@@ -268,7 +295,7 @@ export function mount(root) {
   const offs = [
     on('net', renderLink),
     on('theme', swapMascot),
-    on('stats', renderScore),
+    on('stats', () => { renderScore(); renderFeat(); }),
     on('session', renderResume),
     on('prefs', ({ k }) => {
       if (k === 'code' || k === 'mode') { seg.setValue(prefs.get('mode')); renderMode(); }

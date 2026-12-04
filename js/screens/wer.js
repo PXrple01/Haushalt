@@ -1,9 +1,10 @@
 // „Wer spielt?“ – das Puzzle-Herz. Hälften fliegen herein, rasten ein, Herzschlag, teilen sich in zwei Knöpfe.
 // Auswahl: die andere Hälfte fällt weg, die App öffnet sich kreisförmig aus dem Herz ins Theme der Person.
+// Das volle Intro läuft nur beim ersten Start des Tages – danach steht das Herz sofort bereit.
 import { h, centerOf, done } from '../core/dom.js';
 import { HEART, heartDefs, halfJos, halfJoh, logo } from '../art/heart.js';
 import { buildScene } from '../core/scene.js';
-import { me } from '../core/store.js';
+import { me, get, set } from '../core/store.js';
 import { themeOf, setTheme, motionOK } from '../core/theme.js';
 import { burst, ring, trail, flash } from '../core/fx.js';
 import { sfx, haptic } from '../core/sound.js';
@@ -71,11 +72,20 @@ export function mount(root) {
   }
 
   // ---------- Intro ----------
-  if (!motionOK()) {
+  const today = new Date().toLocaleDateString('sv'); // JJJJ-MM-TT, lokale Zeit
+  const seenToday = get('introDay') === today;
+  if (!motionOK() || seenToday) {
     hj.style.transform = SPLIT.jos; hv.style.transform = SPLIT.joh;
     hint.style.opacity = 1;
     introDone = true;
+    if (motionOK()) {
+      // kurzes Erscheinen statt der ganzen Geschichte
+      svg.animate([{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 440, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+      names.forEach((n, i) => n.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay: 140 + i * 80, easing: 'ease-out', fill: 'backwards' }));
+      startIdle();
+    }
   } else {
+    set('introDay', today);
     const flyIn = 900, snapAt = 1080;
     A(hj, [
       { transform: 'translate(-430px, -60px) rotate(-38deg) scale(.55)', opacity: 0 },

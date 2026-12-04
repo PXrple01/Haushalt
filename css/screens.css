@@ -609,3 +609,69 @@ html[data-motion="reduced"] .pd-wing, html[data-motion="reduced"] .toy.portal::b
   .link-card .field { font-size: var(--fs-m); }
 }
 .t-badge { white-space: nowrap; }
+
+/* =====================================================================
+   Große Karte oben: „Zuletzt gespielt“ – mit dem Stand in genau diesem Spiel.
+   Der Rand läuft von Rosa nach Lila: die beiden Herzhälften, das Duell.
+   ===================================================================== */
+.toy.again { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 14px; min-height: 132px; padding: 18px 18px 18px 20px; }
+.toy.again .t-text { flex: 1 1 auto; min-width: 0; }
+.toy.again .t-title { font-size: clamp(1.4rem, 6.4vw, 1.9rem); }
+.toy.again .t-sub { font-size: var(--fs-s); margin-top: 6px; }
+.ag-score { display: flex; align-items: center; gap: 6px; flex: none; font-family: var(--font-display); font-size: 2.3rem; line-height: 1; }
+.ag-score b { font-weight: 400; }
+.ag-score svg { width: 34px; height: 31px; }
+:where([data-theme="baby"]) .toy.again {
+  --toy-ink: #5A1E4B;
+  border-radius: 26px; border: 3px solid transparent;
+  background: linear-gradient(150deg, #FFFFFF, #FFF2F9) padding-box, linear-gradient(100deg, #FF8CC6, #B996FF) border-box;
+  box-shadow: 0 5px 0 var(--line-strong), 0 18px 34px rgba(199, 42, 120, .16);
+}
+:where([data-theme="baby"]) .toy.again .t-badge { background: #FFE0EF; color: #B0246A; }
+:where([data-theme="baby"]) .ag-score .jos { color: #D1307F; }
+:where([data-theme="baby"]) .ag-score .joh { color: #7C4DFF; }
+:where([data-theme="lila"]) .toy.again {
+  --toy-ink: #F3ECFF;
+  border-radius: 6px; border: 2px solid transparent;
+  background: linear-gradient(150deg, #1C0F4A, #0E0826) padding-box, linear-gradient(100deg, #FF6FB5, #47E5FF) border-box;
+  box-shadow: 6px 6px 0 #7C3AED, 0 0 30px rgba(255, 111, 181, .22);
+}
+:where([data-theme="lila"]) .toy.again .t-badge { background: rgba(255, 111, 181, .16); color: #FFB3D9; border: 1px solid rgba(255, 111, 181, .5); }
+:where([data-theme="lila"]) .ag-score .jos { color: #FF8CC6; }
+:where([data-theme="lila"]) .ag-score .joh { color: #B996FF; }
+@media (min-width: 960px) { .toys > .toy.again { grid-column: 1 / -1; } }
+
+/* =====================================================================
+   Vorfreude: Beim Antippen reagiert jede Karte auf ihre Art (≈ 230 ms), dann wechselt die Seite.
+   ===================================================================== */
+@keyframes kk-go-pop { 0% { transform: scale(1); } 45% { transform: scale(1.06); } 100% { transform: scale(1.02); } }
+@keyframes kk-go-in { from { opacity: 0; transform: scale(.4); } }
+@keyframes kk-go-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes kk-go-flip { 50% { transform: rotateX(90deg); } }
+@keyframes kk-go-beat { 40% { transform: scale(1.25); } }
+.toy.go { z-index: 2; }
+/* Galgenmännchen: das Wort ist gelöst – alle Striche füllen sich */
+.toy.hang.go .t-blanks i { opacity: 1; animation: kk-go-in 200ms var(--ease-spring) backwards; }
+.toy.hang.go .t-blanks i:nth-child(2) { animation-delay: 30ms; } .toy.hang.go .t-blanks i:nth-child(4) { animation-delay: 60ms; } .toy.hang.go .t-blanks i:nth-child(5) { animation-delay: 90ms; }
+/* Wer bin ich?: der Zettel löst sich vom Papier */
+.toy.who.go { transform: rotate(-3deg) translateY(-8px) scale(1.04); transition-duration: 220ms; }
+/* Zahl erraten: das Los springt auf */
+.toy.num.go { transform: rotate(1deg) scale(1.03); transition-duration: 220ms; }
+.toy.num.go .t-big { transform: scale(1.2) rotate(-6deg); transform-origin: left center; transition: transform 220ms var(--ease-spring); }
+/* Kritzelspiel: das Herz wird neu gezeichnet */
+.toy.draw .dd { stroke-dasharray: 1 0; }
+.toy.draw.go .dd { stroke-dasharray: 1 1; animation: kk-go-draw 260ms ease-out both; }
+/* Pantomime: Spot an, die Figur hüpft */
+.toy.mime.go .fig { transform: translateY(-7px); transition: transform 200ms var(--ease-spring); }
+.toy.mime.go .sp { opacity: 1; filter: brightness(1.25); }
+/* Herzchen versenken: noch ein Treffer */
+.toy.ships.go .mini-sea i:nth-child(15) { background: var(--sea-hit); box-shadow: 0 0 8px var(--sea-hit); animation: kk-go-in 220ms var(--ease-spring); }
+/* Cutepresso: die Kästchen drehen sich um */
+.toy.cute.go .cute-tiles i { animation: kk-go-flip 240ms ease-in-out; }
+.toy.cute.go .cute-tiles span:nth-child(2) i { animation-delay: 40ms; } .toy.cute.go .cute-tiles span:nth-child(3) i { animation-delay: 80ms; }
+/* Zuletzt gespielt: das Herz schlägt */
+.toy.again.go { animation: kk-go-pop 230ms var(--ease-out) both; }
+.toy.again.go .ag-score svg { animation: kk-go-beat 230ms ease-out; }
+/* Abenteuer-Bereich: Schlüsselloch glüht auf, die Lupe zoomt */
+.toy.escape.go .door .d-glowc { animation: none; transform: scale(1.35); opacity: 1; transition: transform 200ms var(--ease-out); }
+.toy.krimi.go .lens { transform: scale(1.12) rotate(-8deg); transition: transform 220ms var(--ease-spring); }
