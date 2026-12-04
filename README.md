@@ -24,8 +24,8 @@ Danach startet die Kicherkiste wie eine App – im Modus „Nebeneinander“ sog
 2. **Modus wählen:**
    - **Nebeneinander:** ein Handy reicht. Geheimes wird mit Sichtschutz eingegeben („Gib das Handy an …“), Fragen sagt ihr euch laut.
    - **Weit weg:** jeder spielt am eigenen Handy, live verbunden. Beim ersten Mal auf **beiden** Handys denselben Code eingeben (z. B. ein Wort, das nur ihr kennt).
-3. Spiel antippen, loslegen. Die **Duell-Bilanz** zählt mit, wer wie oft gewonnen hat (Stand auch oben unter der Begrüßung).
-4. **Abenteuer:** Escape-Abenteuer und Krimi für zwei wohnen hinter der Tür am Ende der Lobby – getrennt von den schnellen Minispielen.
+3. Spiel antippen, loslegen. Die **Duell-Bilanz** zählt mit, wer wie oft gewonnen hat: Am Handy steht sie unter der Begrüßung (antippen zeigt alle Spiele), am Computer links.
+4. **Abenteuer:** Escape-Abenteuer und Krimi für zwei wohnen hinter der Tür am Ende der Lobby (am Computer links) – getrennt von den schnellen Minispielen.
 
 ## Escape-Abenteuer in Kürze
 - Auf beiden Handys denselben Code eingeben (Weit weg), in der Lobby die Tür **Abenteuer** öffnen, dann eine Geschichte antippen und **Abenteuer starten**. Das andere Handy bekommt eine Einladung.

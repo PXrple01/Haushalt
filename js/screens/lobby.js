@@ -7,7 +7,7 @@ import { me, prefs, on } from '../core/store.js';
 import { nameOf, other, pick, rint } from '../core/util.js';
 import { currentTheme, motionOK } from '../core/theme.js';
 import { buildScene } from '../core/scene.js';
-import { segmented, toast } from '../core/ui.js';
+import { segmented, toast, sheet } from '../core/ui.js';
 import { burst, anticipate } from '../core/fx.js';
 import { sfx, haptic } from '../core/sound.js';
 import { nav } from '../core/router.js';
@@ -104,15 +104,15 @@ export function mount(root) {
         <span class="t-text"><span class="t-title">${GAMES.ships.title}</span><span class="t-sub">Versteckt Einhörner, Wolken und Katzen – und findet die des anderen.</span></span>
         <span class="mini-sea" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => `<i class="${[3, 4, 13].includes(i) ? 'hit' : [7, 10, 17, 20].includes(i) ? 'miss' : ''}"></i>`).join('')}</span>
       </button>
-      <button class="toy portal" type="button" data-a="adventures" aria-label="Abenteuer öffnen: Escape-Abenteuer und Krimi für zwei">
-        <span class="t-text">
-          <span class="t-title">Abenteuer</span>
-          <span class="t-sub">Zusammen statt gegeneinander: Escape und Krimi. Jeder braucht sein Handy.</span>
-        </span>
-        <span class="portal-door" aria-hidden="true"><span class="pd-light"></span><span class="pd-wing l"></span><span class="pd-wing r"></span></span>
-      </button>
     </div>
-    <section class="panel score" style="--i:5" aria-label="Duell-Bilanz" data-slot="score"></section>`;
+    <button class="toy portal" type="button" style="--i:5" data-a="adventures" aria-label="Abenteuer öffnen: Escape-Abenteuer und Krimi für zwei">
+      <span class="t-text">
+        <span class="t-title">Abenteuer</span>
+        <span class="t-sub">Escape und Krimi: zusammen statt gegeneinander, jeder am eigenen Handy.</span>
+      </span>
+      <span class="portal-door" aria-hidden="true"><span class="pd-light"></span><span class="pd-wing l"></span><span class="pd-wing r"></span></span>
+    </button>
+    <section class="panel score" style="--i:6" aria-label="Duell-Bilanz" data-slot="score"></section>`;
   root.append(s);
 
   // ---------- Modus ----------
@@ -128,8 +128,8 @@ export function mount(root) {
   function renderMode() {
     const remote = prefs.get('mode') === 'remote';
     hintEl.innerHTML = remote
-      ? `${icon('remote')}<span>Jeder spielt am eigenen Handy – live verbunden.</span>`
-      : `${icon('sofa')}<span>Ein Handy reicht. Fragen sagt ihr euch einfach laut.</span>`;
+      ? `${icon('remote')}<span>Jeder spielt am eigenen Handy.</span>`
+      : `${icon('sofa')}<span>Ein Handy für euch beide.</span>`;
     renderLink();
   }
 
@@ -167,20 +167,36 @@ export function mount(root) {
   // ---------- Bilanz ----------
   const scoreEl = s.querySelector('[data-slot="score"]');
   const pillEl = s.querySelector('[data-slot="pill"]');
-  function renderScore() {
+  // Am Handy steht die Bilanz nur im Knopf unter der Begrüßung (tippen = Blatt mit allen Spielen),
+  // am großen Bildschirm als Kasten in der linken Spalte.
+  const scoreHTML = () => {
     const t = tally();
-    pillEl.hidden = !(t.jos + t.joh + t.draw);
-    pillEl.setAttribute('aria-label', `Duell-Bilanz: ${nameOf('jos')} ${t.jos}, ${nameOf('joh')} ${t.joh}`);
-    pillEl.innerHTML = `<span class="sp-n jos tnum">${t.jos}</span>${fullHeart()}<span class="sp-n joh tnum">${t.joh}</span>`;
     const total = t.jos + t.joh + t.draw;
     const per = Object.entries(t.games).map(([g, v]) => `<span>${esc(gameTitle(g))} ${v.jos}:${v.joh}</span>`).join('');
-    scoreEl.innerHTML = `
+    return `
       <div class="score-main">
         <div class="score-side jos"><b class="tnum">${t.jos}</b><span>${esc(nameOf('jos'))}</span></div>
         <div class="hrt">${fullHeart()}</div>
         <div class="score-side joh"><b class="tnum">${t.joh}</b><span>${esc(nameOf('joh'))}</span></div>
       </div>
       ${total ? `<div class="score-games">${per}${t.draw ? `<span>Unentschieden ${t.draw}</span>` : ''}</div>` : '<p class="score-empty">Noch keine Runde gespielt. Wer holt sich den ersten Punkt?</p>'}`;
+  };
+  let scoreSheet = null;
+  function renderScore() {
+    const t = tally();
+    pillEl.hidden = !(t.jos + t.joh + t.draw);
+    pillEl.setAttribute('aria-label', `Duell-Bilanz: ${nameOf('jos')} ${t.jos}, ${nameOf('joh')} ${t.joh}. Alle Spiele anzeigen`);
+    pillEl.innerHTML = `<span class="sp-n jos tnum">${t.jos}</span>${fullHeart()}<span class="sp-n joh tnum">${t.joh}</span>`;
+    scoreEl.innerHTML = scoreHTML();
+    if (scoreSheet) scoreSheet.el.querySelector('.score-body').innerHTML = scoreHTML();
+  }
+  function showScore() {
+    if (scoreEl.offsetParent) { // Kasten ist sichtbar (großer Bildschirm): hinspringen
+      scoreEl.scrollIntoView({ behavior: motionOK() ? 'smooth' : 'auto', block: 'center' });
+      if (motionOK()) scoreEl.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.03)' }, { transform: 'scale(1)' }], { duration: 500, delay: 350, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+      return;
+    }
+    scoreSheet = sheet({ title: 'Duell-Bilanz', cls: 'score-sheet', body: `<div class="score-body">${scoreHTML()}</div>`, onClose: () => { scoreSheet = null; } });
   }
 
   // ---------- Große Karte oben: zuletzt gespielt → Revanche ----------
@@ -257,10 +273,8 @@ export function mount(root) {
     }
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (a === 'adventures') openDoor(e.target.closest('[data-a]'));
-    else if (a === 'score') {
-      scoreEl.scrollIntoView({ behavior: motionOK() ? 'smooth' : 'auto', block: 'center' });
-      if (motionOK()) scoreEl.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.03)' }, { transform: 'scale(1)' }], { duration: 500, delay: 350, easing: 'cubic-bezier(.34,1.56,.64,1)' });
-    } else if (a === 'who') nav('#/wer', { replace: true });
+    else if (a === 'score') showScore();
+    else if (a === 'who') nav('#/wer', { replace: true });
     else if (a === 'settings') openSettings();
     else if (a === 'retry') reconnect();
     else if (a === 'poke') {

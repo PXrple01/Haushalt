@@ -78,7 +78,7 @@
   left: var(--x); top: var(--y);
   background: radial-gradient(circle, var(--c) 0%, transparent 62%);
   opacity: var(--o, .5);
-  mix-blend-mode: screen;
+  /* kein mix-blend-mode: sieht auf dem dunklen Grund gleich aus, kostet aber bei jedem Bild viel Rechenzeit */
 }
 .sc-lila .nebula.amb { animation: kk-nebula var(--t, 46s) ease-in-out infinite alternate; }
 @keyframes kk-nebula { to { transform: translate(var(--dx, 8vw), var(--dy, -6vh)) scale(1.12); } }

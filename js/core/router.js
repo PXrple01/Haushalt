@@ -36,9 +36,11 @@ const stateNow = () => history.state || {};
 export async function nav(hash, o = {}) {
   const st = stateNow();
   if (o.replace) {
-    // ersetzt den Eintrag, behält aber Herkunft und Karte (z. B. Einstellungen → Partie)
+    // ersetzt den Eintrag. „from“ (die Seite darunter im Verlauf) bleibt immer gleich – sonst stapelt sich
+    // z. B. Lobby → Abenteuer-Partie → zurück zu „Abenteuer“ → zurück zur Lobby zu einer doppelten Lobby.
+    // Die Karte (sel) bleibt nur, wenn es vorwärts geht (z. B. Einstellungen → Partie).
     const keep = o.dir !== 'back';
-    history.replaceState({ i: idx, from: keep ? st.from ?? null : null, sel: o.sel ?? (keep ? st.sel ?? null : null) }, '', hash);
+    history.replaceState({ i: idx, from: st.from ?? null, sel: o.sel ?? (keep ? st.sel ?? null : null) }, '', hash);
   } else if (location.hash !== hash) {
     scrollMem.set(idx, window.scrollY);
     idx += 1;

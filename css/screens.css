@@ -30,7 +30,7 @@
 .masc[data-mood="hide"] .e-open { display: none; }
 .masc .e-open { transform-box: fill-box; transform-origin: center; animation: kk-blink 5.2s infinite; }
 @keyframes kk-blink { 0%, 93%, 100% { transform: scaleY(1); } 95.5% { transform: scaleY(.08); } }
-.masc .m-spark { transform-box: fill-box; transform-origin: center; animation: kk-twinkle 2.6s ease-in-out infinite; }
+.masc .m-spark { transform-box: fill-box; transform-origin: center; animation: kk-twinkle 4.8s ease-in-out infinite; }
 .masc .m-tail { transform-box: fill-box; transform-origin: 0% 100%; animation: kk-wag 3.4s ease-in-out infinite; }
 @keyframes kk-wag { 50% { transform: rotate(6deg); } }
 .masc[data-mood="cheer"], .masc[data-mood="happy"] { animation: kk-hop .6s var(--ease-spring); }
@@ -182,7 +182,16 @@
   -webkit-tap-highlight-color: transparent;
 }
 .toy:active { transform: scale(.97) rotate(var(--rot, 0deg)); }
-.toy .t-title { display: block; font-family: var(--font-display); font-size: var(--fs-l); line-height: 1.1; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: anywhere; }
+.toy .t-title { display: block; font-family: var(--font-display); line-height: 1.1; hyphens: manual; -webkit-hyphens: manual; overflow-wrap: break-word;
+  font-size: var(--tfs, var(--fs-l)); font-size: min(var(--tfs, var(--fs-l)), 100cqi / var(--tw, 6)); }
+/* Kartentitel werden nie mit Bindestrich getrennt („Galgenmänn-chen“). Stattdessen wird die Schrift kleiner,
+   bis das längste Wort in die Karte passt: --tfs = Wunschgröße, --tw = Breite des längsten Wortes in em
+   (gemessen je Karte und Schrift; Baby rund, Lila schmal). 100cqi = Breite des Platzes für den Titel. */
+.toy, .toy .t-text { container-type: inline-size; }
+.toy.hang, .toy.again { --tw: 10.2; } .toy.cute { --tw: 7.05; } .toy.draw { --tw: 7.15; } .toy.mime { --tw: 6.6; }
+.toy.ships { --tw: 6.2; } .toy.portal, .toy.escape { --tw: 6.3; } .toy.num { --tw: 4.6; }
+:where([data-theme="lila"]) :is(.toy.hang, .toy.again) { --tw: 7.45; } :where([data-theme="lila"]) :is(.toy.cute, .toy.draw, .toy.mime) { --tw: 4.9; }
+:where([data-theme="lila"]) :is(.toy.ships, .toy.portal, .toy.escape) { --tw: 4.55; } :where([data-theme="lila"]) .toy.num { --tw: 3.25; }
 .toy .t-sub { display: block; margin-top: 4px; font-size: var(--fs-xs); font-weight: 700; line-height: 1.35; opacity: .85; }
 .toy .t-art { pointer-events: none; }
 
@@ -191,7 +200,7 @@
 .toy.hang .t-art { width: 86px; height: 94px; flex: none; }
 .toy.hang .t-art path, .toy.hang .t-art circle { fill: none; stroke: var(--toy-line); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
 .toy.hang .t-text { flex: 1 1 auto; min-width: 0; }
-.toy.hang .t-title { font-size: clamp(1.25rem, 6vw, 1.625rem); }
+.toy.hang { --tfs: clamp(1.25rem, 6vw, 1.625rem); }
 .toy.hang .t-sub { font-size: var(--fs-s); }
 .toy.hang .t-blanks { margin-top: 10px; display: flex; gap: 6px; }
 .toy.hang .t-blanks i { width: 18px; height: 4px; border-radius: 3px; background: var(--toy-line); opacity: .55; }
@@ -281,7 +290,8 @@
 }
 :where([data-theme="lila"]) .toy.num::after { content: ""; position: absolute; left: 14px; right: 14px; top: 40%; border-top: 2.5px dashed rgba(42, 19, 0, .35); }
 :where([data-theme="lila"]) .toy.num .t-big { font-size: 3.2rem; color: #6233E0; }
-:where([data-theme="lila"]) .toy .t-title { font-size: var(--fs-xl); letter-spacing: .015em; }
+:where([data-theme="lila"]) .toy { --tfs: var(--fs-xl); }
+:where([data-theme="lila"]) .toy .t-title { letter-spacing: .015em; }
 :where([data-theme="lila"]) .toy.who .t-title { font-family: var(--font-hand); font-size: 2.1rem; letter-spacing: 0; }
 
 /* Duell-Bilanz */
@@ -322,7 +332,7 @@
 /* Escape-Abenteuer: große Tür mit leuchtendem Schlüsselloch */
 .toy.escape { flex-direction: row; align-items: center; gap: 12px; min-height: 176px; padding: 20px 14px 20px 20px; overflow: hidden; margin-top: 2px; }
 .toy.escape .t-text { flex: 1 1 auto; min-width: 0; }
-.toy.escape .t-title { font-size: clamp(1.45rem, 6.6vw, 2rem); }
+.toy.escape { --tfs: clamp(1.45rem, 6.6vw, 2rem); }
 .toy.escape .t-sub { font-size: var(--fs-s); margin-top: 6px; }
 .toy.escape .door { width: 100px; height: 126px; flex: none; overflow: visible; }
 .door .d-frame { fill: var(--door-frame); }
@@ -424,27 +434,29 @@ html[data-motion="reduced"] .toy.escape::after { display: none; }
 .toy.krimi .t-badge { background: #8a0f14; color: #fff; }
 .toy.krimi .lens { width: 104px; height: 112px; flex: none; overflow: visible; }
 .lens .k-glass { fill: rgba(255, 255, 255, .06); stroke: #c9a24d; stroke-width: 6; }
-.lens .k-shine { fill: none; stroke: rgba(255, 255, 255, .25); stroke-width: 2; stroke-dasharray: 18 120; transform-box: fill-box; transform-origin: center; animation: kr-shine 4s linear infinite; }
-@keyframes kr-shine { to { transform: rotate(360deg); } }
+.lens .k-shine { fill: none; stroke: rgba(255, 255, 255, .25); stroke-width: 2; stroke-dasharray: 18 120; transform-box: fill-box; transform-origin: center; transition: transform 900ms var(--ease-out); }
+/* Ruhe: der Glanz wandert nur, wenn man mit der Maus darauf zeigt */
+@media (hover: hover) { .toy.krimi:hover .lens .k-shine { transform: rotate(200deg); } }
 .lens .k-handle { stroke: #6b4a2b; stroke-width: 11; stroke-linecap: round; }
 .lens .k-print { fill: none; stroke: rgba(243, 236, 224, .4); stroke-width: 2.2; stroke-linecap: round; }
 .lens .k-drops circle { fill: #b3121b; }
-.lens .k-drops circle:first-child { animation: kr-dropb 3s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
-@keyframes kr-dropb { 50% { transform: scale(1.12); } }
 .toy.krimi:active .lens { transform: scale(.97); }
 .toy.krimi::after { content: ""; position: absolute; top: -30%; bottom: -30%; left: -45%; width: 30%; z-index: 2; pointer-events: none; background: linear-gradient(100deg, transparent, rgba(201, 162, 77, .22), transparent); opacity: 0; transform: skewX(-20deg); animation: kk-glint 7s ease-in-out 3.6s infinite; }
-html[data-motion="reduced"] .toy.krimi::after, html[data-motion="reduced"] .lens .k-shine, html[data-motion="reduced"] .lens .k-drops circle { animation: none !important; }
+html[data-motion="reduced"] .toy.krimi::after { animation: none !important; }
+html[data-motion="reduced"] .lens .k-shine { transition: none; }
 
 /* ===== Cutepresso-Karte (Lobby) ===== */
 .toy.cute { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 12px; min-height: 140px; padding: 18px 14px 18px 20px; overflow: hidden; }
 .toy.cute .t-text { flex: 1 1 auto; min-width: 0; }
-.toy.cute .t-title { font-size: clamp(1.45rem, 6.6vw, 2rem); }
+.toy.cute { --tfs: clamp(1.45rem, 6.6vw, 2rem); }
 .toy.cute .t-sub { font-size: var(--fs-s); margin-top: 6px; }
 .cute-tiles { display: flex; flex-direction: column; gap: 3px; flex: none; transform: rotate(4deg); }
 .cute-tiles span { display: flex; gap: 3px; }
 .cute-tiles i { width: 22px; height: 24px; display: grid; place-items: center; border-radius: 6px; font-style: normal; font-weight: 900; font-size: .8rem; color: #fff; }
 .cute-tiles i.g { background: var(--cp-g); } .cute-tiles i.y { background: var(--cp-y); } .cute-tiles i.p { background: var(--cp-p); } .cute-tiles i.x { background: var(--cp-x); }
 .cute-tiles span:nth-child(2) { animation: cp-bob 3s ease-in-out infinite; }
+/* Nur solange Cutepresso neu ist und keine „Zuletzt gespielt“-Karte darüber steht – sonst bleibt die Lobby ruhig */
+.toy.cute:has([data-slot="cute-new"][hidden]) .cute-tiles span, .toys:has(.again) .cute-tiles span { animation: none; }
 @keyframes cp-bob { 50% { transform: translateX(4px); } }
 html[data-motion="reduced"] .cute-tiles span { animation: none; }
 :where([data-theme="baby"]) .toy.cute {
@@ -471,7 +483,7 @@ html[data-motion="reduced"] .cute-tiles span { animation: none; }
    ===================================================================== */
 .toy.portal { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 14px; min-height: 156px; padding: 18px 16px 18px 20px; overflow: hidden; isolation: isolate; }
 .toy.portal .t-text { flex: 1 1 auto; min-width: 0; }
-.toy.portal .t-title { font-size: clamp(1.45rem, 6.6vw, 2rem); }
+.toy.portal { --tfs: clamp(1.45rem, 6.6vw, 2rem); }
 .toy.portal .t-sub { font-size: var(--fs-s); margin-top: 6px; }
 /* Licht, das aus der Tür in die Karte fällt */
 .toy.portal::before {
@@ -575,18 +587,30 @@ html[data-motion="reduced"] .pd-wing, html[data-motion="reduced"] .toy.portal::b
 .adv-cards { display: grid; gap: 18px; }
 .adv-cards .toy { margin-top: 0; }
 @media (min-width: 760px) {
-  .screen.adv { max-width: 940px; }
-  .adv-cards { grid-template-columns: 1fr 1fr; }
+  .screen.adv { max-width: 980px; }
+  .adv-cards { grid-template-columns: 1fr 1fr; gap: 24px; }
+  /* Am großen Bildschirm sind die Abenteuer die Bühne: hohe Karten, Bild oben, Text darunter */
+  .adv-cards .toy { flex-direction: column-reverse; align-items: flex-start; justify-content: flex-end; gap: 18px; min-height: 340px; padding: 26px 28px 28px; }
+  .adv-cards .toy .t-text { flex: none; width: 100%; }
+  .adv-cards .toy.escape { --tfs: 2.4rem; }
+  .adv-cards .toy.krimi .t-title { font-size: 2.5rem; }
+  .adv-cards .toy .t-sub { font-size: var(--fs-m); max-width: 30em; }
+  .adv-cards .toy.escape .door { width: 136px; height: 170px; align-self: center; margin-top: 4px; }
+  .adv-cards .toy.krimi .lens { width: 150px; height: 162px; align-self: center; margin-top: 4px; }
 }
 
 /* =====================================================================
-   Lobby am großen Bildschirm: links Begrüßung, Modus und Bilanz,
-   rechts alle Spiele in einem breiten Raster.
+   Lobby am großen Bildschirm: links Begrüßung, Modus, Bilanz und die Tür zu den Abenteuern,
+   rechts alle Minispiele in einem breiten Raster. Am Handy steht die Tür unter den Minispielen.
    ===================================================================== */
+.lobby > .toy.portal { margin-top: 2px; }
+/* Bilanz am Handy nur im Knopf unter der Begrüßung (tippen = Blatt mit allen Spielen) */
+.score-sheet .score-body { display: flex; flex-direction: column; gap: 16px; padding: 4px 0 8px; }
+@media (max-width: 959px) { .lobby > .score { display: none; } }
 @media (min-width: 960px) {
   .screen.lobby {
     max-width: 1080px;
-    display: grid; grid-template-columns: 320px minmax(0, 1fr); grid-template-rows: auto auto auto auto auto 1fr;
+    display: grid; grid-template-columns: 290px minmax(0, 1fr); grid-template-rows: auto auto auto auto auto auto 1fr;
     column-gap: 32px; row-gap: 16px; align-content: start; align-items: start;
   }
   .lobby > .lobby-top { grid-column: 1 / -1; grid-row: 1; }
@@ -594,12 +618,22 @@ html[data-motion="reduced"] .pd-wing, html[data-motion="reduced"] .toy.portal::b
   .lobby > .mode-box { grid-column: 1; grid-row: 3; }
   .lobby > [data-slot="resume"] { grid-column: 1; grid-row: 4; }
   .lobby > .score { grid-column: 1; grid-row: 5; }
+  /* Die Tür zu den Abenteuern steht links unter der Bilanz – sichtbar, ohne zu scrollen */
+  .lobby > .toy.portal { grid-column: 1; grid-row: 6; margin-top: 0; min-height: 0; padding: 16px 14px 16px 18px; }
+  .lobby > .toy.portal .portal-door { width: 84px; height: 110px; }
+  .lobby .hello .score-pill { display: none; }
   .lobby > .toys { grid-column: 2; grid-row: 2 / -1; margin-top: 0; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 20px 18px; }
   .toys > .toy { grid-column: span 2; }
   .toys > .toy.cute, .toys > .toy.hang { grid-column: span 3; }
   .toys > .toy.ships { grid-column: span 4; }
-  .toys > .toy.portal { grid-column: 1 / -1; min-height: 172px; }
-  .toys > .toy.cute .t-title { font-size: 1.75rem; }
+  .toys > .toy.hang .t-art { width: 72px; height: 79px; }
+  .toys > .toy.cute { --tfs: 1.75rem; }
+}
+@media (min-width: 960px) and (max-width: 1199px) {
+  .lobby .mode-box .seg.big .seg-opt .ic { display: none; } /* schmale linke Spalte: „Weit weg“ bleibt in einer Zeile */
+}
+@media (min-width: 1200px) {
+  .screen.lobby { max-width: 1160px; grid-template-columns: 320px minmax(0, 1fr); }
 }
 
 /* Schmale Handys (bis 360 px): Modus-Schalter ohne Symbole (stehen in der Zeile darunter),
@@ -616,7 +650,7 @@ html[data-motion="reduced"] .pd-wing, html[data-motion="reduced"] .toy.portal::b
    ===================================================================== */
 .toy.again { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 14px; min-height: 132px; padding: 18px 18px 18px 20px; }
 .toy.again .t-text { flex: 1 1 auto; min-width: 0; }
-.toy.again .t-title { font-size: clamp(1.4rem, 6.4vw, 1.9rem); }
+.toy.again { --tfs: clamp(1.4rem, 6.4vw, 1.9rem); }
 .toy.again .t-sub { font-size: var(--fs-s); margin-top: 6px; }
 .ag-score { display: flex; align-items: center; gap: 6px; flex: none; font-family: var(--font-display); font-size: 2.3rem; line-height: 1; }
 .ag-score b { font-weight: 400; }
@@ -675,3 +709,10 @@ html[data-motion="reduced"] .pd-wing, html[data-motion="reduced"] .toy.portal::b
 /* Abenteuer-Bereich: Schlüsselloch glüht auf, die Lupe zoomt */
 .toy.escape.go .door .d-glowc { animation: none; transform: scale(1.35); opacity: 1; transition: transform 200ms var(--ease-out); }
 .toy.krimi.go .lens { transform: scale(1.12) rotate(-8deg); transition: transform 220ms var(--ease-spring); }
+
+/* Schmale Handys: Bild und Stand etwas kleiner, damit die Titel groß bleiben können */
+@media (max-width: 379px) {
+  .toy.hang .t-art { width: 68px; height: 75px; }
+  .ag-score { font-size: 1.8rem; gap: 4px; }
+  .ag-score svg { width: 26px; height: 24px; }
+}
