@@ -436,6 +436,12 @@ test('Cutepresso: Duell – schneller gewinnt, 6 Fehlversuche verlieren', () => 
   assert.deepEqual(CP.orderOf(c, 1), ['jos', 'joh']);
 });
 
+test('Cutepresso: sicher grüne Buchstaben fürs Einsetzen', () => {
+  const pr = { guesses: ['HXLSABCD', 'QALXEBER'], rows: [[['g', 'x', 'g', 'g'], ['x', 'g', 'x', 'x']], [['x', 'g', 'x', 'x'], ['p', 'x', 'g', 'g']]] };
+  assert.equal(CP.knownGreens(pr, 8).map((c) => c || '.').join(''), 'HALS.BER');
+  assert.equal(CP.knownGreens({ guesses: [], rows: [] }, 3).join(''), '');
+});
+
 // ---------------- Krimi für zwei ----------------
 test('Krimi: alle Verweise im Fall sind gültig und jede Spur ist erreichbar', () => {
   const C = KR.CASE;

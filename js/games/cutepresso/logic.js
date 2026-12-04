@@ -194,6 +194,13 @@ export function label(st) {
   return st.winner === 'draw' ? 'Unentschieden' : `${nameOf(st.winner)} hat gewonnen`;
 }
 
+// Schon sicher bekannte (grüne) Buchstaben: Stelle → Buchstabe (leer = unbekannt)
+export function knownGreens(pr, n) {
+  const out = Array(n).fill('');
+  pr.guesses.forEach((g, i) => pr.rows[i].flat().forEach((c, j) => { if (c === 'g') out[j] = g[j]; }));
+  return out;
+}
+
 // Bester bekannter Zustand jedes Buchstabens (für die Tastatur-Farben)
 const RANK = { x: 1, p: 2, y: 3, g: 4 };
 export function keyColors(pr) {

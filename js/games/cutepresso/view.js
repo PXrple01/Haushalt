@@ -11,7 +11,7 @@ import { sfx, haptic } from '../../core/sound.js';
 import { nav } from '../../core/router.js';
 import { createSession, addEvent, getSession } from '../../core/sync.js';
 import { LINES } from '../../data/redewendungen.js';
-import { reduce, MAX, LEVELS, couchTurn, keyColors, dayKey, splitLike } from './logic.js';
+import { reduce, MAX, LEVELS, couchTurn, keyColors, knownGreens, dayKey, splitLike } from './logic.js';
 import { shell, partnerNote, whoSeg, resolveWho, radioCards, resultCard, finale, markCelebrated, waitCard, onReactions, reactionBar } from '../common.js';
 
 const RULES = [
@@ -21,6 +21,7 @@ const RULES = [
   '<b class="cp-c p">Lila</b>: steckt in der Redewendung, aber in einem <i>anderen</i> Wort.',
   '<b class="cp-c x">Grau</b>: kommt nicht (mehr) vor.',
   'Ein Kästchen antippen, um genau diesen Buchstaben zu ändern. ß schreibt ihr als SS.',
+  '<b>Grüne einsetzen</b> trägt alle schon grünen Buchstaben in die Eingabe ein – ihr tippt nur noch die Lücken.',
   'Beide raten dieselbe Redewendung. Wer sie löst und schneller ist, gewinnt die Runde – die Uhr läuft ab „Start“.',
 ];
 const KB = ['QWERTZUIOPÜ', 'ASDFGHJKLÖÄ', '⏎YXCVBNM⌫'];
@@ -104,6 +105,9 @@ export function play(root, sid) {
   let doneShown = new Set(); // Runden, deren Ergebnis schon bestätigt wurde
   let handed = '';
   let tick = 0;
+  let oppOpen = false;      // Gegner-Kästchen aufgeklappt?
+  let known = [];          // sicher grüne Buchstaben der aktuellen Runde
+  let ro = null;           // hält den Verlauf unten fest, wenn sich die Höhe ändert
   const offs = [];
 
   // Wer ist dran, welche Runde?
@@ -115,8 +119,8 @@ export function play(root, sid) {
   const ctx = (q) => ({ n: nameOf(q), o: nameOf(other(q)) });
 
   // ---------- Maskottchen ----------
-  function mascotBox(q) {
-    const box = h('div', { class: 'cp-buddy' });
+  function mascotBox(q, mini = false) {
+    const box = h('div', { class: 'cp-buddy' + (mini ? ' mini' : '') });
     box.innerHTML = `${mascot(currentTheme(), 'idle', 'cp-masc')}<p class="cp-say" role="status" aria-live="polite"></p>`;
     box.querySelector('.cp-masc').addEventListener('click', (e) => {
       sfx.heart(); haptic(10);
@@ -131,6 +135,14 @@ export function play(root, sid) {
     t.textContent = line(cat, ctx(q), st.day);
     if (motionOK()) t.animate([{ transform: 'scale(.85)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.34,1.56,.64,1)' });
     setMood(box.querySelector('.cp-masc'), mood || 'happy', 2200);
+    // Kleines Maskottchen beim Raten: Sprechblase schwebt kurz über dem Verlauf und verschwindet wieder
+    if (box.classList.contains('mini')) {
+      const opp = box.closest('.cp-play')?.querySelector('[data-slot="opp"]');
+      if (opp) t.style.top = (opp.offsetTop + opp.offsetHeight + 4) + 'px';
+      clearTimeout(box._hide);
+      t.classList.remove('gone');
+      box._hide = setTimeout(() => t.classList.add('gone'), 3800);
+    }
   }
 
   // ---------- Start-Karte ----------
@@ -154,16 +166,26 @@ export function play(root, sid) {
   }
 
   // ---------- Gegner (Weit weg) ----------
-  function oppStatus(r) {
+  function oppStatus(r, slim = false) {
     const o = other(p);
     const pr = st.pl[o][r];
-    const el = h('div', { class: 'cp-opp panel' });
+    const rows = pr?.rows || [];
     const txt = !pr ? '' : pr.status === 'idle' ? (st.cur[o] < r ? `ist noch bei Runde ${st.cur[o] + 1}` : 'hat noch nicht angefangen')
       : pr.status === 'playing' ? `rät gerade · Versuch ${pr.guesses.length + 1}/${MAX}`
         : pr.status === 'won' ? `hat’s gelöst in ${pr.guesses.length}/${MAX}` : 'hat’s nicht geschafft';
-    el.innerHTML = `<span class="cp-opp-name ${o}">${esc(nameOf(o))}</span><span class="cp-opp-txt">${esc(txt)}</span>
-      <span class="cp-mini" aria-hidden="true">${(pr?.rows || []).map((row) => `<span>${row.flat().map((c) => `<i class="${c}"></i>`).join('')}</span>`).join('')}</span>`;
-    return el;
+    const minis = `<span class="cp-mini" aria-hidden="true">${rows.map((row) => `<span>${row.flat().map((c) => `<i class="${c}"></i>`).join('')}</span>`).join('')}</span>`;
+    if (!slim) {
+      const box = h('div', { class: 'cp-opp panel' });
+      box.innerHTML = `<span class="cp-opp-name ${o}">${esc(nameOf(o))}</span><span class="cp-opp-txt">${esc(txt)}</span>${minis}`;
+      return box;
+    }
+    // Schmale Leiste beim Raten; die Kästchen des anderen klappen erst beim Antippen auf
+    const box = h('button', { class: 'cp-opp panel slim' + (oppOpen && rows.length ? ' open' : ''), type: 'button' });
+    box.innerHTML = `<span class="cp-opp-line"><span class="cp-opp-name ${o}">${esc(nameOf(o))}</span><span class="cp-opp-txt">${esc(txt)}</span>${rows.length ? `<span class="cp-opp-more" aria-hidden="true">${oppOpen ? 'zu' : 'Kästchen'}</span>` : ''}</span>${oppOpen && rows.length ? minis : ''}`;
+    if (rows.length) box.setAttribute('aria-expanded', String(oppOpen));
+    else box.disabled = true;
+    box.addEventListener('click', () => { oppOpen = !oppOpen; sfx.tap(); box.replaceWith(oppStatus(r, true)); });
+    return box;
   }
 
   // ---------- Rätselbrett ----------
@@ -177,9 +199,9 @@ export function play(root, sid) {
     const box = h('div', { class: 'cp-play' });
     box.innerHTML = `
       <div class="cp-top">
-        <span class="cp-round">${st.day ? 'Tages-Redewendung' : `Runde ${r + 1}/${st.rounds}`}</span>
+        <span class="cp-round">${st.day ? 'Heute' : `Runde ${r + 1}/${st.rounds}`}</span>
         <span class="cp-clock" aria-label="Zeit">${icon('star')}<b>0:00</b></span>
-        <button class="btn quiet small cp-giveup" type="button" data-a="giveup">${icon('flag')}<span>Aufgeben</span></button>
+        <button class="btn quiet small cp-giveup" type="button" data-a="giveup" aria-label="Aufgeben">${icon('flag')}<span>Aufgeben</span></button>
       </div>
       <div data-slot="opp"></div>
       <div class="cp-board cp-hist" data-slot="board" aria-label="Bisherige Versuche"></div>
@@ -187,8 +209,8 @@ export function play(root, sid) {
         <div class="cp-board cp-inbox" data-slot="in"></div>
         <div class="kb cp-kb" data-slot="kb"></div>
       </div>`;
-    const buddy = mascotBox(q);
-    box.prepend(buddy);
+    const buddy = mascotBox(q, true);
+    box.querySelector('.cp-top').prepend(buddy);
     if (remote) box.querySelector('.cp-bottom').append(reactionBar(sid));
     Object.assign(el, { box, buddy, board: box.querySelector('[data-slot="board"]'), inbox: box.querySelector('[data-slot="in"]'), kb: box.querySelector('[data-slot="kb"]'), opp: box.querySelector('[data-slot="opp"]'), clock: box.querySelector('.cp-clock b') });
     el.kb.addEventListener('click', (e) => {
@@ -196,6 +218,7 @@ export function play(root, sid) {
       if (b) press(b.dataset.k);
     });
     el.inbox.addEventListener('click', (e) => {
+      if (e.target.closest('[data-a="fill"]')) { fillGreens(); return; }
       const t = e.target.closest('.cp-row.in .cp-t');
       if (!t) return;
       draft.pos = Number(t.dataset.k); sfx.tap(); paintInput();
@@ -204,9 +227,15 @@ export function play(root, sid) {
       const ok = await confirmBox({ title: 'Aufgeben?', text: 'Die Runde zählt dann als nicht gelöst.', ok: 'Aufgeben', danger: true });
       if (ok) addEvent(sid, 'giveup', { p: q, r });
     });
+    // Verlauf bleibt unten „kleben“, auch wenn sich seine Höhe ändert (z. B. Gegner-Leiste klappt auf)
+    el.stick = true;
+    el.board.addEventListener('scroll', () => { el.stick = el.board.scrollHeight - el.board.scrollTop - el.board.clientHeight < 12; }, { passive: true });
+    ro?.disconnect();
+    ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (el.stick) el.board.scrollTop = el.board.scrollHeight; }) : null;
+    ro?.observe(el.board);
     body.replaceChildren(box);
+    if (remote) el.opp.replaceChildren(oppStatus(r, true));
     paintBoard(q, r, false);
-    if (remote) el.opp.replaceChildren(oppStatus(r));
     say(buddy, 'start', 'happy', q);
     fit();
     clock();
@@ -221,11 +250,17 @@ export function play(root, sid) {
     let html = '';
     pr.guesses.forEach((g, i) => { html += rowHTML(splitLike(g, ans), pr.rows[i], { flip: animate && motionOK() && i >= before }); });
     el.board.innerHTML = html || '<p class="cp-hist-empty">Deine Versuche erscheinen hier – die neuesten unten.</p>';
+    known = knownGreens(pr, draft.cur.length);
     el.inbox.innerHTML = pr.status === 'playing'
-      ? `<p class="cp-try">Versuch ${pr.guesses.length + 1} von ${MAX}</p>${rowHTML(splitLike(draft.cur, ans), null, { cls: 'in', cursor: draft.pos })}`
+      ? `<div class="cp-tryline"><p class="cp-try">Versuch ${pr.guesses.length + 1} von ${MAX}</p>${known.some(Boolean) ? `<button class="btn quiet small cp-fill" type="button" data-a="fill">${icon('wand')}<span>Grüne einsetzen</span></button>` : ''}</div>${rowHTML(splitLike(draft.cur, ans), null, { cls: 'in', cursor: draft.pos })}`
       : '';
     const grew = pr.rows.length > before;
-    el.board.scrollTo({ top: el.board.scrollHeight, behavior: grew && motionOK() ? 'smooth' : 'auto' });
+    if (grew) el.stick = true;
+    if (el.stick) {
+      el.board.scrollTo({ top: el.board.scrollHeight, behavior: grew && motionOK() ? 'smooth' : 'auto' });
+      // nach der Dreh-Animation sicherheitshalber nochmal ganz nach unten
+      if (grew) setTimeout(() => { if (el.stick !== false && el.board.isConnected) el.board.scrollTo({ top: el.board.scrollHeight }); }, 900);
+    }
     shownRows[key] = pr.rows.length;
     paintInput();
     paintKeys(pr);
@@ -238,8 +273,27 @@ export function play(root, sid) {
       const c = draft.cur[i] || '';
       t.textContent = c;
       t.classList.toggle('f', !!c);
+      t.classList.toggle('kg', !!c && known[i] === c);
       t.classList.toggle('cur', i === draft.pos);
     });
+    // Knopf nur aktiv, wenn noch grüne Buchstaben fehlen
+    const fill = el.inbox.querySelector('[data-a="fill"]');
+    if (fill) fill.disabled = known.every((c, i) => !c || draft.cur[i] === c);
+  }
+
+  // Alle sicher grünen Buchstaben in die Eingabe eintragen; Cursor springt in die erste Lücke
+  function fillGreens() {
+    const a = active();
+    const pr = st.pl[a.p]?.[a.r];
+    if (!view.startsWith('board:') || pr?.status !== 'playing' || busy) return;
+    const put = [];
+    known.forEach((c, i) => { if (c && draft.cur[i] !== c) { draft.cur[i] = c; put.push(i); } });
+    if (!put.length) return;
+    const gap = draft.cur.findIndex((c) => !c);
+    if (gap >= 0) draft.pos = gap;
+    sfx.pop(); haptic(10);
+    paintInput();
+    if (motionOK()) put.forEach((i, n) => el.inbox.querySelector(`.cp-row.in .cp-t[data-k="${i}"]`)?.animate([{ transform: 'scale(.6)', opacity: .3 }, { transform: 'scale(1.12)' }, { transform: 'none', opacity: 1 }], { duration: 260, delay: n * 25, easing: 'ease-out', fill: 'backwards' }));
   }
   function paintKeys(pr) {
     const k = keyColors(pr);
@@ -258,7 +312,12 @@ export function play(root, sid) {
     if (k === 'Enter') return submit(a.p, a.r);
     if (k === 'Backspace') {
       if (draft.cur[draft.pos]) draft.cur[draft.pos] = '';
-      else if (draft.pos > 0) { draft.pos--; draft.cur[draft.pos] = ''; }
+      else {
+        // rückwärts löschen, dabei richtige grüne Buchstaben stehen lassen
+        let i = draft.pos - 1;
+        while (i >= 0 && known[i] && draft.cur[i] === known[i]) i--;
+        if (i >= 0) { draft.pos = i; draft.cur[i] = ''; }
+      }
       sfx.tap();
     } else if (/^[A-ZÄÖÜ]$/.test(k)) {
       draft.cur[draft.pos] = k;
@@ -370,8 +429,8 @@ export function play(root, sid) {
         return;
       }
       if (view !== `board:${p}:${r}`) { renderBoard(p, r); return; }
+      el.opp.replaceChildren(oppStatus(r, true));
       paintBoard(p, r);
-      el.opp.replaceChildren(oppStatus(r));
       return;
     }
     // Nebeneinander: wer gerade fertig wurde, sieht zuerst die Auflösung
@@ -448,8 +507,16 @@ export function play(root, sid) {
     if (play) {
       const top = play.getBoundingClientRect().top + scrollY;
       const vh = window.visualViewport?.height || innerHeight;
-      play.style.height = Math.max(420, vh - top - 10) + 'px';
-      el.board?.scrollTo({ top: el.board.scrollHeight });
+      // Abstände darunter mitrechnen (z. B. Rand unten fürs iPhone), sonst ist die Seite ein Stück zu lang und verrutscht
+      let below = 0;
+      for (let n = play; n && n !== document.body; n = n.parentElement) {
+        const cs = getComputedStyle(n);
+        below += parseFloat(cs.marginBottom) || 0;
+        if (n !== play) below += (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
+      }
+      play.style.height = Math.max(400, Math.floor(vh - top - below)) + 'px';
+      if (scrollY > 0 && top + 400 + below <= vh) scrollTo(0, 0);
+      if (el.board) { el.stick = true; el.board.scrollTo({ top: el.board.scrollHeight }); }
     }
   }
   const onResize = () => fit();
@@ -486,5 +553,5 @@ export function play(root, sid) {
   if (st.phase === 'end') markCelebrated(sid);
   render();
 
-  return () => { clearInterval(tick); shellOff(); offs.forEach((f) => f()); };
+  return () => { clearInterval(tick); ro?.disconnect(); shellOff(); offs.forEach((f) => f()); };
 }

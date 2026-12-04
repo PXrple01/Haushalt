@@ -32,8 +32,8 @@
 html[data-motion="reduced"] .cp-t { animation: none !important; }
 
 /* ---------- Spielbereich ---------- */
-.cp-play { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
-.cp-play > .cp-buddy, .cp-play > .cp-top, .cp-play > [data-slot="opp"] { flex: none; }
+.cp-play { display: flex; flex-direction: column; gap: 8px; min-height: 0; position: relative; }
+.cp-play > .cp-top, .cp-play > [data-slot="opp"] { flex: none; }
 /* Bisherige Versuche: füllen den freien Platz, scrollen in sich, neueste unten (ältere wandern nach oben weg) */
 .cp-hist { flex: 1 1 auto; min-height: 60px; overflow-y: auto; overscroll-behavior: contain; justify-content: flex-start; padding: 4px 2px;
   scrollbar-width: none; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18px); mask-image: linear-gradient(to bottom, transparent 0, #000 18px); }
@@ -41,18 +41,36 @@ html[data-motion="reduced"] .cp-t { animation: none !important; }
 .cp-hist > .cp-row:first-child { margin-top: auto; }
 .cp-hist-empty { margin: auto; color: var(--ink-faint); font-size: var(--fs-s); text-align: center; }
 /* Eingabe direkt über der Tastatur */
-.cp-bottom { flex: none; display: flex; flex-direction: column; gap: 10px; padding-top: 8px; border-top: 2px dashed var(--line); }
+.cp-bottom { flex: none; display: flex; flex-direction: column; gap: 8px; padding-top: 6px; border-top: 2px dashed var(--line); }
 .cp-inbox { gap: 4px; }
+.cp-tryline { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 34px; }
 .cp-try { margin: 0; font-size: var(--fs-xs); font-weight: 800; color: var(--ink-soft); }
+.btn.cp-fill { --h: 32px; padding: 0 12px; color: var(--cp-g); font-weight: 800; }
+.cp-fill .ic { width: 16px; height: 16px; }
+.cp-fill:disabled { opacity: .35; }
+:where([data-theme="baby"]) .btn.cp-fill { color: #1E9E68; }
+/* Eingabe: richtig eingesetzte grüne Buchstaben bekommen einen grünen Rand */
+.cp-row.in .cp-t.kg:not(.cur) { border-color: var(--cp-g); color: var(--cp-g); }
+:where([data-theme="baby"]) .cp-row.in .cp-t.kg:not(.cur) { color: #1E9E68; }
 .cp-giveup { margin-left: auto; }
-.cp-top { gap: 12px; }
-.cp-top { display: flex; align-items: center; font-weight: 800; color: var(--ink-soft); }
+.cp-top { display: flex; align-items: center; gap: 10px; font-weight: 800; color: var(--ink-soft); }
+.cp-round { white-space: nowrap; }
+@media (max-width: 379px) { .btn.cp-giveup { padding: 0 10px; } .cp-giveup span { display: none; } }
 .cp-clock { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
 .cp-clock b { font-size: 1.15rem; color: var(--ink); }
 .cp-actions { display: flex; justify-content: center; }
 
 /* Maskottchen mit Sprechblase */
 .cp-buddy { display: flex; align-items: center; gap: 10px; min-height: 64px; }
+/* Klein in der Kopfzeile beim Raten: die Blase schwebt über den ältesten Versuchen (unter der Gegner-Leiste) und verschwindet nach ein paar Sekunden */
+.cp-buddy.mini { min-height: 0; flex: none; }
+.cp-buddy.mini .cp-masc { width: 42px; height: 42px; }
+.cp-buddy.mini .cp-say {
+  position: absolute; top: 56px; left: 0; right: 0; z-index: 6; pointer-events: none;
+  border-radius: 4px 18px 18px 18px; transform-origin: 20px 0; box-shadow: 0 8px 22px rgba(0, 0, 0, .18);
+  transition: opacity .35s, visibility .35s;
+}
+.cp-buddy.mini .cp-say.gone { opacity: 0; visibility: hidden; }
 .cp-buddy .cp-masc { width: 62px; height: 62px; flex: none; cursor: pointer; }
 .cp-say { flex: 1; margin: 0; padding: 10px 14px; border-radius: 18px 18px 18px 4px; background: var(--surface); font-weight: 700; font-size: var(--fs-s); line-height: 1.35; position: relative; min-height: 1.35em; }
 :where([data-theme="baby"]) .cp-say { border: 2px solid #fff; box-shadow: 0 3px 0 var(--line-strong); }
@@ -73,6 +91,15 @@ html[data-motion="reduced"] .cp-t { animation: none !important; }
 .cp-opp-name { font-weight: 900; }
 .cp-opp-name.jos { color: var(--jos); } .cp-opp-name.joh { color: var(--joh, #8FB8FF); }
 .cp-opp-txt { color: var(--ink-soft); flex: 1; }
+/* Schmale Gegner-Leiste beim Raten */
+.cp-opp.slim { width: 100%; padding: 7px 12px; flex-direction: column; align-items: stretch; gap: 6px; text-align: left; color: inherit; font: inherit; font-size: var(--fs-s); }
+.cp-opp.slim:disabled { opacity: 1; cursor: default; }
+.cp-opp-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cp-opp.slim .cp-opp-txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cp-opp-more { flex: none; font-size: var(--fs-xs); font-weight: 800; color: var(--accent-ink); }
+.cp-opp-more::after { content: " ▾"; }
+.cp-opp.open .cp-opp-more::after { content: " ▴"; }
+.cp-opp.slim .cp-mini { align-self: center; }
 .cp-mini { display: flex; flex-direction: column; gap: 2px; }
 .cp-mini span { display: flex; gap: 1px; }
 .cp-mini i { width: 6px; height: 6px; border-radius: 1.5px; background: var(--cp-x); }
@@ -96,3 +123,9 @@ html[data-motion="reduced"] .cp-t { animation: none !important; }
 .cp-hero .cp-t { --cp-t: 30px; }
 
 /* Lobby-Karte: steht in screens.css (die Lobby braucht sie, bevor das Spiel geladen ist) */
+
+/* Reaktionen beim Raten kompakt in einer Zeile */
+.cp-bottom .reacts { flex-wrap: nowrap; gap: 6px; }
+.cp-bottom .react { width: 40px; height: 40px; flex: 0 1 40px; font-size: 21px; }
+/* Kleine Handys: Tastatur etwas flacher, damit für die Versuche Platz bleibt */
+@media (max-height: 760px) { .cp-kb .key { height: 42px; } .cp-buddy.mini .cp-masc { width: 36px; height: 36px; } }
