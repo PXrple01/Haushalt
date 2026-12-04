@@ -8,12 +8,16 @@ import * as ships from './ships/logic.js';
 import * as escape from './escape/logic.js';
 import * as krimi from './krimi/logic.js';
 import * as cutepresso from './cutepresso/logic.js';
+import * as blind from './blind/logic.js';
+import * as meld from './meld/logic.js';
+import * as wave from './wave/logic.js';
+import * as ttt from './ttt/logic.js';
 
-export const LOGIC = { hangman, whoami, number, mime, draw, ships, escape, krimi, cutepresso };
+export const LOGIC = { hangman, whoami, number, mime, draw, ships, escape, krimi, cutepresso, blind, meld, wave, ttt };
 
 // Jedes Spiel bringt sein eigenes Aussehen mit: Die CSS-Datei lädt erst, wenn das Spiel geöffnet wird
 // (vorher lud die Startseite alle 13 Dateien). Reihenfolge innerhalb eines Spiels bleibt erhalten.
-const STYLES = { mime: ['rounds'], draw: ['rounds'], ships: ['ships'], escape: ['escape'], krimi: ['krimi', 'krimi2'], cutepresso: ['cutepresso'] };
+const STYLES = { mime: ['rounds'], draw: ['rounds'], ships: ['ships'], escape: ['escape'], krimi: ['krimi', 'krimi2'], cutepresso: ['cutepresso'], blind: ['blind'], meld: ['meld'], wave: ['wave'], ttt: ['ttt'] };
 const sheets = new Map();
 function style(name) {
   if (!sheets.has(name)) {
@@ -39,6 +43,10 @@ export const VIEW = {
   escape: withStyle('escape', () => import('./escape/view.js')),
   krimi: withStyle('krimi', () => import('./krimi/view.js')),
   cutepresso: withStyle('cutepresso', () => import('./cutepresso/view.js')),
+  blind: withStyle('blind', () => import('./blind/view.js')),
+  meld: withStyle('meld', () => import('./meld/view.js')),
+  wave: withStyle('wave', () => import('./wave/view.js')),
+  ttt: withStyle('ttt', () => import('./ttt/view.js')),
 };
 
 // Spielstand einer gespeicherten Partie berechnen

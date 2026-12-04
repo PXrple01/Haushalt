@@ -1,0 +1,149 @@
+/* =====================================================================
+   Blind-Rangliste: zwei Leitern, dazwischen die Kugelbahn.
+   Baby: Kaugummi-Automat aus Zuckerglas · Lila: Neon-Ziehung im Spielhallen-Look.
+   ===================================================================== */
+
+/* ---------- Einstellungen ---------- */
+.bl-hero { display: flex; justify-content: center; align-items: center; gap: 22px; padding-top: 6px; }
+.bl-hero-ball.ball { width: 70px; height: 70px; font-size: 1.9rem; }
+.bl-hero-lad { display: flex; flex-direction: column; gap: 5px; width: 118px; }
+.bl-hero-lad i { height: 26px; font-style: normal; border-radius: 99px; background: var(--surface); display: grid; place-items: center; box-shadow: inset 0 0 0 2px var(--line); }
+.bl-hero-lad b { width: calc(100% - 8px); height: 19px; border-radius: 99px; display: grid; place-items: center; font-size: 14px; font-weight: 900; color: #fff; background: linear-gradient(180deg, #FF9DCB, var(--jos)); }
+.bl-hero-lad i:nth-child(3) b { background: linear-gradient(180deg, #B996FF, var(--joh)); }
+.bl-hero-ball { animation: bl-drop .9s var(--ease-spring) .15s both; }
+@keyframes bl-drop { from { transform: translateY(-40px) scale(.6); opacity: 0; } }
+.bl-art { display: flex; flex-direction: column; justify-content: center; gap: 3px; width: 34px; height: 46px; margin-bottom: 4px; }
+.bl-art i { flex: 0 1 6px; min-height: 2px; border-radius: 3px; background: var(--accent); opacity: .75; }
+.bl-art i:nth-child(3n + 1) { background: var(--accent-2); }
+
+/* ---------- Bühne ---------- */
+.bl-stage { display: grid; grid-template-columns: minmax(0, 1fr) 62px minmax(0, 1fr); gap: 8px; align-items: start; }
+.bl-stage.remote { grid-template-columns: minmax(0, 1fr) 62px 54px; }
+.bl-say { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; font-family: var(--font-display); font-size: var(--fs-l); line-height: 1.2; text-align: center; }
+.bl-say svg { width: 22px; height: 28px; flex: none; }
+.bl-say b { font-weight: 400; font-size: 1.35em; color: var(--pc); }
+.bl-say.jos, .bl-lad.jos, .bl-chute.jos { --pc: var(--jos); }
+.bl-say.joh, .bl-lad.joh, .bl-chute.joh { --pc: var(--joh); }
+:where([data-theme="baby"]) .bl-say.joh b { color: #6233E0; }
+:where([data-theme="baby"]) .bl-say.jos b { color: #D1307F; }
+
+/* ---------- Leiter ---------- */
+.bl-lad {
+  display: flex; flex-direction: column; gap: 8px; min-width: 0;
+  padding: 10px 8px 12px; border-radius: var(--r-l); background: var(--surface);
+  transition: transform var(--dur-3) var(--ease-spring), opacity var(--dur-3), box-shadow var(--dur-3);
+}
+.bl-stage:not(.end) .bl-lad:not(.active):not(.mini) { opacity: .8; transform: scale(.97); }
+.bl-who { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 900; font-size: var(--fs-s); }
+.bl-who svg { width: 17px; height: 22px; flex: none; }
+.bl-who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bl-pts { margin-left: auto; min-width: 28px; height: 26px; padding: 0 7px; border-radius: 99px; display: grid; place-items: center; font-weight: 900; color: var(--ink); background: var(--surface-3); }
+.bl-rail { display: flex; flex-direction: column; gap: 4px; }
+.bl-end { font-size: var(--fs-xs); font-weight: 900; color: var(--ink-faint); text-align: center; line-height: 1; }
+.bl-slots { display: flex; flex-direction: column; gap: 5px; list-style: none; margin: 0; padding: 0; }
+.bl-slot {
+  position: relative; width: 100%; height: clamp(36px, 5.6vh, 48px);
+  display: flex; align-items: center; padding: 0 5px;
+  border-radius: var(--r-s); background: var(--surface-2); color: var(--ink);
+  transition: transform var(--dur-1) var(--ease-spring), background var(--dur-2);
+}
+.bl-pos { display: none; }
+.bl-num {
+  flex: 1 1 auto; height: calc(100% - 8px); display: grid; place-items: center; border-radius: 99px;
+  font-family: var(--font-display); font-weight: 400; font-size: var(--fs-l); line-height: 1; color: #fff;
+  background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, .55) 0 10%, transparent 11%), linear-gradient(180deg, color-mix(in srgb, var(--pc) 70%, #fff), var(--pc));
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .25);
+}
+.bl-num.joh { --pc: var(--joh); }
+.bl-num.jos { --pc: var(--jos); }
+button.bl-slot { cursor: pointer; }
+.bl-slot.ok {
+  background: color-mix(in srgb, var(--pc) 13%, var(--surface));
+  box-shadow: inset 0 0 0 2.5px color-mix(in srgb, var(--pc) 75%, transparent);
+}
+.bl-slot.ok::after {
+  content: "+"; position: absolute; inset: 0; display: grid; place-items: center;
+  font-size: 1.4rem; font-weight: 900; color: var(--pc); opacity: .8;
+}
+.bl-slot.ok:hover { background: color-mix(in srgb, var(--pc) 22%, var(--surface)); }
+.bl-slot.ok:active { transform: scale(.95); }
+.bl-slot.no { opacity: .42; cursor: not-allowed; background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--ink) 7%, transparent) 6px 8px), var(--surface-2); }
+.bl-slot:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.bl-flag { display: flex; align-items: center; justify-content: center; gap: 5px; padding: 6px 8px; border-radius: 99px; font-weight: 900; font-size: var(--fs-xs); line-height: 1.2; text-align: center; }
+.bl-flag .ic { width: 15px; height: 15px; flex: none; }
+.bl-flag.stuck { background: var(--bad-bg); color: var(--bad); }
+.bl-flag.full { background: var(--good-bg); color: var(--good); }
+.bl-lad.s-stuck .bl-slots { filter: saturate(.55); }
+
+/* Fern: Leiter des anderen nur als Punkte (keine Zahlen – sonst wüsstest du, was noch kommt) */
+.bl-lad.mini { padding: 10px 6px; gap: 6px; }
+.bl-lad.mini .bl-who { flex-direction: column; gap: 4px; font-size: var(--fs-xs); text-align: center; }
+.bl-lad.mini .bl-who b { max-width: 100%; }
+.bl-lad.mini .bl-pts { margin: 0; }
+.bl-lad.mini .bl-slot { height: 14px; padding: 0; border-radius: 99px; }
+.bl-lad.mini .bl-slot.has { background: var(--pc); }
+.bl-lad.mini .bl-end { display: none; }
+
+/* ---------- Kugelbahn ---------- */
+.bl-chute { position: sticky; top: calc(var(--safe-t) + 10px); display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 34px; }
+.bl-tube {
+  position: relative; width: 62px; padding: 7px 0 10px; border-radius: 40px;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  background: var(--surface);
+}
+.bl-cur.ball { width: 52px; height: 52px; font-size: 1.3rem; }
+.bl-cur.ball .ic { width: 26px; height: 26px; }
+.bl-arrow { position: absolute; top: 20px; left: -17px; width: 22px; height: 22px; color: var(--pc); display: grid; place-items: center; }
+.bl-arrow .ic { width: 22px; height: 22px; stroke-width: 3; }
+.bl-arrow.r { left: auto; right: -17px; transform: scaleX(-1); }
+.bl-arrow.l { animation: bl-nudge-l 1.6s ease-in-out 2; }
+.bl-arrow.r { animation: bl-nudge-r 1.6s ease-in-out 2; }
+@keyframes bl-nudge-l { 50% { translate: -4px 0; } }
+@keyframes bl-nudge-r { 50% { translate: 4px 0; } }
+.bl-qs { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.bl-q { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 900; color: var(--ink-faint); background: var(--surface-3); }
+.bl-left { font-size: var(--fs-xs); font-weight: 800; color: var(--ink-soft); text-align: center; line-height: 1.3; }
+
+.bl-between { display: flex; flex-direction: column; gap: 10px; text-align: center; }
+.bl-per { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.bl-per span { padding: 3px 10px; border-radius: 99px; background: var(--surface-2); font-size: var(--fs-s); }
+
+/* ---------- Baby: Zuckerglas ---------- */
+:where([data-theme="baby"]) .bl-lad { border: 3px solid #fff; box-shadow: 0 3px 0 var(--line-strong); }
+:where([data-theme="baby"]) .bl-lad.active { box-shadow: 0 4px 0 color-mix(in srgb, var(--pc) 60%, var(--line-strong)), 0 14px 30px color-mix(in srgb, var(--pc) 22%, transparent); }
+:where([data-theme="baby"]) .bl-slot { border-radius: 99px; }
+:where([data-theme="baby"]) .bl-tube {
+  border: 3px solid #fff;
+  background: linear-gradient(90deg, rgba(255, 255, 255, .95), rgba(255, 236, 246, .85) 60%, rgba(255, 255, 255, .95));
+  box-shadow: 0 3px 0 var(--line-strong), inset 6px 0 0 rgba(255, 255, 255, .8);
+}
+:where([data-theme="baby"]) .bl-tube::before {
+  content: ""; position: absolute; top: -26px; left: 50%; width: 40px; height: 22px; translate: -50% 0;
+  border-radius: 12px 12px 4px 4px; background: linear-gradient(180deg, #FF9DCB, var(--primary)); box-shadow: 0 3px 0 var(--primary-edge);
+}
+:where([data-theme="baby"]) .bl-q { background: #FFE4F2; color: #B9789F; }
+
+/* ---------- Lila: Neon-Ziehung ---------- */
+:where([data-theme="lila"]) .bl-lad { border-radius: var(--r-m); background: rgba(34, 17, 70, .85); border: 1.5px solid var(--line); }
+:where([data-theme="lila"]) .bl-lad.active { border-color: var(--pc); box-shadow: 0 0 0 1px var(--pc), 0 0 26px color-mix(in srgb, var(--pc) 45%, transparent); }
+:where([data-theme="lila"]) .bl-slot { border-radius: 4px; background: rgba(12, 5, 34, .6); border: 1px solid var(--line); }
+:where([data-theme="lila"]) .bl-num { border-radius: 3px; background: var(--pc); box-shadow: 0 0 14px color-mix(in srgb, var(--pc) 70%, transparent); letter-spacing: .03em; }
+:where([data-theme="lila"]) .bl-slot.ok { border-color: var(--pc); }
+:where([data-theme="lila"]) .bl-tube { border-radius: 8px; background: linear-gradient(180deg, rgba(71, 229, 255, .08), rgba(124, 77, 255, .12)); border: 1.5px solid var(--accent-2); box-shadow: 0 0 18px rgba(71, 229, 255, .25), inset 0 0 14px rgba(71, 229, 255, .12); }
+:where([data-theme="lila"]) .bl-tube::before {
+  content: "LIVE"; position: absolute; top: -24px; left: 50%; translate: -50% 0; padding: 2px 7px; border-radius: 3px;
+  font-family: var(--font-display); font-size: 12px; letter-spacing: .1em; color: #160B33; background: var(--accent-2); box-shadow: 0 0 12px var(--accent-2);
+}
+:where([data-theme="lila"]) .bl-q { border-radius: 4px; background: rgba(71, 229, 255, .08); color: var(--accent-2); border: 1px solid rgba(71, 229, 255, .35); }
+:where([data-theme="lila"]) .bl-pts { border-radius: 4px; }
+:where([data-theme="lila"]) .bl-flag { border-radius: 4px; }
+:where([data-theme="lila"]) .bl-hero-lad i { border-radius: 4px; background: rgba(34, 17, 70, .85); }
+:where([data-theme="lila"]) .bl-hero-lad b { border-radius: 3px; }
+
+/* Breite Bildschirme: Leitern mit Luft, Bahn bleibt schmal */
+@media (min-width: 700px) {
+  .bl-stage { grid-template-columns: minmax(0, 260px) 76px minmax(0, 260px); justify-content: center; gap: 16px; }
+  .bl-stage.remote { grid-template-columns: minmax(0, 320px) 76px 70px; }
+  .bl-tube { width: 72px; }
+  .bl-cur.ball { width: 60px; height: 60px; font-size: 1.5rem; }
+}

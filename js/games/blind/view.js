@@ -1,0 +1,280 @@
+// Blind-Rangliste – Oberfläche: zwei Leitern, dazwischen die Kugelbahn mit der aktuellen Zahl.
+// Nebeneinander legt ihr dieselbe Zahl nacheinander auf eure eigene Leiter, weit weg spielt jeder für sich.
+import { h, esc, centerOf } from '../../core/dom.js';
+import { icon } from '../../art/icons.js';
+import { miniHalf } from '../../art/heart.js';
+import { me, on } from '../../core/store.js';
+import { nameOf, other, uid } from '../../core/util.js';
+import { segmented, announce, toast } from '../../core/ui.js';
+import { motionOK, currentTheme } from '../../core/theme.js';
+import { burst, shake, stamp } from '../../core/fx.js';
+import { sfx, haptic } from '../../core/sound.js';
+import { nav } from '../../core/router.js';
+import { createSession, addEvent, getSession } from '../../core/sync.js';
+import { reduce, validSlots, current, SLOTS } from './logic.js';
+import { shell, partnerNote, whoSeg, resolveWho, radioCards, resultCard, finale, markCelebrated, waitCard } from '../common.js';
+
+const RULES = [
+  'Zahlen von 1 bis 100 kommen eine nach der anderen – blind, keiner weiß, was als Nächstes kommt.',
+  'Jede Zahl muss sofort auf einen freien Platz eurer Leiter: oben klein, unten groß. Umlegen geht nicht.',
+  'Passt eine Zahl nirgends mehr hin, ist die Runde für dich vorbei. Jede einsortierte Zahl ist ein Punkt.',
+  'Ihr bekommt beide dieselben Zahlen. Nebeneinander legt ihr abwechselnd, weit weg spielt jeder in seinem Tempo.',
+  'Wer nach allen Runden mehr Zahlen untergebracht hat, gewinnt.',
+];
+const LEVELS = [
+  { value: 5, title: 'Locker', sub: '5 Plätze' },
+  { value: 7, title: 'Knifflig', sub: '7 Plätze' },
+  { value: 10, title: 'Wahnsinn', sub: '10 Plätze' },
+];
+const ladderArt = (n) => `<span class="bl-art" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</span>`;
+
+// ======================================================================
+export function setup(root) {
+  const p = me.get();
+  const { body, mode, cleanup } = shell({ root, game: 'blind', rules: RULES });
+  let slots = 7, rounds = 3, first = p;
+  body.innerHTML = `
+    <div class="setup stack">
+      <div class="bl-hero" aria-hidden="true">
+        <span class="bl-hero-ball ball q">?</span>
+        <span class="bl-hero-lad"><i><b>8</b></i><i></i><i><b>41</b></i><i></i><i><b>93</b></i></span>
+      </div>
+      <p class="lead measure">${mode === 'remote'
+        ? 'Ihr bekommt dieselben Zahlen und sortiert jeder auf seinem Handy. Wer bringt mehr unter?'
+        : 'Eine Zahl, zwei Leitern: Ihr legt abwechselnd dieselbe Zahl auf eure eigene Leiter. Wer bringt mehr unter?'}</p>
+      <section class="setup-sec stack"><h2 class="setup-h">Wie viele Plätze?</h2><div data-slot="lvl"></div></section>
+      <section class="setup-sec stack"><h2 class="setup-h">Wie viele Runden?</h2><div data-slot="rounds"></div></section>
+      ${mode === 'remote' ? '' : '<section class="setup-sec stack"><h2 class="setup-h">Wer legt zuerst?</h2><div data-slot="first"></div></section>'}
+      ${partnerNote(mode)}
+      <button class="btn primary big block" type="button" data-a="start">${icon('sparkle')}<span>Los geht’s</span></button>
+    </div>`;
+  body.querySelector('[data-slot="lvl"]').append(radioCards({
+    label: 'Wie viele Plätze?', value: slots,
+    options: LEVELS.map((l) => ({ ...l, art: ladderArt(l.value) })),
+    onChange: (v) => { slots = v; },
+  }));
+  body.querySelector('[data-slot="rounds"]').append(segmented({
+    label: 'Wie viele Runden?', value: rounds, cls: 'who-seg',
+    options: [{ value: 1, label: 'Eine Runde' }, { value: 3, label: 'Drei Runden' }],
+    onChange: (v) => { rounds = v; },
+  }));
+  body.querySelector('[data-slot="first"]')?.append(whoSeg({ label: 'Wer legt zuerst?', value: first, random: true, onChange: (v) => { first = v; } }));
+  body.querySelector('[data-a="start"]').addEventListener('click', () => {
+    sfx.pop(); haptic(12);
+    const id = createSession('blind', mode, { slots, rounds, seed: uid(8), first: resolveWho(first) });
+    nav('#/spiel/' + id, { replace: true });
+  });
+  return cleanup;
+}
+
+// ======================================================================
+export function play(root, sid) {
+  const p = me.get();
+  const { body, mode, cleanup: shellOff } = shell({ root, game: 'blind', sid, rules: RULES });
+  const remote = mode === 'remote';
+  const compute = () => { const s = getSession(sid); return reduce(s.meta, s.evs); };
+  let st = compute();
+  // Welche Runde gerade gezeigt wird: bleibt nach dem Rundenende stehen, bis ihr „Weiter“ tippt
+  let seen = remote ? st.P[p]?.hist.length ?? 0 : Math.min(st.P.jos?.hist.length ?? 0, st.P.joh?.hist.length ?? 0);
+  let fly = null;           // Kugel fliegt von der Bahn auf den Platz
+  let lastPlace = null;     // Nebeneinander: letzter Zug (Rückgängig)
+  let ballKey = '';
+  const offs = [];
+
+  const box = h('div', { class: 'bl-play stack', style: { '--gap': '14px' } });
+  body.replaceChildren(box);
+
+  // ---------- Daten einer Leiter ----------
+  function ladder(q, D) {
+    const P = st.P[q];
+    if (P.hist.length > D) { const hh = P.hist[D]; return { board: hh.board, state: hh.full ? 'full' : 'stuck', stuckOn: hh.stuckOn, placed: hh.placed }; }
+    return { board: P.board, state: 'play', placed: P.k };
+  }
+  const shownRound = () => Math.min(st.rounds - 1, st.phase === 'end' ? Infinity : remote ? Math.min(seen, st.P[p].r) : Math.min(seen, st.round));
+  const totalBefore = (q, D) => st.P[q].hist.slice(0, D).reduce((a, x) => a + x.placed, 0);
+
+  function ladderHTML(q, D, { active, n, mini }) {
+    const L = ladder(q, D);
+    const ok = active && n != null ? new Set(validSlots(L.board, n)) : new Set();
+    const score = totalBefore(q, D) + L.placed;
+    const slots = L.board.map((v, i) => {
+      if (mini) return `<li><span class="bl-slot${v != null ? ' has' : ''}"></span></li>`;
+      if (v != null) return `<li><span class="bl-slot has" data-i="${i}"><i class="bl-pos">${i + 1}</i><b class="bl-num ${q}">${v}</b></span></li>`;
+      if (active) {
+        const yes = ok.has(i);
+        return `<li><button class="bl-slot ${yes ? 'ok' : 'no'}" type="button" data-slot="${i}" ${yes ? '' : 'disabled'} aria-label="Platz ${i + 1}${yes ? '' : ', passt nicht'}"><i class="bl-pos">${i + 1}</i></button></li>`;
+      }
+      return `<li><span class="bl-slot"><i class="bl-pos">${i + 1}</i></span></li>`;
+    }).join('');
+    const flag = mini ? '' : L.state === 'stuck' ? `<p class="bl-flag stuck">${icon('cross')}<span>Kein Platz für die ${L.stuckOn}</span></p>`
+      : L.state === 'full' ? `<p class="bl-flag full">${icon('star')}<span>Perfekt!</span></p>` : '';
+    const name = remote && q === p ? 'Du' : nameOf(q);
+    return `<section class="bl-lad ${q}${active ? ' active' : ''}${mini ? ' mini' : ''} s-${L.state}" aria-label="Leiter von ${esc(nameOf(q))}">
+      <header class="bl-who">${miniHalf(q)}<b>${esc(name)}</b><span class="bl-pts tnum" aria-label="${score} Punkte">${score}</span></header>
+      <div class="bl-rail"><span class="bl-end top">1</span><ol class="bl-slots">${slots}</ol><span class="bl-end bot">100</span></div>
+      ${flag}
+    </section>`;
+  }
+
+  function chuteHTML(q, n, left, D) {
+    const qs = Array.from({ length: Math.min(left, 9) }, () => '<i class="bl-q">?</i>').join('');
+    const dir = remote ? 'l' : q === 'jos' ? 'l' : 'r';
+    return `<div class="bl-chute ${q || ''}">
+      <div class="bl-tube">
+        ${n != null ? `<span class="bl-cur ball ${q}" aria-live="polite" aria-label="Aktuelle Zahl ${n}">${n}</span><span class="bl-arrow ${dir}" aria-hidden="true">${icon('back')}</span>` : `<span class="bl-cur ball q">${icon('check')}</span>`}
+        <span class="bl-qs" aria-hidden="true">${qs}</span>
+      </div>
+      <p class="bl-left">${n != null ? `Runde ${D + 1}<br>noch ${left}` : `Runde ${D + 1}`}</p>
+    </div>`;
+  }
+
+  // ---------- Zeichnen ----------
+  function render() {
+    const hadFocus = box.contains(document.activeElement);
+    if (st.phase === 'end') { renderEnd(); return; }
+    const D = shownRound();
+    let active = null, n = null, left = 0;
+    if (remote) {
+      const P = st.P[p];
+      if (!P.finished && P.r === D) { active = p; n = current(st, p); left = st.slots - P.k - 1; }
+    } else if (st.round === D && st.turn) {
+      active = st.turn; n = current(st, st.turn); left = st.slots - st.P[st.turn].k - 1;
+    }
+    const L = remote ? p : 'jos', R = remote ? other(p) : 'joh';
+    const partnerD = remote ? Math.min(st.P[R].r, st.rounds - 1) : D;
+    box.innerHTML = `
+      <div data-slot="turn"></div>
+      <div class="bl-stage${remote ? ' remote' : ''}">
+        ${ladderHTML(L, D, { active: active === L, n })}
+        ${chuteHTML(active, n, Math.max(0, left), D)}
+        ${ladderHTML(R, partnerD, { active: active === R, n, mini: remote })}
+      </div>
+      <div data-slot="foot" class="stack" style="--gap:12px"></div>`;
+    const turnEl = box.querySelector('[data-slot="turn"]');
+    const foot = box.querySelector('[data-slot="foot"]');
+    if (active) {
+      turnEl.innerHTML = `<p class="bl-say ${active}">${miniHalf(active)}<span>${remote ? 'Wohin mit der' : `${esc(nameOf(active))}, wohin mit der`} <b class="tnum">${n}</b>?</span></p>`;
+      if (!remote && lastPlace) {
+        const u = h('button', { class: 'btn small quiet', type: 'button' });
+        u.innerHTML = `${icon('undo')}<span>Rückgängig</span>`;
+        u.addEventListener('click', () => { const id = lastPlace; lastPlace = null; sfx.whoosh(); addEvent(sid, 'undo', { id }); });
+        const row = h('div', { class: 'row center' }, u);
+        foot.append(row);
+      }
+    } else if (remote && st.P[p].finished) {
+      const q = other(p);
+      foot.append(waitCard(`${nameOf(q)} sortiert noch`, `${nameOf(q)} ist in Runde ${Math.min(st.P[q].r + 1, st.rounds)} von ${st.rounds}.`));
+    } else {
+      // Runde vorbei: Zwischenstand und weiter
+      const card = h('div', { class: 'bl-between panel' });
+      const line = remote
+        ? `Du hast <b>${st.P[p].hist[D].placed} von ${st.slots}</b> Zahlen einsortiert.`
+        : ['jos', 'joh'].map((q) => `${esc(nameOf(q))} <b>${st.P[q].hist[D].placed}</b>`).join(' · ');
+      card.innerHTML = `<h2 class="setup-h">Runde ${D + 1} vorbei</h2><p class="soft">${line}</p>`;
+      const go = h('button', { class: 'btn primary big block', type: 'button' });
+      go.innerHTML = `${icon('next')}<span>Weiter zu Runde ${D + 2}</span>`;
+      go.addEventListener('click', () => { seen = D + 1; lastPlace = null; sfx.whoosh(); haptic(10); render(); });
+      card.append(go);
+      foot.append(card);
+      setTimeout(() => go.focus({ preventScroll: true }), 60);
+    }
+    animate(active, n, D);
+    // Tastatur: Fokus bleibt im Spiel (auf dem ersten passenden Platz)
+    if (hadFocus) box.querySelector('button.bl-slot.ok, .bl-between .btn')?.focus({ preventScroll: true });
+  }
+
+  function animate(q, n, D) {
+    const key = q && n != null ? `${q}:${st.P[q].r}:${st.P[q].k}` : '';
+    const cur = box.querySelector('.bl-cur');
+    if (key && key !== ballKey && cur && motionOK()) {
+      cur.animate([{ transform: 'translateY(-46px) scale(.5)', opacity: 0 }, { transform: 'translateY(4px) scale(1.06)', opacity: 1, offset: .7 }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+    }
+    ballKey = key;
+    if (fly) {
+      const f = fly; fly = null;
+      const num = box.querySelector(`.bl-lad.${f.q} [data-i="${f.slot}"] .bl-num`);
+      if (num && motionOK() && D === f.r) {
+        const c = centerOf(num);
+        num.animate([
+          { transform: `translate(${f.x - c.x}px, ${f.y - c.y}px) scale(1.5)`, borderRadius: '50%' },
+          { transform: 'translate(0,0) scale(.92)', offset: .78 },
+          { transform: 'none' },
+        ], { duration: 480, easing: 'cubic-bezier(.22,1,.36,1)' });
+      }
+    }
+  }
+
+  // ---------- Antippen ----------
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('button.bl-slot.ok');
+    if (!b) return;
+    const q = remote ? p : st.turn;
+    const P = st.P[q];
+    const slot = +b.dataset.slot;
+    const cur = box.querySelector('.bl-cur');
+    if (cur) { const c = centerOf(cur); fly = { x: c.x, y: c.y, q, slot, r: P.r }; }
+    sfx.pop(); haptic(10);
+    const ev = addEvent(sid, 'place', { p: q, r: P.r, k: P.k, slot });
+    if (!remote && ev) lastPlace = ev.id;
+  });
+
+  // ---------- Ende ----------
+  function renderEnd() {
+    const D = st.rounds - 1;
+    box.innerHTML = `<div class="bl-stage end">${ladderHTML('jos', D, {})}${chuteHTML(null, null, 0, D)}${ladderHTML('joh', D, {})}</div>`;
+    const w = st.winner;
+    const title = st.aborted ? 'Partie beendet' : w === 'draw' ? 'Unentschieden!' : remote && w === p ? 'Gewonnen!' : `${nameOf(w)} gewinnt!`;
+    const max = st.slots * st.rounds;
+    const per = st.rounds > 1 ? `<p class="res-line bl-per">${st.P.jos.hist.map((x, i) => `<span>R${i + 1} ${x.placed}:${st.P.joh.hist[i]?.placed ?? '–'}</span>`).join('')}</p>` : '';
+    const card = resultCard({
+      winner: w, title, aborted: st.aborted, sad: remote && w !== p && w !== 'draw', game: 'blind',
+      lines: st.aborted ? [`${esc(nameOf(st.abortBy))} hat die Partie beendet.`]
+        : [`${esc(nameOf('jos'))} <b>${st.P.jos.total}</b> · ${esc(nameOf('joh'))} <b>${st.P.joh.total}</b> <span class="soft">von ${max}</span>`, per].filter(Boolean),
+      onRematch: () => { const id = createSession('blind', mode, { slots: st.slots, rounds: st.rounds, seed: uid(8), first: other(st.first) }); nav('#/spiel/' + id, { replace: true }); },
+    });
+    box.append(card);
+  }
+
+  // ---------- Updates ----------
+  function react(prev) {
+    const l = st.last;
+    if (!l || l === prev.last || !['stuck', 'full'].includes(l.kind)) return;
+    if (remote && l.by !== p) return;
+    const lad = box.querySelector(`.bl-lad.${l.by}`);
+    const c = lad ? centerOf(lad) : { x: innerWidth / 2, y: innerHeight / 2 };
+    if (l.kind === 'stuck') {
+      sfx.crack(); setTimeout(() => sfx.bad(), 120); haptic([30, 40, 30]);
+      if (lad) shake(lad, 7);
+      stamp(currentTheme() === 'lila' ? 'KEIN PLATZ!' : 'Kein Platz!', c.x, c.y - 40, { cls: currentTheme() === 'lila' ? 'manga' : '' });
+      announce(`${nameOf(l.by)}: Kein Platz für die ${l.n}. Runde vorbei.`);
+    } else {
+      sfx.sparkle(); haptic([20, 30, 20]);
+      burst(c.x, c.y, { count: 26, emoji: currentTheme() === 'baby' });
+      stamp('Perfekt!', c.x, c.y - 40);
+      announce(`${nameOf(l.by)}: Alle Plätze voll – perfekt!`);
+    }
+  }
+
+  offs.push(on('session', (d) => {
+    if (d.id !== sid) return;
+    const prev = st;
+    st = compute();
+    if (prev.phase !== 'end' && st.phase === 'end') {
+      render();
+      if (!st.aborted) setTimeout(() => finale(sid, { winner: st.winner, iWon: st.winner === p, couch: !remote }), 700);
+      else if (st.abortBy !== p) toast(`${nameOf(st.abortBy)} hat die Partie beendet.`, { key: 'game', icon: 'flag' });
+      return;
+    }
+    // Nebeneinander: nach „Rückgängig“ in eine schon abgeschlossene Runde zurück
+    if (!remote) seen = Math.min(seen, st.round);
+    render();
+    react(prev);
+    if (st.last?.kind === 'place' && st.last !== prev.last && (!remote || st.last.by === p)) announce(`${nameOf(st.last.by)} legt die ${st.last.n} auf Platz ${st.last.slot + 1}.`);
+  }));
+
+  if (st.phase === 'end') markCelebrated(sid);
+  render();
+  return () => { shellOff(); offs.forEach((f) => f()); };
+}
+
+export { SLOTS };

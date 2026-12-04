@@ -1,0 +1,79 @@
+/* =====================================================================
+   Super-Tic-Tac-Toe: neun Felder in einem. Zeichen = Herzhälften.
+   Baby: Pralinenschachtel · Lila: Neon-Gitter.
+   ===================================================================== */
+.tt-mk { width: 74%; height: 74%; overflow: visible; }
+.tt-mk path { stroke-width: 9; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 0; fill-opacity: 1; animation: tt-draw .42s var(--ease-out) both; }
+.tt-mk.jos path { fill: var(--jos); stroke: #fff; }
+.tt-mk.joh path { fill: var(--joh); stroke: #fff; }
+@keyframes tt-draw { from { stroke-dashoffset: 1; fill-opacity: 0; } 55% { fill-opacity: 0; } }
+
+/* ---------- Einstellungen ---------- */
+.tt-hero { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: min(210px, 60vw); aspect-ratio: 1; margin: 6px auto 0; padding: 6px; border-radius: var(--r-m); background: var(--surface); }
+.tt-hero .tth-b { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 3px; border-radius: 8px; background: var(--surface-2); }
+.tt-hero .tth-b.on { box-shadow: 0 0 0 2.5px var(--jos); }
+.tt-hero i { display: grid; place-items: center; border-radius: 4px; background: var(--surface); min-width: 0; min-height: 0; }
+.tt-hero .tt-mk { width: 80%; height: 80%; }
+.tt-hero .tt-mk path { animation: none; stroke-width: 12; }
+
+/* ---------- Brett ---------- */
+.tt-big {
+  position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px;
+  width: min(100%, 540px); aspect-ratio: 1; margin: 0 auto; padding: 7px; border-radius: var(--r-l); background: var(--surface);
+}
+.tt-b {
+  position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; padding: 4px;
+  min-width: 0; border-radius: var(--r-s); background: var(--surface-2);
+  transition: opacity var(--dur-3), box-shadow var(--dur-3), transform var(--dur-3) var(--ease-spring);
+}
+.tt-play .tt-big:not(.over) .tt-b:not(.active) { opacity: .5; }
+.tt-b.active.jos { box-shadow: 0 0 0 3px var(--jos), 0 8px 20px color-mix(in srgb, var(--jos) 35%, transparent); }
+.tt-b.active.joh { box-shadow: 0 0 0 3px var(--joh), 0 8px 20px color-mix(in srgb, var(--joh) 35%, transparent); }
+.tt-c {
+  position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; aspect-ratio: 1;
+  border-radius: 6px; background: var(--surface); padding: 0;
+  transition: background var(--dur-1), transform var(--dur-1) var(--ease-spring);
+}
+.tt-c:not(:disabled) { cursor: pointer; }
+.tt-c:not(:disabled):hover { background: color-mix(in srgb, var(--primary) 12%, var(--surface)); }
+.tt-c:not(:disabled):active { transform: scale(.88); }
+.tt-c:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; z-index: 2; }
+.tt-c.last { box-shadow: inset 0 0 0 2px var(--accent-ink); }
+.tt-b.done .tt-c { opacity: .35; }
+.tt-b.done.draw { background: repeating-linear-gradient(135deg, var(--surface-2) 0 6px, var(--surface-3) 6px 12px); }
+.tt-won { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.tt-won .tt-mk { width: 82%; height: 82%; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .18)); animation: tt-stamp .5s var(--ease-spring) both; }
+.tt-won .tt-mk path { stroke-width: 6; animation: none; }
+@keyframes tt-stamp { from { transform: scale(1.8) rotate(-12deg); opacity: 0; } }
+.tt-line, .tt-bigline { position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); pointer-events: none; overflow: visible; }
+.tt-bigline { inset: 7px; width: calc(100% - 14px); height: calc(100% - 14px); }
+.tt-line path, .tt-bigline path { fill: none; stroke-linecap: round; stroke-dasharray: 1; animation: tt-line .5s var(--ease-out) both; }
+.tt-line path { stroke: var(--ink); stroke-width: .12; opacity: .55; }
+.tt-bigline path { stroke: var(--ink); stroke-width: .09; animation-duration: .9s; animation-delay: .25s; }
+.tt-line path[d=""], .tt-bigline path[d=""] { display: none; }
+@keyframes tt-line { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+.tt-tally { display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 900; }
+.tt-tally > span { display: inline-flex; align-items: center; gap: 6px; }
+.tt-tally .tt-mk { width: 16px; height: 22px; }
+.tt-tally .tt-mk path { animation: none; stroke-width: 0; }
+.tt-tally i { font-style: normal; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 99px; display: grid; place-items: center; background: var(--surface); font-family: var(--font-display); font-weight: 400; font-size: var(--fs-l); }
+.tt-tl { font-size: var(--fs-xs); color: var(--ink-faint); }
+.tt-spark { position: fixed; z-index: 62; width: 18px; height: 18px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, #fff 0 25%, var(--jos) 60%, transparent 70%); box-shadow: 0 0 14px 4px color-mix(in srgb, var(--jos) 60%, transparent); }
+.tt-spark.joh { background: radial-gradient(circle, #fff 0 25%, var(--joh) 60%, transparent 70%); box-shadow: 0 0 14px 4px color-mix(in srgb, var(--joh) 60%, transparent); }
+
+/* ---------- Baby: Pralinenschachtel ---------- */
+:where([data-theme="baby"]) .tt-big, :where([data-theme="baby"]) .tt-hero { border: 4px solid #fff; box-shadow: 0 4px 0 var(--line-strong), 0 16px 32px rgba(199, 42, 120, .14); }
+:where([data-theme="baby"]) .tt-b { background: #FFE9F4; }
+:where([data-theme="baby"]) .tt-c { border-radius: 50%; box-shadow: inset 0 -2px 0 rgba(239, 166, 205, .5); }
+:where([data-theme="baby"]) .tt-hero i { border-radius: 50%; }
+
+/* ---------- Lila: Neon-Gitter ---------- */
+:where([data-theme="lila"]) .tt-big, :where([data-theme="lila"]) .tt-hero { border-radius: var(--r-m); background: rgba(71, 229, 255, .35); box-shadow: 0 0 30px rgba(71, 229, 255, .25); }
+:where([data-theme="lila"]) .tt-b, :where([data-theme="lila"]) .tt-hero .tth-b { border-radius: 4px; background: #160B33; }
+:where([data-theme="lila"]) .tt-c, :where([data-theme="lila"]) .tt-hero i { border-radius: 3px; background: #221146; }
+:where([data-theme="lila"]) .tt-mk path { stroke: #160B33; }
+:where([data-theme="lila"]) .tt-mk.jos path { filter: drop-shadow(0 0 5px rgba(255, 95, 168, .8)); }
+:where([data-theme="lila"]) .tt-mk.joh path { filter: drop-shadow(0 0 5px rgba(139, 92, 255, .9)); }
+:where([data-theme="lila"]) .tt-line path, :where([data-theme="lila"]) .tt-bigline path { stroke: #47E5FF; opacity: 1; filter: drop-shadow(0 0 .06px #47E5FF); }
+:where([data-theme="lila"]) .tt-tally i { border-radius: 4px; background: rgba(34, 17, 70, .85); border: 1px solid var(--line); }

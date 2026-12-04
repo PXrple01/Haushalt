@@ -15,7 +15,7 @@ const ROUTES = [
   { re: /^#\/wer$/, load: () => import('../screens/wer.js') },
   { re: /^#\/lobby$/, load: () => import('../screens/lobby.js') },
   { re: /^#\/abenteuer$/, load: () => import('../screens/abenteuer.js') },
-  { re: /^#\/neu\/(hangman|whoami|number|mime|draw|ships|escape|krimi|cutepresso)$/, load: () => import('../screens/setup.js') },
+  { re: /^#\/neu\/(hangman|whoami|number|mime|draw|ships|escape|krimi|cutepresso|blind|meld|wave|ttt)$/, load: () => import('../screens/setup.js') },
   { re: /^#\/spiel\/([a-z0-9]+)$/, load: () => import('../screens/game.js') },
   { re: /^#\/dev$/, load: () => import('../screens/dev.js') },
 ];

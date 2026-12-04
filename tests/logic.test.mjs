@@ -20,6 +20,11 @@ import { CHARS, CHAR_CATS, QUICK_QUESTIONS, charItems } from '../js/data/charact
 import { curatedEntries } from '../js/data/levels.js';
 import { termItems, termCats } from '../js/data/terms.js';
 import { CARDS } from '../js/data/questions.js';
+import * as BL from '../js/games/blind/logic.js';
+import * as ME from '../js/games/meld/logic.js';
+import * as WV from '../js/games/wave/logic.js';
+import * as TT from '../js/games/ttt/logic.js';
+import { PAIRS } from '../js/games/wave/cards.js';
 
 let n = 0;
 const ev = (by, ty, d = {}) => ({ id: 'e' + (++n), n, by, t: n, ty, d });
@@ -639,6 +644,250 @@ test('Krimi 2: Enden je nach Entscheidung', () => {
   st = puppeRun({ feuer: 'anton' });
   assert.equal(st.ending, 'blut', 'immer wieder das falsche Urteil: ihr verblutet');
   assert.equal(st.result.stars, 0);
+});
+
+// ---------- Blind-Rangliste ----------
+test('Blind-Rangliste: gültige Plätze und Steckenbleiben', () => {
+  assert.deepEqual(BL.validSlots([null, null, null], 50), [0, 1, 2]);
+  assert.deepEqual(BL.validSlots([null, 40, null, 80, null], 60), [2]);
+  assert.deepEqual(BL.validSlots([null, 40, null, 80, null], 10), [0]);
+  assert.deepEqual(BL.validSlots([30, 40, null, 80, 90], 95), []);
+  const seq = BL.sequence('abc', 0, 10);
+  assert.equal(new Set(seq).size, 10);
+  assert.deepEqual(seq, BL.sequence('abc', 0, 10), 'gleicher Startwert → gleiche Zahlen');
+  assert.notDeepEqual(seq, BL.sequence('abc', 1, 10));
+});
+
+// Legt jede Zahl auf den passenden Platz (proportional) – wie ein vernünftiger Mensch
+const smart = (board, n) => {
+  const v = BL.validSlots(board, n);
+  const want = Math.round(((n - 1) / 99) * (board.length - 1));
+  return v.reduce((a, b) => (Math.abs(b - want) < Math.abs(a - want) ? b : a), v[0]);
+};
+test('Blind-Rangliste: Nebeneinander abwechselnd, Runden, Gewinner', () => {
+  const m = meta('blind');
+  const evs = [ev('jos', 'setup', { slots: 5, rounds: 3, seed: 'x1', first: 'joh' })];
+  let st = BL.reduce(m, evs);
+  assert.equal(st.phase, 'play');
+  assert.equal(st.turn, 'joh', 'joh fängt an');
+  assert.equal(BL.current(st, 'jos'), BL.current(st, 'joh'), 'beide bekommen dieselbe Zahl');
+  // falscher Spieler wird ignoriert
+  st = BL.reduce(m, [...evs, ev('jos', 'place', { p: 'jos', r: 0, k: 0, slot: 0 })]);
+  assert.equal(st.P.jos.k, 0);
+  let guard = 0;
+  while (st.phase === 'play' && guard++ < 200) {
+    const q = st.turn, P = st.P[q];
+    const n = BL.current(st, q);
+    evs.push(ev(q, 'place', { p: q, r: P.r, k: P.k, slot: smart(P.board, n) }));
+    st = BL.reduce(m, evs);
+    if (st.phase === 'play') assert.ok(Math.abs(st.P.jos.r - st.P.joh.r) <= 1, 'Runden laufen gemeinsam');
+  }
+  assert.equal(st.phase, 'end');
+  assert.equal(st.P.jos.hist.length, 3);
+  assert.equal(st.P.jos.total, st.P.jos.hist.reduce((a, h) => a + h.placed, 0));
+  assert.deepEqual(st.P.jos.hist, st.P.joh.hist, 'gleiche Strategie, gleiche Zahlen → gleiches Ergebnis');
+  assert.equal(st.winner, 'draw');
+  // Rückgängig nimmt den letzten Zug zurück
+  const last = evs.at(-1);
+  st = BL.reduce(m, [...evs, ev('jos', 'undo', { id: last.id })]);
+  assert.equal(st.phase, 'play');
+});
+
+test('Blind-Rangliste: weit weg spielt jeder für sich', () => {
+  const m = meta('blind', 'remote');
+  const evs = [ev('jos', 'setup', { slots: 7, rounds: 1, seed: 'r9', first: 'jos' })];
+  let st = BL.reduce(m, evs);
+  // jos legt absichtlich schlecht: alles nach oben → steckt schnell fest
+  while (!st.P.jos.finished) {
+    const P = st.P.jos;
+    evs.push(ev('jos', 'place', { r: P.r, k: P.k, slot: BL.validSlots(P.board, BL.current(st, 'jos'))[0] }));
+    st = BL.reduce(m, evs);
+  }
+  assert.equal(st.phase, 'play', 'joh ist noch nicht fertig');
+  assert.equal(BL.todo(st, 'jos'), null);
+  assert.equal(BL.todo(st, 'joh'), 'Zahlen einsortieren');
+  // doppelt geschicktes Ereignis (gleiches k) zählt nur einmal
+  const n0 = BL.current(st, 'joh');
+  evs.push(ev('joh', 'place', { r: 0, k: 0, slot: smart(st.P.joh.board, n0) }));
+  evs.push(ev('joh', 'place', { r: 0, k: 0, slot: 0 }));
+  st = BL.reduce(m, evs);
+  assert.equal(st.P.joh.k, 1);
+  while (!st.P.joh.finished) {
+    const P = st.P.joh;
+    evs.push(ev('joh', 'place', { r: P.r, k: P.k, slot: smart(P.board, BL.current(st, 'joh')) }));
+    st = BL.reduce(m, evs);
+  }
+  assert.equal(st.phase, 'end');
+  assert.ok(st.P.joh.total >= st.P.jos.total);
+  assert.ok(BL.endLine(st).length > 5);
+});
+
+// ---------- Gleiches Wort ----------
+test('Gleiches Wort: Vergleich', () => {
+  assert.equal(ME.sameWord('Eisbär', 'eisbaer'), 'close');
+  assert.equal(ME.sameWord('Eis-Bär', 'Eisbär'), 'exact');
+  assert.equal(ME.sameWord('Der Mond', 'mond'), 'exact');
+  assert.equal(ME.sameWord('Katze', 'Katzen'), 'close');
+  assert.equal(ME.sameWord('Hund', 'Mund'), null, 'kurze Wörter: kein Tippfehler-Bonus');
+  assert.equal(ME.sameWord('Sonne', 'Mond'), null);
+});
+
+test('Gleiches Wort: Nebeneinander bis zum Treffer', () => {
+  const m = meta('meld');
+  const evs = [ev('jos', 'setup', {}), ev('jos', 'pair', { r: 0, jos: 'Sonne', joh: 'Meer' })];
+  let st = ME.reduce(m, evs);
+  assert.equal(st.rounds.length, 1);
+  assert.equal(st.phase, 'play');
+  assert.ok(ME.used(st, 'sonne'));
+  evs.push(ev('jos', 'pair', { r: 0, jos: 'x', joh: 'y' }));
+  st = ME.reduce(m, evs);
+  assert.equal(st.rounds.length, 1, 'falsche Runde wird ignoriert');
+  evs.push(ev('jos', 'pair', { r: 1, jos: 'Strand', joh: 'Urlaub' }));
+  evs.push(ev('jos', 'pair', { r: 2, jos: 'Ferien', joh: 'ferien' }));
+  st = ME.reduce(m, evs);
+  assert.equal(st.phase, 'end');
+  assert.equal(st.won, true);
+  assert.equal(st.winner, null, 'gemeinsames Spiel, kein Gewinner für die Bilanz');
+  assert.equal(ME.label(st), 'Geschafft in 3 Runden');
+});
+
+test('Gleiches Wort: weit weg geheim, „Das zählt!“ und Aufgeben', () => {
+  const m = meta('meld', 'remote');
+  const evs = [ev('jos', 'setup', {}), ev('jos', 'word', { r: 0, w: enc('Pizza', m.id) })];
+  let st = ME.reduce(m, evs);
+  assert.equal(st.cur.jos, 'Pizza');
+  assert.equal(st.rounds.length, 0);
+  assert.equal(ME.todo(st, 'jos'), null);
+  assert.equal(ME.todo(st, 'joh'), 'Dein Wort');
+  evs.push(ev('joh', 'word', { r: 0, w: enc('Pasta', m.id) }));
+  st = ME.reduce(m, evs);
+  assert.equal(st.rounds.length, 1);
+  assert.equal(st.rounds[0].same, null);
+  evs.push(ev('jos', 'word', { r: 1, w: enc('Italien', m.id) }), ev('joh', 'word', { r: 1, w: enc('Italiener', m.id) }));
+  st = ME.reduce(m, evs);
+  assert.equal(st.rounds[1].same, 'close');
+  assert.equal(st.phase, 'play');
+  evs.push(ev('joh', 'judge', { r: 1 }));
+  st = ME.reduce(m, evs);
+  assert.equal(st.won, true);
+  assert.equal(st.phase, 'end');
+  const g = ME.reduce(m, [ev('jos', 'setup', {}), ev('joh', 'giveup', {})]);
+  assert.equal(g.gaveUp, true);
+  assert.equal(g.won, false);
+});
+
+// ---------- Gleiche Welle ----------
+test('Gleiche Welle: Punkte, Rollen, Bewertung', () => {
+  assert.equal(WV.points(50, 53), 4);
+  assert.equal(WV.points(50, 40), 3);
+  assert.equal(WV.points(50, 67), 2);
+  assert.equal(WV.points(50, 68), 0);
+  assert.ok(PAIRS.length >= 80);
+  assert.ok(PAIRS.every((p) => p.length === 2 && p[0] && p[1]));
+  const m = meta('wave', 'remote');
+  const evs = [ev('jos', 'setup', { rounds: 4, seed: 's1', first: 'joh' })];
+  let st = WV.reduce(m, evs);
+  assert.equal(st.psychic, 'joh');
+  assert.equal(WV.todo(st, 'joh'), 'Hinweis geben');
+  assert.equal(WV.todo(st, 'jos'), null);
+  const c0 = st.card, t0 = st.target;
+  evs.push(ev('jos', 'card', { r: 0 }));
+  st = WV.reduce(m, evs);
+  assert.equal(st.card, c0, 'nur der Hellseher darf eine andere Karte ziehen');
+  evs.push(ev('joh', 'card', { r: 0 }), ev('joh', 'card', { r: 0 }), ev('joh', 'card', { r: 0 }));
+  st = WV.reduce(m, evs);
+  assert.equal(st.rerolls, WV.REROLLS, 'höchstens zwei andere Karten');
+  assert.ok(st.card !== c0 || st.target !== t0);
+  evs.push(ev('jos', 'guess', { r: 0, v: 10 }));
+  assert.equal(WV.reduce(m, evs).results.length, 0, 'ohne Hinweis kein Tipp');
+  evs.push(ev('joh', 'clue', { r: 0, text: '  Pinguin  ' }));
+  st = WV.reduce(m, evs);
+  assert.equal(st.clue, 'Pinguin');
+  evs.push(ev('jos', 'guess', { r: 0, v: st.target }));
+  st = WV.reduce(m, evs);
+  assert.equal(st.results[0].pts, 4);
+  assert.equal(st.psychic, 'jos', 'Rollen wechseln');
+  for (let r = 1; r < 4; r++) {
+    evs.push(ev(st.psychic, 'clue', { r, text: 'Hinweis' }), ev(st.guesser, 'guess', { r, v: 0 }));
+    st = WV.reduce(m, evs);
+  }
+  assert.equal(st.phase, 'end');
+  assert.equal(st.max, 16);
+  assert.equal(st.winner, null);
+  assert.equal(WV.rating(16, 16).title, 'Gedankenleser!');
+  assert.equal(WV.rating(0, 16).title, 'Funkstille');
+  assert.ok(WV.label(st).includes('von 16'));
+});
+
+// ---------- Super-Tic-Tac-Toe ----------
+test('Super-Tic-Tac-Toe: Zwangsfeld, kleines Feld gewinnen, freie Wahl', () => {
+  const m = meta('ttt');
+  const evs = [ev('jos', 'setup', { first: 'jos' })];
+  const mv = (b, c) => { evs.push(ev('jos', 'move', { b, c })); return TT.reduce(m, evs); };
+  let st = TT.reduce(m, evs);
+  assert.equal(st.force, null);
+  st = mv(4, 0);
+  assert.equal(st.turn, 'joh');
+  assert.equal(st.force, 0);
+  st = mv(4, 1);
+  assert.equal(st.cells[4][1], null, 'falsches Feld wird ignoriert');
+  // jos gewinnt das mittlere Feld mit 4/0, 4/3, 4/6
+  st = mv(0, 4);
+  assert.equal(st.force, 4);
+  st = mv(4, 3); st = mv(3, 4); st = mv(4, 6);
+  assert.equal(st.boards[4], 'jos');
+  assert.equal(st.won.jos, 1);
+  assert.equal(st.lines[4], 3);
+  assert.equal(st.force, 6);
+  st = mv(6, 4);
+  assert.equal(st.force, null, 'Mittelfeld entschieden → freie Wahl');
+  assert.ok(TT.legal(st, 2, 2));
+  assert.ok(!TT.legal(st, 4, 2));
+});
+
+test('Super-Tic-Tac-Toe: weit weg nur wer dran ist, Rückgängig', () => {
+  const m = meta('ttt', 'remote');
+  const evs = [ev('jos', 'setup', { first: 'jos' }), ev('joh', 'move', { b: 0, c: 0 })];
+  assert.equal(TT.reduce(m, evs).moves, 0, 'joh ist nicht dran');
+  const c = TT.reduce(meta('ttt'), [ev('jos', 'setup', { first: 'joh' }), ev('jos', 'move', { b: 4, c: 4 })]);
+  assert.equal(c.cells[4][4], 'joh', 'Nebeneinander setzt, wer dran ist');
+  const u = TT.reduce(meta('ttt'), [ev('jos', 'setup', { first: 'jos' }), { ...ev('jos', 'move', { b: 4, c: 4 }), id: 'm1' }, ev('jos', 'undo', { id: 'm1' })]);
+  assert.equal(u.moves, 0);
+  assert.equal(u.turn, 'jos');
+});
+
+test('Super-Tic-Tac-Toe: 300 Zufallspartien enden sauber', () => {
+  const rng = makeRng('ttt-sim');
+  const ends = { line: 0, count: 0 };
+  for (let g = 0; g < 300; g++) {
+    const m = meta('ttt', 'remote');
+    const evs = [ev('jos', 'setup', { first: g % 2 ? 'joh' : 'jos' })];
+    let st = TT.reduce(m, evs);
+    let guard = 0;
+    while (st.phase === 'play' && guard++ < 90) {
+      const opts = [];
+      for (let b = 0; b < 9; b++) for (let c = 0; c < 9; c++) if (TT.legal(st, b, c)) opts.push([b, c]);
+      assert.ok(opts.length, 'es gibt immer einen erlaubten Zug');
+      const [b, c] = rng.pick(opts);
+      evs.push(ev(st.turn, 'move', { b, c }));
+      st = TT.reduce(m, evs);
+    }
+    assert.equal(st.phase, 'end');
+    if (st.line != null) { ends.line++; assert.equal(TT.lineOf(st.boards, st.winner), st.line); }
+    else { ends.count++; assert.ok(st.boards.every(Boolean)); }
+    assert.equal(st.won.jos, st.boards.filter((x) => x === 'jos').length);
+  }
+  assert.ok(ends.line > 0 && ends.count > 0, JSON.stringify(ends));
+});
+
+test('Super-Tic-Tac-Toe: Gewinnlinie im großen Feld', () => {
+  // Direkt: drei kleine Felder in einer Reihe für jos → Sieg
+  const st = TT.reduce(meta('ttt'), [ev('jos', 'setup', { first: 'jos' })]);
+  st.boards = ['jos', 'jos', null, null, null, null, null, null, null];
+  assert.equal(TT.lineOf(st.boards, 'jos'), null);
+  st.boards[2] = 'jos';
+  assert.equal(TT.lineOf(st.boards, 'jos'), 0);
+  assert.equal(TT.lineOf(['draw', 'draw', 'draw', null, null, null, null, null, null], 'jos'), null);
 });
 
 console.log(`\n${ok} Prüfungen bestanden.`);

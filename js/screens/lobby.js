@@ -1,7 +1,7 @@
 // Lobby: Begrüßung mit Maskottchen, Modus-Schalter (Nebeneinander / Weit weg), Verbindung, Spiele, Duell-Bilanz.
 import { h, esc } from '../core/dom.js';
 import { icon } from '../art/icons.js';
-import { logo, miniHalf, fullHeart } from '../art/heart.js';
+import { logo, miniHalf, fullHeart, HEART } from '../art/heart.js';
 import { mascot, setMood } from '../art/mascots.js';
 import { me, prefs, on } from '../core/store.js';
 import { nameOf, other, pick, rint } from '../core/util.js';
@@ -12,7 +12,7 @@ import { burst, anticipate } from '../core/fx.js';
 import { sfx, haptic } from '../core/sound.js';
 import { nav } from '../core/router.js';
 import { connect, netState, setWhere, reconnect } from '../core/net.js';
-import { sendFx } from '../core/sync.js';
+import { sendFx, allSessions } from '../core/sync.js';
 import { tally, records } from '../core/stats.js';
 import { GAMES, gameTitle, ADVENTURES } from '../games/info.js';
 import { openSettings } from './settings.js';
@@ -83,6 +83,36 @@ export function mount(root) {
       <button class="toy num" type="button" data-game="number">
         <span class="t-big" aria-hidden="true">${num}?</span>
         <span class="t-title">${GAMES.number.title}</span><span class="t-sub">Von 1 bis 100</span>
+      </button>
+      <button class="toy blind" type="button" data-game="blind">
+        <span class="t-text">
+          <span class="t-badge" data-new="blind">Neu</span>
+          <span class="t-title"><span class="nw">Blind-</span><span class="nw">Rangliste</span></span>
+          <span class="t-sub">Zahlen kommen blind. Sortiert sie, bevor kein Platz mehr frei ist.</span>
+        </span>
+        <span class="blt" aria-hidden="true"><span class="blt-ball">?</span><span class="blt-lad"><i><b>7</b></i><i class="nx"></i><i><b>42</b></i><i></i><i><b>96</b></i></span></span>
+      </button>
+      <button class="toy meld" type="button" data-game="meld">
+        <svg class="t-art mlt" viewBox="0 0 240 220" aria-hidden="true"><path class="l" d="${HEART.left}"/><path class="r" d="${HEART.right}"/></svg>
+        <span class="t-badge" data-new="meld">Neu</span>
+        <span class="t-title">${GAMES.meld.title}</span><span class="t-sub">Sagt gleichzeitig ein Wort.</span>
+      </button>
+      <button class="toy wave" type="button" data-game="wave">
+        <svg class="t-art wvt" viewBox="0 0 120 66" aria-hidden="true">
+          ${['#FF9DCB', '#FFC48A', '#FFE27A', '#8EE6C1', '#8FD3FF'].map((c, i) => `<path class="arc" style="--c:${c}" d="M${8 + i * 8} 62 A${52 - i * 8} ${52 - i * 8} 0 0 1 ${112 - i * 8} 62"/>`).join('')}
+          <path class="tg" d="M60 62 L84 16 A52 52 0 0 1 96 26 Z"/>
+          <g class="nd"><path d="M60 62 L60 16"/><circle cx="60" cy="15" r="5"/></g><circle class="pv" cx="60" cy="62" r="6"/>
+        </svg>
+        <span class="t-badge" data-new="wave">Neu</span>
+        <span class="t-title">${GAMES.wave.title}</span><span class="t-sub">Ein Hinweis, ein Zeiger.</span>
+      </button>
+      <button class="toy ttt" type="button" data-game="ttt">
+        <span class="t-text">
+          <span class="t-badge" data-new="ttt">Neu</span>
+          <span class="t-title"><span class="nw">Super-</span><span class="nw">Tic-Tac-Toe</span></span>
+          <span class="t-sub">Neun Felder in einem. Jeder Zug schickt den anderen weiter.</span>
+        </span>
+        <span class="ttt-mini" aria-hidden="true">${Array.from({ length: 9 }, (_, b) => `<span class="${b === 4 ? 'won' : b === 2 ? 'on' : ''}">${b === 4 ? `<svg viewBox="6 8 142 204"><path d="${HEART.left}"/></svg>` : Array.from({ length: 9 }, (_, c) => `<i class="${({ 0: [0, 8], 1: [4], 3: [2], 5: [6], 6: [4], 7: [0], 8: [8] })[b]?.includes(c) ? (b + c) % 2 ? 'j' : 'o' : ''}"></i>`).join('')}</span>`).join('')}</span>
       </button>
       <button class="toy draw" type="button" data-game="draw">
         <svg class="t-art" viewBox="0 0 100 70" aria-hidden="true">
@@ -208,6 +238,9 @@ export function mount(root) {
     const last = recent.reduce((a, r) => (!a || r.ts > a.ts ? r : a), null);
     const t = tally();
     s.querySelector('[data-slot="cute-new"]').hidden = !!t.games.cutepresso;
+    // „Neu“, bis das Spiel einmal gestartet wurde (gemeinsame Spiele haben keine Bilanz – darum auch Partien zählen)
+    const played = new Set(allSessions().map((x) => x.meta.game));
+    s.querySelectorAll('[data-new]').forEach((b) => { b.hidden = played.has(b.dataset.new) || !!t.games[b.dataset.new]; });
     if (!last) return;
     const v = t.games[last.game] || { jos: 0, joh: 0 };
     const line = last.winner === 'draw' ? 'Zuletzt unentschieden – wer holt sich die Revanche?' : `${nameOf(last.winner)} hat zuletzt gewonnen – Revanche?`;
