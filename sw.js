@@ -1,12 +1,13 @@
 // Offline-Start für die Kicherkiste.
 // Immer zuerst aus dem Netz laden (neue Versionen kommen sofort an). Ohne Netz startet die zuletzt gespeicherte Version.
 // Die Dateiliste wird mit `node tests/update-sw.mjs` neu erzeugt (Version hochzählen bei jeder Veröffentlichung).
-const CACHE = 'kicherkiste-v13';
+const CACHE = 'kicherkiste-v14';
 const FILES = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./css/base.css",
+  "./css/blind.css",
   "./css/components.css",
   "./css/cutepresso.css",
   "./css/escape.css",
@@ -14,11 +15,14 @@ const FILES = [
   "./css/games.css",
   "./css/krimi.css",
   "./css/krimi2.css",
+  "./css/meld.css",
   "./css/rounds.css",
   "./css/scene.css",
   "./css/screens.css",
   "./css/ships.css",
   "./css/themes.css",
+  "./css/ttt.css",
+  "./css/wave.css",
   "./js/art/heart.js",
   "./js/art/icons.js",
   "./js/art/mascots.js",
@@ -45,6 +49,14 @@ const FILES = [
   "./js/data/terms.js",
   "./js/data/words-more.js",
   "./js/data/words.js",
+  "./js/games/blind/logic.js",
+  "./js/games/blind/media.js",
+  "./js/games/blind/soulwatch.js",
+  "./js/games/blind/swlist.js",
+  "./js/games/blind/topic-view.js",
+  "./js/games/blind/topics.js",
+  "./js/games/blind/view.js",
+  "./js/games/blind/words.js",
   "./js/games/common.js",
   "./js/games/cutepresso/logic.js",
   "./js/games/cutepresso/view.js",
@@ -75,6 +87,8 @@ const FILES = [
   "./js/games/krimi/puppe/view.js",
   "./js/games/krimi/tools.js",
   "./js/games/krimi/view.js",
+  "./js/games/meld/logic.js",
+  "./js/games/meld/view.js",
   "./js/games/mime/logic.js",
   "./js/games/mime/view.js",
   "./js/games/number/logic.js",
@@ -86,6 +100,12 @@ const FILES = [
   "./js/games/ships/art.js",
   "./js/games/ships/logic.js",
   "./js/games/ships/view.js",
+  "./js/games/ttt/logic.js",
+  "./js/games/ttt/view.js",
+  "./js/games/wave/cards.js",
+  "./js/games/wave/dial.js",
+  "./js/games/wave/logic.js",
+  "./js/games/wave/view.js",
   "./js/games/whoami/logic.js",
   "./js/games/whoami/view.js",
   "./js/main.js",
@@ -126,6 +146,8 @@ self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
   // Live-Verbindung und fremde Server laufen direkt übers Netz
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
+  // Andere Seiten derselben Adresse (z. B. Soulwatch) gehören nicht in den Kicherkiste-Speicher
+  if (!u.pathname.startsWith(new URL(self.registration.scope).pathname)) return;
   const fromCache = () => caches.match(e.request, { ignoreSearch: true })
     .then((r) => r || (e.request.mode === 'navigate' ? caches.match('./index.html') : undefined));
   e.respondWith(

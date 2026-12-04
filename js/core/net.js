@@ -4,8 +4,8 @@
 import { prefs, me, emit, on, get, set } from './store.js';
 import { sha256hex, uid } from './util.js';
 
-// Öffentliche Zugangsdaten der Watchlist-Cloud (der Schlüssel ist bewusst öffentlich, er erlaubt nur Live-Kanäle)
-const CLOUD = { url: 'https://inqhfkoxmftyellmrxop.supabase.co', key: 'sb_publishable_Vet09NDckUvBVAZmyJ0CbQ_GhQn3fvX' };
+// Öffentliche Zugangsdaten der Watchlist-Cloud (der Schlüssel ist bewusst öffentlich: Live-Kanäle, Soulwatch-Daten nur mit Haushalts-Code)
+export const CLOUD = { url: 'https://inqhfkoxmftyellmrxop.supabase.co', key: 'sb_publishable_Vet09NDckUvBVAZmyJ0CbQ_GhQn3fvX' };
 const LOCAL = new URLSearchParams(location.search).get('net') === 'local';
 
 // Eindeutige Geräte-ID (unterscheidet zwei Geräte, selbst wenn beide dieselbe Person gewählt haben)

@@ -1,9 +1,10 @@
-// Blind-Rangliste – Oberfläche: zwei Leitern, dazwischen die Kugelbahn mit der aktuellen Zahl.
+// Blind-Rangliste – Oberfläche. Einstellungen mit Themenwahl; Zahlen-Duell: zwei Leitern, dazwischen die Kugelbahn.
+// Themen (Begriffe, Filme, eure Soulwatch-Liste …) spielen in topic-view.js.
 // Nebeneinander legt ihr dieselbe Zahl nacheinander auf eure eigene Leiter, weit weg spielt jeder für sich.
 import { h, esc, centerOf } from '../../core/dom.js';
 import { icon } from '../../art/icons.js';
 import { miniHalf } from '../../art/heart.js';
-import { me, on } from '../../core/store.js';
+import { me, on, get, set } from '../../core/store.js';
 import { nameOf, other, uid } from '../../core/util.js';
 import { segmented, announce, toast } from '../../core/ui.js';
 import { motionOK, currentTheme } from '../../core/theme.js';
@@ -11,15 +12,27 @@ import { burst, shake, stamp } from '../../core/fx.js';
 import { sfx, haptic } from '../../core/sound.js';
 import { nav } from '../../core/router.js';
 import { createSession, addEvent, getSession } from '../../core/sync.js';
-import { reduce, validSlots, current, SLOTS } from './logic.js';
+import { reduce, validSlots, current, SLOTS, ROUNDS, KINDS } from './logic.js';
+import { GROUPS, TOPICS, topicById, topicSets, deal } from './topics.js';
+import { loadSoulwatch, ownCode, forgetCode } from './soulwatch.js';
+import { playTopic } from './topic-view.js';
 import { shell, partnerNote, whoSeg, resolveWho, radioCards, resultCard, finale, markCelebrated, waitCard } from '../common.js';
 
 const RULES = [
-  'Zahlen von 1 bis 100 kommen eine nach der anderen – blind, keiner weiß, was als Nächstes kommt.',
+  'Zahlen 1–100: Zahlen kommen eine nach der anderen – blind, keiner weiß, was als Nächstes kommt.',
   'Jede Zahl muss sofort auf einen freien Platz eurer Leiter: oben klein, unten groß. Umlegen geht nicht.',
   'Passt eine Zahl nirgends mehr hin, ist die Runde für dich vorbei. Jede einsortierte Zahl ist ein Punkt.',
   'Ihr bekommt beide dieselben Zahlen. Nebeneinander legt ihr abwechselnd, weit weg spielt jeder in seinem Tempo.',
   'Wer nach allen Runden mehr Zahlen untergebracht hat, gewinnt.',
+];
+// Auf dem Einstellungs-Bildschirm: alle Arten auf einen Blick
+const SETUP_RULES = [
+  'Alles kommt einzeln und blind vom Stapel. Jeder Eintrag muss sofort auf einen freien Platz – Umlegen geht nicht.',
+  'Zahlen 1–100: Die Leiter bleibt sortiert, oben klein, unten groß. Passt eine Zahl nirgends hin, ist die Runde vorbei. Wer mehr unterbringt, gewinnt.',
+  'Vergleichen: Jeder sortiert ein Thema nach Geschmack. Danach seht ihr, wie ähnlich eure Listen sind.',
+  'Erraten: Einer sortiert nach Geschmack, der andere errät die Reihenfolge. Jede Runde wechselt ihr.',
+  'Wertung: Filme, Serien und Animes nach ihrer Bewertung sortieren. Wer näher dran ist, gewinnt.',
+  'Eure Soulwatch: Titel, die ihr in Soulwatch als gesehen abgehakt habt. Der Haushalts-Code bleibt auf eurem Handy.',
 ];
 const LEVELS = [
   { value: 5, title: 'Locker', sub: '5 Plätze' },
@@ -29,46 +42,246 @@ const LEVELS = [
 const ladderArt = (n) => `<span class="bl-art" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</span>`;
 
 // ======================================================================
+const KIND_ART = {
+  taste: '<svg class="bt-kart" viewBox="0 0 40 34" aria-hidden="true"><rect x="2" y="3" width="11" height="6" rx="3"/><rect x="2" y="14" width="11" height="6" rx="3"/><rect x="2" y="25" width="11" height="6" rx="3"/><rect x="27" y="3" width="11" height="6" rx="3"/><rect x="27" y="14" width="11" height="6" rx="3"/><rect x="27" y="25" width="11" height="6" rx="3"/><path d="M14 6 C20 6 20 17 26 17 M14 17 C20 17 20 6 26 6 M14 28 H26"/></svg>',
+  guess: '<svg class="bt-kart" viewBox="0 0 40 34" aria-hidden="true"><rect x="2" y="3" width="11" height="6" rx="3"/><rect x="2" y="14" width="11" height="6" rx="3"/><rect x="2" y="25" width="11" height="6" rx="3"/><path d="M24 11 q0 -7 7 -7 q7 0 7 6 q0 5 -7 7 v4 M31 27 v.5"/></svg>',
+  score: '<svg class="bt-kart" viewBox="0 0 40 34" aria-hidden="true"><path d="M20 3 l4.4 9 9.9 1.4 -7.2 7 1.7 9.8 -8.8 -4.6 -8.8 4.6 1.7 -9.8 -7.2 -7 9.9 -1.4 z"/></svg>',
+};
+const SECN = { film: 'Film', serie: 'Serie', anime: 'Anime' };
+
 export function setup(root) {
   const p = me.get();
-  const { body, mode, cleanup } = shell({ root, game: 'blind', rules: RULES });
-  let slots = 7, rounds = 3, first = p;
+  const { body, mode, cleanup } = shell({ root, game: 'blind', rules: SETUP_RULES });
+  const saved = get('blind:setup', {}) || {};
+  let topic = topicById(saved.topic) ? saved.topic : 'zahlen';
+  let kind = KINDS.includes(saved.kind) ? saved.kind : 'taste';
+  let slots = SLOTS.includes(saved.slots) ? saved.slots : 7;
+  let rounds = ROUNDS.includes(saved.rounds) ? saved.rounds : 3;
+  let tog = saved.tog !== false;
+  let first = p;
+  let group = topicById(topic).g;
+  // Soulwatch: idle → load → ok | code | err
+  let sw = null, swState = 'idle', swMsg = '';
+  let dead = false;
+
   body.innerHTML = `
     <div class="setup stack">
       <div class="bl-hero" aria-hidden="true">
         <span class="bl-hero-ball ball q">?</span>
         <span class="bl-hero-lad"><i><b>8</b></i><i></i><i><b>41</b></i><i></i><i><b>93</b></i></span>
       </div>
-      <p class="lead measure">${mode === 'remote'
-        ? 'Ihr bekommt dieselben Zahlen und sortiert jeder auf seinem Handy. Wer bringt mehr unter?'
-        : 'Eine Zahl, zwei Leitern: Ihr legt abwechselnd dieselbe Zahl auf eure eigene Leiter. Wer bringt mehr unter?'}</p>
+      <section class="setup-sec stack"><h2 class="setup-h">Was sortiert ihr?</h2><div data-slot="pick"></div></section>
+      <div data-slot="detail" class="stack"></div>
       <section class="setup-sec stack"><h2 class="setup-h">Wie viele Plätze?</h2><div data-slot="lvl"></div></section>
       <section class="setup-sec stack"><h2 class="setup-h">Wie viele Runden?</h2><div data-slot="rounds"></div></section>
-      ${mode === 'remote' ? '' : '<section class="setup-sec stack"><h2 class="setup-h">Wer legt zuerst?</h2><div data-slot="first"></div></section>'}
+      ${mode === 'remote' ? '' : '<section class="setup-sec stack"><h2 class="setup-h" data-slot="first-h">Wer fängt an?</h2><div data-slot="first"></div></section>'}
       ${partnerNote(mode)}
+      <p class="hint bt-why" data-slot="why" role="status"></p>
       <button class="btn primary big block" type="button" data-a="start">${icon('sparkle')}<span>Los geht’s</span></button>
     </div>`;
-  body.querySelector('[data-slot="lvl"]').append(radioCards({
+  const $ = (sel) => body.querySelector(sel);
+  const startBtn = $('[data-a="start"]');
+
+  // ---------- Themenwahl: Gruppen als Reiter, darunter die Themen ----------
+  const pick = h('div', { class: 'bt-pick' });
+  pick.innerHTML = `<div class="bt-tabs" role="tablist" aria-label="Themengruppen">${GROUPS.map((g) => `<button class="bt-tab" type="button" role="tab" data-g="${g.id}">${esc(g.name)}</button>`).join('')}</div>
+    <div class="bt-chips" role="radiogroup" aria-label="Thema"></div>`;
+  $('[data-slot="pick"]').append(pick);
+  const chips = pick.querySelector('.bt-chips');
+  function paintPick() {
+    pick.querySelectorAll('.bt-tab').forEach((b) => {
+      b.setAttribute('aria-selected', String(b.dataset.g === group));
+      b.tabIndex = b.dataset.g === group ? 0 : -1;
+      b.classList.toggle('has', topicById(topic).g === b.dataset.g);
+    });
+    chips.innerHTML = TOPICS.filter((t) => t.g === group).map((t) => `<button class="bt-chip" type="button" role="radio" data-t="${t.id}" aria-checked="${t.id === topic}">${t.id === 'zufall' ? icon('dice') : t.sw ? icon('heart') : ''}<span>${esc(t.name)}</span></button>`).join('');
+  }
+  pick.addEventListener('click', (e) => {
+    const tab = e.target.closest('.bt-tab');
+    if (tab) { group = tab.dataset.g; sfx.tap(); paintPick(); tab.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); return; }
+    const c = e.target.closest('.bt-chip');
+    if (c) { topic = c.dataset.t; sfx.tap(); haptic(8); paintPick(); detail(); }
+  });
+  pick.querySelector('.bt-tabs').addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    e.preventDefault();
+    const i = GROUPS.findIndex((g) => g.id === group);
+    group = GROUPS[(i + (e.key === 'ArrowRight' ? 1 : -1) + GROUPS.length) % GROUPS.length].id;
+    paintPick();
+    pick.querySelector(`.bt-tab[data-g="${group}"]`).focus();
+  });
+
+  // ---------- Was gerade gewählt ist ----------
+  const T = () => topicById(topic);
+  const kinds = () => (T().media || T().sw ? ['taste', 'guess', 'score'] : ['taste', 'guess']);
+  function swPool() {
+    if (!sw) return [];
+    const t = T();
+    let pool = t.sw.flatMap((k) => sw[k] || []);
+    if (tog) pool = pool.filter((x) => x.tog);
+    return pool.map((x) => ({ t: x.t, ...(t.sw.length > 1 ? { s: `${SECN[x.sec]}${x.s ? ` ${x.s}` : ''}` } : x.s ? { s: x.s } : {}), ...(x.v ? { v: x.v } : {}) }));
+  }
+  function sample() {
+    const t = T();
+    if (t.items) return { n: t.items.length, ex: t.items.slice(0, 4) };
+    if (t.media) return { n: t.list.length, ex: t.list.slice(0, 4).map((x) => x.split('|')[0]) };
+    return null;
+  }
+
+  function detail() {
+    const box = $('[data-slot="detail"]');
+    const t = T();
+    if (!kinds().includes(kind)) kind = 'taste';
+    if (t.id === 'zahlen') {
+      box.innerHTML = `<p class="lead measure">${mode === 'remote'
+        ? 'Zahlen von 1 bis 100: Ihr bekommt dieselben Zahlen und sortiert jeder auf seinem Handy. Wer bringt mehr unter?'
+        : 'Zahlen von 1 bis 100: Ihr legt abwechselnd dieselbe Zahl auf eure eigene Leiter. Wer bringt mehr unter?'}</p>`;
+    } else {
+      const sm = sample();
+      const what = t.id === 'zufall' ? 'Jede Runde zieht ein anderes Thema – von Pizzabelägen bis Superkräfte.'
+        : t.sw ? '' : `${sm.n} ${t.media ? 'Titel' : 'Begriffe'}, zum Beispiel ${sm.ex.map(esc).join(', ')} …`;
+      box.innerHTML = `${what ? `<p class="bt-what soft">${what}</p>` : ''}
+        ${t.sw ? '<div data-slot="sw" class="bt-sw panel stack" style="--gap:10px"></div>' : ''}
+        <section class="setup-sec stack"><h2 class="setup-h">Wie spielt ihr?</h2><div data-slot="kind"></div><p class="hint" data-slot="kind-tx"></p></section>`;
+      const opts = [
+        { value: 'taste', title: 'Vergleichen', sub: 'Wie ähnlich seid ihr?' },
+        { value: 'guess', title: 'Erraten', sub: 'Wer kennt wen?' },
+        { value: 'score', title: 'Wertung', sub: t.sw?.length > 1 ? 'Wertung schätzen' : t.id.includes('anime') ? 'AniList schätzen' : 'IMDb schätzen' },
+      ].filter((o) => kinds().includes(o.value)).map((o) => ({ ...o, art: KIND_ART[o.value] }));
+      box.querySelector('[data-slot="kind"]').append(radioCards({ label: 'Wie spielt ihr?', value: kind, options: opts, onChange: (v) => { kind = v; kindText(); check(); } }));
+      kindText();
+      if (t.sw) paintSw();
+    }
+    const fh = $('[data-slot="first-h"]');
+    if (fh) fh.textContent = t.id !== 'zahlen' && kind === 'guess' ? 'Wer sortiert zuerst nach Geschmack?' : 'Wer fängt an?';
+    check();
+  }
+  function kindText() {
+    const el = $('[data-slot="kind-tx"]');
+    if (!el) return;
+    const src = T().id.includes('anime') ? 'AniList' : 'IMDb';
+    el.textContent = {
+      taste: 'Jeder sortiert blind nach Geschmack. Am Ende seht ihr, wie ähnlich eure Listen sind.',
+      guess: 'Einer sortiert nach Geschmack, der andere errät die Reihenfolge. Jede Runde wechselt ihr.',
+      score: `Sortiert nach ${T().sw?.length > 1 ? 'Wertung (IMDb, Animes AniList)' : `${src}-Wertung`}, oben die beste. Wer näher dran ist, gewinnt.`,
+    }[kind];
+    const fh = $('[data-slot="first-h"]');
+    if (fh) fh.textContent = kind === 'guess' ? 'Wer sortiert zuerst nach Geschmack?' : 'Wer fängt an?';
+  }
+
+  // ---------- Soulwatch ----------
+  async function loadSw(code) {
+    swState = 'load'; swMsg = ''; paintSw(); check();
+    try {
+      sw = await loadSoulwatch(code);
+      swState = 'ok';
+    } catch (e) {
+      sw = null;
+      if (e.code === 'code') { if (ownCode()) forgetCode(); swState = 'code'; swMsg = 'Dieser Code passt nicht. Probier es noch einmal.'; }
+      else if (e.code === 'none') { swState = 'code'; swMsg = ''; }
+      else { swState = 'err'; swMsg = 'Keine Verbindung zur Watchlist-Cloud. Bist du online?'; }
+    }
+    if (dead) return;
+    paintSw(); check();
+  }
+  function paintSw() {
+    const el = $('[data-slot="sw"]');
+    if (!el) return;
+    if (swState === 'idle') { loadSw(); return; }
+    if (swState === 'load') { el.innerHTML = `<p class="bt-sw-line">${icon('refresh', 'bt-spin')}<span>Hole eure Liste aus Soulwatch …</span></p>`; return; }
+    if (swState === 'code') {
+      el.innerHTML = `<p class="bt-sw-line">${icon('lock')}<span>Gebt einmal euren Haushalts-Code aus Soulwatch ein. Er bleibt nur auf diesem Handy.</span></p>
+        <form class="bt-sw-form row" autocomplete="off">
+          <label class="sr-only" for="bt-code">Haushalts-Code</label>
+          <input id="bt-code" class="field grow" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" placeholder="Haushalts-Code">
+          <button class="btn primary" type="submit">Verbinden</button>
+        </form>
+        ${swMsg ? `<p class="hint bad">${esc(swMsg)}</p>` : ''}`;
+      el.querySelector('form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const v = el.querySelector('input').value.trim();
+        if (v) loadSw(v);
+      });
+      return;
+    }
+    if (swState === 'err') {
+      el.innerHTML = `<p class="bt-sw-line">${icon('offline')}<span>${esc(swMsg)}</span></p>`;
+      const b = h('button', { class: 'btn small', type: 'button' }, 'Nochmal versuchen');
+      b.addEventListener('click', () => loadSw());
+      el.append(h('div', { class: 'row' }, b));
+      return;
+    }
+    const t = T();
+    const all = t.sw.reduce((a, k) => a + (sw[k]?.length || 0), 0);
+    const both = t.sw.reduce((a, k) => a + (sw[k]?.filter((x) => x.tog).length || 0), 0);
+    const what = t.sw.length > 1 ? 'Titel' : { film: 'Filme', serie: 'Serien', anime: 'Animes' }[t.sw[0]];
+    el.innerHTML = `<p class="bt-sw-line">${icon('heart')}<span><b>${all}</b> gesehene ${what}, davon <b>${both}</b> zusammen.</span></p><div data-slot="tog"></div>`;
+    el.querySelector('[data-slot="tog"]').append(segmented({
+      label: 'Welche Titel?', value: tog ? 'tog' : 'all', cls: 'who-seg',
+      options: [{ value: 'tog', label: `Zusammen (${both})` }, { value: 'all', label: `Alle (${all})` }],
+      onChange: (v) => { tog = v === 'tog'; check(); },
+    }));
+    if (ownCode()) {
+      const b = h('button', { class: 'btn small quiet', type: 'button' }, 'Anderen Code eingeben');
+      b.addEventListener('click', () => { forgetCode(); sw = null; swState = 'code'; swMsg = ''; paintSw(); check(); });
+      el.append(h('div', { class: 'row' }, b));
+    }
+  }
+
+  // ---------- Kann es losgehen? ----------
+  function check() {
+    const t = T();
+    let why = '';
+    if (t.sw) {
+      if (swState !== 'ok') why = swState === 'load' ? 'Einen Moment, eure Liste lädt.' : 'Verbindet erst Soulwatch.';
+      else {
+        const pool = swPool().filter((x) => kind !== 'score' || x.v);
+        if (pool.length < slots) why = `Dafür braucht ihr mindestens ${slots} ${kind === 'score' ? 'Titel mit Wertung' : 'Titel'} – ihr habt ${pool.length}. Nehmt weniger Plätze${tog ? ' oder „Alle“' : ''}.`;
+      }
+    }
+    $('[data-slot="why"]').textContent = why;
+    startBtn.disabled = !!why;
+  }
+
+  $('[data-slot="lvl"]').append(radioCards({
     label: 'Wie viele Plätze?', value: slots,
     options: LEVELS.map((l) => ({ ...l, art: ladderArt(l.value) })),
-    onChange: (v) => { slots = v; },
+    onChange: (v) => { slots = v; check(); },
   }));
-  body.querySelector('[data-slot="rounds"]').append(segmented({
+  $('[data-slot="rounds"]').append(segmented({
     label: 'Wie viele Runden?', value: rounds, cls: 'who-seg',
     options: [{ value: 1, label: 'Eine Runde' }, { value: 3, label: 'Drei Runden' }],
     onChange: (v) => { rounds = v; },
   }));
-  body.querySelector('[data-slot="first"]')?.append(whoSeg({ label: 'Wer legt zuerst?', value: first, random: true, onChange: (v) => { first = v; } }));
-  body.querySelector('[data-a="start"]').addEventListener('click', () => {
+  $('[data-slot="first"]')?.append(whoSeg({ label: 'Wer fängt an?', value: first, random: true, onChange: (v) => { first = v; } }));
+  paintPick();
+  detail();
+  requestAnimationFrame(() => pick.querySelector('.bt-tab[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' }));
+
+  startBtn.addEventListener('click', () => {
+    if (startBtn.disabled) return;
     sfx.pop(); haptic(12);
-    const id = createSession('blind', mode, { slots, rounds, seed: uid(8), first: resolveWho(first) });
+    const t = T(), seed = uid(8), who = resolveWho(first);
+    set('blind:setup', { topic, kind, slots, rounds, tog });
+    let id;
+    if (t.id === 'zahlen') id = createSession('blind', mode, { slots, rounds, seed, first: who });
+    else {
+      const k = kinds().includes(kind) ? kind : 'taste';
+      const sets = t.sw
+        ? deal(swPool(), slots, rounds, seed, k === 'score').map((items) => ({ name: t.name, top: 'Am liebsten', bot: 'Am wenigsten', items }))
+        : topicSets(t, slots, rounds, seed, k);
+      if (k === 'score') sets.forEach((x) => { x.top = 'Beste Wertung'; x.bot = 'Schwächste Wertung'; });
+      id = createSession('blind', mode, { topic: t.id, kind: k, slots, rounds, first: who, seed, sets });
+    }
     nav('#/spiel/' + id, { replace: true });
   });
-  return cleanup;
+  return () => { dead = true; cleanup(); };
 }
 
 // ======================================================================
 export function play(root, sid) {
+  const s0 = getSession(sid);
+  if (s0 && reduce(s0.meta, s0.evs).topic) return playTopic(root, sid);
   const p = me.get();
   const { body, mode, cleanup: shellOff } = shell({ root, game: 'blind', sid, rules: RULES });
   const remote = mode === 'remote';

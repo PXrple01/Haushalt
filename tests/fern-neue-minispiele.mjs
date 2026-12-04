@@ -52,6 +52,22 @@ check(a.winner === b.winner && a.P.jos.total === b.P.jos.total, 'Blind: beide Ha
 check((await text(A, '.result .res-title')).length > 0, 'Blind: Ergebnis-Karte: ' + await text(A, '.result .res-title'));
 await home();
 
+// ---------- Blind-Rangliste: Thema „Erraten“ ----------
+await start('blind', async () => {
+  await A.page.click('.bt-tab[data-g="food"]'); await A.page.click('.bt-chip[data-t="pizza"]');
+  await A.page.click('.rcard[data-value="guess"]'); await A.page.click('.rcard[data-value="5"]'); await A.page.click('.seg-opt[data-value="1"]');
+});
+check((await text(A, '.bt-say')).includes('nach Geschmack') && (await text(B, '.bt-say')).includes('rätst'), 'Blind-Thema: A sortiert nach Geschmack, B rät');
+check((await text(A, '.bt-card .bt-item')) === (await text(B, '.bt-card .bt-item')), 'Blind-Thema: beide sehen denselben Eintrag');
+for (let i = 0; i < 5; i++) { await A.page.click('button.bt-slot.free'); await wait(250); }
+check((await text(A, '.wait-card')).includes('sortiert noch'), 'Blind-Thema: A wartet auf B');
+for (let i = 0; i < 5; i++) { const f = await B.page.$$('button.bt-slot.free'); await f[f.length - 1].click(); await wait(250); }
+await wait(2200);
+await B.page.screenshot({ path: `${OUT}/neu-blind-thema-B-end.png`, fullPage: true });
+a = await state(A, 'a', 'blind'); b = await state(B, 'b', 'blind');
+check(a.phase === 'end' && a.sim === b.sim && (await A.page.$('.bt-bump')) && (await B.page.$('.bt-bump')), `Blind-Thema: beide sehen die Auflösung (${a.sim} %)`);
+await home();
+
 // ---------- Gleiches Wort ----------
 await start('meld');
 await A.page.fill('#ml-me', 'Sonne'); await A.page.click('.ml-entry [type="submit"]'); await wait(600);

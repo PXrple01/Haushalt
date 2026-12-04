@@ -88,7 +88,7 @@ export function mount(root) {
         <span class="t-text">
           <span class="t-badge" data-new="blind">Neu</span>
           <span class="t-title"><span class="nw">Blind-</span><span class="nw">Rangliste</span></span>
-          <span class="t-sub">Zahlen kommen blind. Sortiert sie, bevor kein Platz mehr frei ist.</span>
+          <span class="t-sub">Zahlen, Essen, Filme oder eure Soulwatch-Liste: blind sortieren, dann vergleichen.</span>
         </span>
         <span class="blt" aria-hidden="true"><span class="blt-ball">?</span><span class="blt-lad"><i><b>7</b></i><i class="nx"></i><i><b>42</b></i><i></i><i><b>96</b></i></span></span>
       </button>

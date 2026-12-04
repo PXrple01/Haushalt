@@ -25,6 +25,10 @@ import * as ME from '../js/games/meld/logic.js';
 import * as WV from '../js/games/wave/logic.js';
 import * as TT from '../js/games/ttt/logic.js';
 import { PAIRS } from '../js/games/wave/cards.js';
+import { TOPICS, topicById, topicSets, deal, parseItem, SURPRISE } from '../js/games/blind/topics.js';
+import { WORDS as BL_WORDS } from '../js/games/blind/words.js';
+import { MEDIA } from '../js/games/blind/media.js';
+import { watched } from '../js/games/blind/swlist.js';
 
 let n = 0;
 const ev = (by, ty, d = {}) => ({ id: 'e' + (++n), n, by, t: n, ty, d });
@@ -720,6 +724,148 @@ test('Blind-Rangliste: weit weg spielt jeder für sich', () => {
   assert.equal(st.phase, 'end');
   assert.ok(st.P.joh.total >= st.P.jos.total);
   assert.ok(BL.endLine(st).length > 5);
+});
+
+// ---------- Blind-Rangliste: Themen ----------
+test('Blind-Themen: viele Begriffe, keine doppelten, Filme mit Wertung', () => {
+  for (const [id, t] of Object.entries(BL_WORDS)) {
+    assert.ok(t.items.length >= 50, `${id} hat nur ${t.items.length} Begriffe`);
+    const low = t.items.map((x) => x.toLowerCase());
+    assert.equal(new Set(low).size, low.length, `${id} hat doppelte Begriffe`);
+    assert.ok(t.items.every((x) => x.length <= 40 && !x.includes('|')), `${id}: Begriff zu lang`);
+  }
+  for (const [id, list] of Object.entries(MEDIA)) {
+    assert.ok(list.length >= 80, `${id} hat nur ${list.length} Titel`);
+    assert.ok(list.every((x) => Number.isFinite(parseItem(x).v)), `${id}: Titel ohne Wertung`);
+  }
+  assert.ok(TOPICS.length >= 40);
+  assert.equal(new Set(TOPICS.map((t) => t.id)).size, TOPICS.length);
+  assert.ok(SURPRISE.length >= 30);
+});
+
+test('Blind-Themen: Ziehen ist für beide gleich, ohne Doppel, Wertungen verschieden', () => {
+  const T = topicById('film-hits');
+  const a = topicSets(T, 10, 3, 'seed1', 'score'), b = topicSets(T, 10, 3, 'seed1', 'score');
+  assert.deepEqual(a, b);
+  for (const set of a) {
+    assert.equal(set.items.length, 10);
+    assert.equal(new Set(set.items.map((x) => x.t)).size, 10);
+    assert.equal(new Set(set.items.map((x) => x.v)).size, 10, 'gleiche Wertung in einer Runde');
+  }
+  const seen = a.flatMap((x) => x.items.map((i) => i.t));
+  assert.equal(new Set(seen).size, 30, 'Wiederholung über die Runden');
+  // kleiner Vorrat: Runden füllen sich trotzdem
+  const small = deal([{ t: 'A' }, { t: 'B' }, { t: 'C' }, { t: 'D' }, { t: 'E' }], 5, 3, 'x');
+  assert.ok(small.every((r) => r.length === 5 && new Set(r.map((x) => x.t)).size === 5));
+  const z = topicSets(topicById('zufall'), 7, 3, 'abc', 'taste');
+  assert.equal(new Set(z.map((x) => x.name)).size, 3, 'Überraschung: jede Runde ein anderes Thema');
+});
+
+test('Blind-Themen: Ähnlichkeit und Wertung richtig berechnet', () => {
+  assert.deepEqual(BL.similarity([0, 1, 2, 3, 4], [0, 1, 2, 3, 4]), { pct: 100, same: 5 });
+  assert.deepEqual(BL.similarity([0, 1, 2, 3, 4], [4, 3, 2, 1, 0]), { pct: 0, same: 1 });
+  assert.equal(BL.similarity([0, 1, 2, 3], [1, 0, 2, 3]).pct, 75);
+  const items = [{ t: 'a', v: 7 }, { t: 'b', v: 9 }, { t: 'c', v: 8 }, { t: 'd', v: 8 }];
+  assert.deepEqual(BL.truthRanges(items), [{ lo: 3, hi: 3 }, { lo: 0, hi: 0 }, { lo: 1, hi: 2 }, { lo: 1, hi: 2 }]);
+  assert.deepEqual(BL.scoreBoard([1, 3, 2, 0], items), { pct: 100, hits: 4 }); // b, d, c, a – gleiche Wertung darf tauschen
+  assert.deepEqual(BL.scoreBoard([0, 2, 3, 1], items), { pct: 25, hits: 2 });
+  assert.equal(BL.simTitle('taste', 95), 'Seelenverwandt!');
+  assert.equal(BL.simTitle('guess', 10), 'Wer bist du nochmal?');
+});
+
+const blSets = (n, rounds, withV = false) => Array.from({ length: rounds }, (_, r) => ({
+  name: 'Test', top: 'Oben', bot: 'Unten',
+  items: Array.from({ length: n }, (_, i) => ({ t: `R${r}-${i}`, ...(withV ? { v: 9 - i * .5 } : {}) })),
+}));
+const blPlay = (meta, evs, pick = (P) => P.board.findIndex((x) => x == null)) => {
+  let st = BL.reduce(meta, evs);
+  for (let guard = 0; st.phase === 'play' && guard < 200; guard++) {
+    const q = meta.mode === 'couch' ? st.turn : (st.P.jos.finished ? 'joh' : 'jos');
+    const P = st.P[q];
+    evs.push(ev(q, 'place', { p: q, r: P.r, k: P.k, slot: pick(P, q) }));
+    st = BL.reduce(meta, evs);
+  }
+  return st;
+};
+
+test('Blind-Themen: Nebeneinander erst ganz einer, dann der andere; Runden wechseln den Anfang', () => {
+  const meta = { id: 't1', mode: 'couch' };
+  const evs = [ev('jos', 'setup', { topic: 'essen', kind: 'taste', slots: 5, rounds: 3, first: 'joh', sets: blSets(5, 3) })];
+  let st = BL.reduce(meta, evs);
+  assert.equal(st.topic, true); assert.equal(st.turn, 'joh');
+  const order = [];
+  while (st.phase === 'play') {
+    const q = st.turn, P = st.P[q];
+    order.push(q[2]);
+    evs.push(ev(q, 'place', { p: q, r: P.r, k: P.k, slot: P.board.findIndex((x) => x == null) }));
+    st = BL.reduce(meta, evs);
+  }
+  assert.equal(order.join(''), 'hhhhhsssss' + 'ssssshhhhh' + 'hhhhhsssss');
+  assert.equal(st.res.length, 3);
+  assert.equal(st.sim, 100);
+  assert.equal(st.winner, null);
+  assert.match(BL.label(st), /100 %/);
+  // falscher Spieler oder belegter Platz zählt nicht
+  const evs2 = [ev('jos', 'setup', { topic: 'essen', kind: 'taste', slots: 5, rounds: 1, first: 'jos', sets: blSets(5, 1) })];
+  evs2.push(ev('joh', 'place', { p: 'joh', r: 0, k: 0, slot: 0 }));
+  assert.equal(BL.reduce(meta, evs2).P.joh.k, 0);
+  evs2.push(ev('jos', 'place', { p: 'jos', r: 0, k: 0, slot: 2 }));
+  evs2.push(ev('jos', 'place', { p: 'jos', r: 0, k: 1, slot: 2 }));
+  assert.equal(BL.reduce(meta, evs2).P.jos.k, 1);
+  // Rückgängig
+  const last = evs2[evs2.length - 2];
+  evs2.push(ev('jos', 'undo', { id: last.id }));
+  assert.equal(BL.reduce(meta, evs2).P.jos.k, 0);
+});
+
+test('Blind-Themen: Erraten und Wertung', () => {
+  const meta = { id: 't2', mode: 'couch' };
+  // Erraten: wer zuerst sortiert, wird pro Runde Vorgabe; Rater kopiert genau → 100 %
+  const evs = [ev('jos', 'setup', { topic: 'tier', kind: 'guess', slots: 5, rounds: 3, first: 'jos', sets: blSets(5, 3) })];
+  const st = blPlay(meta, evs, (P) => [4, 0, 3, 1, 2][P.k]);
+  assert.equal(st.kind, 'guess');
+  assert.deepEqual(st.res.map((x) => x.ranker), ['jos', 'joh', 'jos']);
+  assert.equal(st.sim, 100);
+  assert.match(BL.endLine(st), /Gedankenleser/);
+  // Wertung: jos legt richtig (Wertung fällt mit dem Index), joh genau verkehrt
+  const evs2 = [ev('jos', 'setup', { topic: 'film-hits', kind: 'score', slots: 5, rounds: 1, first: 'jos', sets: blSets(5, 1, true) })];
+  const st2 = blPlay(meta, evs2, (P, q) => (q === 'jos' ? P.k : 4 - P.k));
+  assert.equal(st2.acc.jos, 100); assert.equal(st2.acc.joh, 0);
+  assert.equal(st2.hits.jos, 5);
+  assert.equal(st2.winner, 'jos');
+  // Wertung ohne Zahlen → wird zu „Vergleichen“
+  const st3 = BL.reduce(meta, [ev('jos', 'setup', { topic: 'film-hits', kind: 'score', slots: 5, rounds: 1, first: 'jos', sets: blSets(5, 1) })]);
+  assert.equal(st3.kind, 'taste');
+  // kaputte Einstellungen → beendet statt Absturz
+  const st4 = BL.reduce(meta, [ev('jos', 'setup', { topic: 'essen', kind: 'taste', slots: 5, rounds: 3, first: 'jos', sets: blSets(4, 3) })]);
+  assert.equal(st4.phase, 'end'); assert.equal(st4.aborted, true);
+});
+
+test('Blind-Themen: weit weg sortiert jeder gleichzeitig', () => {
+  const meta = { id: 't3', mode: 'remote' };
+  const evs = [ev('jos', 'setup', { topic: 'essen', kind: 'taste', slots: 5, rounds: 1, first: 'jos', sets: blSets(5, 1) })];
+  for (let k = 0; k < 5; k++) {
+    evs.push(ev('joh', 'place', { r: 0, k, slot: 4 - k }));
+    evs.push(ev('jos', 'place', { r: 0, k, slot: k }));
+  }
+  const st = BL.reduce(meta, evs);
+  assert.equal(st.phase, 'end');
+  assert.equal(st.res[0].pct, 0);
+  assert.equal(st.res[0].same, 1);
+  assert.equal(BL.todo(st, 'jos'), null);
+});
+
+test('Blind-Themen: gesehene Titel aus Soulwatch lesen', () => {
+  const state = { v: 2, lists: {
+    both: { done: [{ id: 'a' }, { id: 'b' }] },
+    jos: { done: [{ id: 'a', via: 'both' }, { id: 'c' }, { id: 'd' }] },
+    joh: { done: [{ id: 'b', via: 'both' }, { id: 'd' }, { id: 'e' }] },
+  } };
+  const w = Object.fromEntries(watched(state).map((x) => [x.id, x]));
+  assert.deepEqual(Object.keys(w).sort(), ['a', 'b', 'c', 'd', 'e']);
+  assert.equal(w.a.tog, true); assert.equal(w.c.tog, false); assert.equal(w.d.tog, true); assert.equal(w.e.joh, true);
+  assert.deepEqual(watched({ done: ['x', { id: 'y' }] }).map((x) => x.id), ['x', 'y']);
+  assert.deepEqual(watched(null), []);
 });
 
 // ---------- Gleiches Wort ----------

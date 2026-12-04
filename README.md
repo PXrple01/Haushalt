@@ -5,6 +5,10 @@ Spiele für zwei – mit Baby-Design (Einhorn Kiki) und Lila-Design (Katze Kuro)
 - **Krimi für zwei** – zwei Fälle, beide blutig (ab 16), beide mit zwei Handys. Fall 1 „Blutnacht im Hotel Edelweiß“: ein eingeschneites Berghotel, ein Toter im Weinkeller, acht Verdächtige. Jeder hat seine **eigene Akte**, die Uhr läuft für beide von 23 bis 6 Uhr. Durchsuchen, verhören, Beweise vorhalten, funken, rote Fäden ziehen – und am Ende **gemeinsam** die Anklage unterschreiben. Lang, schwer und blutig (ab 16). Fall 2 „Seid ihr alle da?“: ein Escape-Krimi im ausgebrannten Wiener Puppentheater – ein mörderischer Kasperl, fünf neue Zwei-Handy-Rätsel, Blut statt Leben, Entscheidungen über Leben und Tod, mehrere Enden (ca. 45–60 Minuten).
 - **Escape-Abenteuer** – zusammen statt gegeneinander: 7 Geschichten (z. B. „Flucht aus dem Regenbogenschloss“), je 4 Räume. Einer ist an den **Händen**, der andere hat das **Wissen** – nur wer redet, kommt raus. Braucht zwei Handys.
 - **Cutepresso** – erratet eine deutsche Redewendung in 6 Versuchen (grün = richtig, gelb = im Wort, lila = in einem anderen Wort). Runden-Duell oder Redewendung des Tages, 335 Redewendungen mit Bedeutung, süßes Maskottchen mit Sprüchen.
+- **Blind-Rangliste** – Einträge kommen einzeln und blind, jeder muss sofort auf einen Platz. Das Original mit Zahlen 1–100 (wer bringt mehr unter?) und über 40 Themen: Essen, Süßes, Reiseziele, Date-Ideen, Superkräfte, Tiere, „Was am meisten nervt“ … (je 55–100 Begriffe), beliebte **Filme, Serien und Animes** (bis 320 Titel je Liste) und **eure Soulwatch-Liste** (alles, was ihr in Soulwatch als gesehen abgehakt habt). Drei Arten: **Vergleichen** (wie ähnlich ist euer Geschmack?), **Erraten** (einer sortiert, der andere errät) und **Wertung** (nach IMDb/AniList sortieren – wer liegt näher dran?).
+- **Gleiches Wort** – beide sagen gleichzeitig ein Wort und versuchen, sich Runde für Runde auf dasselbe Wort zuzubewegen.
+- **Gleiche Welle** – einer sieht das Ziel auf der Skala und gibt einen Hinweis, der andere stellt den Zeiger ein.
+- **Super-Tic-Tac-Toe** – neun kleine Felder in einem großen; wo du setzt, bestimmt, wo der andere weiterspielen muss.
 - **Galgenmännchen**, **Wer bin ich?**, **Zahl erraten** (1–100)
 - **Kritzelspiel** (einer zeichnet, einer rät) und **Pantomime** (einer stellt dar, einer rät)
 - **Herzchen versenken** – Einhörner, Wolken und Katzen verstecken und finden, mit Einhorn-Bombe. Wahlweise **kurvig**: Regenbogen-Bogen, Seeschlange (S) und Raupe (L) – kniffliger!
@@ -25,7 +29,8 @@ Danach startet die Kicherkiste wie eine App – im Modus „Nebeneinander“ sog
    - **Nebeneinander:** ein Handy reicht. Geheimes wird mit Sichtschutz eingegeben („Gib das Handy an …“), Fragen sagt ihr euch laut.
    - **Weit weg:** jeder spielt am eigenen Handy, live verbunden. Beim ersten Mal auf **beiden** Handys denselben Code eingeben (z. B. ein Wort, das nur ihr kennt).
 3. Spiel antippen, loslegen. Die **Duell-Bilanz** zählt mit, wer wie oft gewonnen hat: Am Handy steht sie unter der Begrüßung (antippen zeigt alle Spiele), am Computer links.
-4. **Abenteuer:** Escape-Abenteuer und Krimi für zwei wohnen hinter der Tür am Ende der Lobby (am Computer links) – getrennt von den schnellen Minispielen.
+4. **Blind-Rangliste mit Soulwatch:** Thema „Eure Soulwatch“ wählen. Ist Soulwatch auf diesem Handy in der Cloud angemeldet, geht es sofort; sonst einmal den Haushalts-Code aus Soulwatch eingeben (er bleibt nur auf dem Handy).
+5. **Abenteuer:** Escape-Abenteuer und Krimi für zwei wohnen hinter der Tür am Ende der Lobby (am Computer links) – getrennt von den schnellen Minispielen.
 
 ## Escape-Abenteuer in Kürze
 - Auf beiden Handys denselben Code eingeben (Weit weg), in der Lobby die Tür **Abenteuer** öffnen, dann eine Geschichte antippen und **Abenteuer starten**. Das andere Handy bekommt eine Einladung.
