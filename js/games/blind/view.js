@@ -16,6 +16,7 @@ import { reduce, validSlots, current, SLOTS, ROUNDS, KINDS } from './logic.js';
 import { GROUPS, TOPICS, topicById, topicSets, deal } from './topics.js';
 import { loadSoulwatch, ownCode, forgetCode } from './soulwatch.js';
 import { playTopic } from './topic-view.js';
+import { soloRecord, recLine } from './record.js';
 import { shell, partnerNote, whoSeg, resolveWho, radioCards, resultCard, finale, markCelebrated, waitCard } from '../common.js';
 
 const RULES = [
@@ -39,6 +40,12 @@ const LEVELS = [
   { value: 7, title: 'Knifflig', sub: '7 Plätze' },
   { value: 10, title: 'Wahnsinn', sub: '10 Plätze' },
 ];
+const SOLO_RULES = [
+  'Zahlen 1–100 kommen eine nach der anderen – blind, du weißt nie, was als Nächstes kommt.',
+  'Jede Zahl muss sofort auf einen freien Platz der Leiter: oben klein, unten groß. Umlegen geht nicht.',
+  'Passt eine Zahl nirgends mehr hin, ist die Runde vorbei. Jede einsortierte Zahl ist ein Punkt.',
+  'Allein spielst du gegen deinen eigenen Rekord.',
+];
 const ladderArt = (n) => `<span class="bl-art" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</span>`;
 
 // ======================================================================
@@ -58,6 +65,7 @@ export function setup(root) {
   let slots = SLOTS.includes(saved.slots) ? saved.slots : 7;
   let rounds = ROUNDS.includes(saved.rounds) ? saved.rounds : 3;
   let tog = saved.tog !== false;
+  let solo = saved.solo === true;
   let first = p;
   let group = topicById(topic).g;
   // Soulwatch: idle → load → ok | code | err
@@ -70,12 +78,15 @@ export function setup(root) {
         <span class="bl-hero-ball ball q">?</span>
         <span class="bl-hero-lad"><i><b>8</b></i><i></i><i><b>41</b></i><i></i><i><b>93</b></i></span>
       </div>
-      <section class="setup-sec stack"><h2 class="setup-h">Was sortiert ihr?</h2><div data-slot="pick"></div></section>
+      <section class="setup-sec stack"><h2 class="setup-h">Wer spielt?</h2><div data-slot="who"></div></section>
+      <section class="setup-sec stack"><h2 class="setup-h" data-slot="pick-h">Was sortiert ihr?</h2><div data-slot="pick"></div></section>
       <div data-slot="detail" class="stack"></div>
       <section class="setup-sec stack"><h2 class="setup-h">Wie viele Plätze?</h2><div data-slot="lvl"></div></section>
       <section class="setup-sec stack"><h2 class="setup-h">Wie viele Runden?</h2><div data-slot="rounds"></div></section>
-      ${mode === 'remote' ? '' : '<section class="setup-sec stack"><h2 class="setup-h" data-slot="first-h">Wer fängt an?</h2><div data-slot="first"></div></section>'}
-      ${partnerNote(mode)}
+      <div data-slot="duo" class="stack">
+        ${mode === 'remote' ? '' : '<section class="setup-sec stack"><h2 class="setup-h" data-slot="first-h">Wer fängt an?</h2><div data-slot="first"></div></section>'}
+        ${partnerNote(mode)}
+      </div>
       <p class="hint bt-why" data-slot="why" role="status"></p>
       <button class="btn primary big block" type="button" data-a="start">${icon('sparkle')}<span>Los geht’s</span></button>
     </div>`;
@@ -113,7 +124,7 @@ export function setup(root) {
 
   // ---------- Was gerade gewählt ist ----------
   const T = () => topicById(topic);
-  const kinds = () => (T().media || T().sw ? ['taste', 'guess', 'score'] : ['taste', 'guess']);
+  const kinds = () => (T().media || T().sw ? ['taste', 'guess', 'score'] : ['taste', 'guess']).filter((k) => !solo || k !== 'guess');
   function swPool() {
     if (!sw) return [];
     const t = T();
@@ -133,7 +144,9 @@ export function setup(root) {
     const t = T();
     if (!kinds().includes(kind)) kind = 'taste';
     if (t.id === 'zahlen') {
-      box.innerHTML = `<p class="lead measure">${mode === 'remote'
+      box.innerHTML = `<p class="lead measure">${solo
+        ? 'Zahlen von 1 bis 100, eine nach der anderen. Wie viele bringst du unter, bevor eine nirgends mehr passt?'
+        : mode === 'remote'
         ? 'Zahlen von 1 bis 100: Ihr bekommt dieselben Zahlen und sortiert jeder auf seinem Handy. Wer bringt mehr unter?'
         : 'Zahlen von 1 bis 100: Ihr legt abwechselnd dieselbe Zahl auf eure eigene Leiter. Wer bringt mehr unter?'}</p>`;
     } else {
@@ -142,13 +155,13 @@ export function setup(root) {
         : t.sw ? '' : `${sm.n} ${t.media ? 'Titel' : 'Begriffe'}, zum Beispiel ${sm.ex.map(esc).join(', ')} …`;
       box.innerHTML = `${what ? `<p class="bt-what soft">${what}</p>` : ''}
         ${t.sw ? '<div data-slot="sw" class="bt-sw panel stack" style="--gap:10px"></div>' : ''}
-        <section class="setup-sec stack"><h2 class="setup-h">Wie spielt ihr?</h2><div data-slot="kind"></div><p class="hint" data-slot="kind-tx"></p></section>`;
+        <section class="setup-sec stack"><h2 class="setup-h">${solo ? 'Wie spielst du?' : 'Wie spielt ihr?'}</h2><div data-slot="kind"></div><p class="hint" data-slot="kind-tx"></p></section>`;
       const opts = [
-        { value: 'taste', title: 'Vergleichen', sub: 'Wie ähnlich seid ihr?' },
+        { value: 'taste', title: solo ? 'Meine Liste' : 'Vergleichen', sub: solo ? 'Nach Geschmack' : 'Wie ähnlich seid ihr?' },
         { value: 'guess', title: 'Erraten', sub: 'Wer kennt wen?' },
         { value: 'score', title: 'Wertung', sub: t.sw?.length > 1 ? 'Wertung schätzen' : t.id.includes('anime') ? 'AniList schätzen' : 'IMDb schätzen' },
       ].filter((o) => kinds().includes(o.value)).map((o) => ({ ...o, art: KIND_ART[o.value] }));
-      box.querySelector('[data-slot="kind"]').append(radioCards({ label: 'Wie spielt ihr?', value: kind, options: opts, onChange: (v) => { kind = v; kindText(); check(); } }));
+      box.querySelector('[data-slot="kind"]').append(radioCards({ label: solo ? 'Wie spielst du?' : 'Wie spielt ihr?', value: kind, options: opts, onChange: (v) => { kind = v; kindText(); check(); } }));
       kindText();
       if (t.sw) paintSw();
     }
@@ -160,7 +173,10 @@ export function setup(root) {
     const el = $('[data-slot="kind-tx"]');
     if (!el) return;
     const src = T().id.includes('anime') ? 'AniList' : 'IMDb';
-    el.textContent = {
+    el.textContent = solo ? {
+      taste: 'Du sortierst blind nach Geschmack. Am Ende steht deine ganz persönliche Rangliste.',
+      score: `Sortiere nach ${T().sw?.length > 1 ? 'Wertung (IMDb, Animes AniList)' : `${src}-Wertung`}, oben die beste. Wie nah kommst du ran?`,
+    }[kind] : {
       taste: 'Jeder sortiert blind nach Geschmack. Am Ende seht ihr, wie ähnlich eure Listen sind.',
       guess: 'Einer sortiert nach Geschmack, der andere errät die Reihenfolge. Jede Runde wechselt ihr.',
       score: `Sortiert nach ${T().sw?.length > 1 ? 'Wertung (IMDb, Animes AniList)' : `${src}-Wertung`}, oben die beste. Wer näher dran ist, gewinnt.`,
@@ -243,6 +259,16 @@ export function setup(root) {
     startBtn.disabled = !!why;
   }
 
+  $('[data-slot="who"]').append(segmented({
+    label: 'Wer spielt?', value: solo ? 'solo' : 'duo', cls: 'who-seg',
+    options: [{ value: 'duo', label: 'Zu zweit' }, { value: 'solo', label: 'Allein' }],
+    onChange: (v) => { solo = v === 'solo'; paintWho(); detail(); },
+  }));
+  function paintWho() {
+    $('[data-slot="duo"]').hidden = solo;
+    $('[data-slot="pick-h"]').textContent = solo ? 'Was sortierst du?' : 'Was sortiert ihr?';
+  }
+  paintWho();
   $('[data-slot="lvl"]').append(radioCards({
     label: 'Wie viele Plätze?', value: slots,
     options: LEVELS.map((l) => ({ ...l, art: ladderArt(l.value) })),
@@ -262,16 +288,19 @@ export function setup(root) {
     if (startBtn.disabled) return;
     sfx.pop(); haptic(12);
     const t = T(), seed = uid(8), who = resolveWho(first);
-    set('blind:setup', { topic, kind, slots, rounds, tog });
+    set('blind:setup', { topic, kind, slots, rounds, tog, solo });
+    // Allein: immer auf diesem Handy
+    const m = solo ? 'couch' : mode;
+    const one = solo ? { solo: p } : {};
     let id;
-    if (t.id === 'zahlen') id = createSession('blind', mode, { slots, rounds, seed, first: who });
+    if (t.id === 'zahlen') id = createSession('blind', m, { slots, rounds, seed, first: solo ? p : who, ...one });
     else {
       const k = kinds().includes(kind) ? kind : 'taste';
       const sets = t.sw
         ? deal(swPool(), slots, rounds, seed, k === 'score').map((items) => ({ name: t.name, top: 'Am liebsten', bot: 'Am wenigsten', items }))
         : topicSets(t, slots, rounds, seed, k);
       if (k === 'score') sets.forEach((x) => { x.top = 'Beste Wertung'; x.bot = 'Schwächste Wertung'; });
-      id = createSession('blind', mode, { topic: t.id, kind: k, slots, rounds, first: who, seed, sets });
+      id = createSession('blind', m, { topic: t.id, kind: k, slots, rounds, first: solo ? p : who, seed, sets, ...one });
     }
     nav('#/spiel/' + id, { replace: true });
   });
@@ -283,12 +312,13 @@ export function play(root, sid) {
   const s0 = getSession(sid);
   if (s0 && reduce(s0.meta, s0.evs).topic) return playTopic(root, sid);
   const p = me.get();
-  const { body, mode, cleanup: shellOff } = shell({ root, game: 'blind', sid, rules: RULES });
+  const { body, mode, cleanup: shellOff } = shell({ root, game: 'blind', sid, rules: s0.meta.mode === 'couch' && s0.evs[0]?.d?.solo ? SOLO_RULES : RULES, solo: !!(s0.meta.mode === 'couch' && s0.evs[0]?.d?.solo) });
   const remote = mode === 'remote';
   const compute = () => { const s = getSession(sid); return reduce(s.meta, s.evs); };
   let st = compute();
+  const solo = st.solo || null;
   // Welche Runde gerade gezeigt wird: bleibt nach dem Rundenende stehen, bis ihr „Weiter“ tippt
-  let seen = remote ? st.P[p]?.hist.length ?? 0 : Math.min(st.P.jos?.hist.length ?? 0, st.P.joh?.hist.length ?? 0);
+  let seen = remote ? st.P[p]?.hist.length ?? 0 : solo ? st.P[solo].hist.length : Math.min(st.P.jos?.hist.length ?? 0, st.P.joh?.hist.length ?? 0);
   let fly = null;           // Kugel fliegt von der Bahn auf den Platz
   let lastPlace = null;     // Nebeneinander: letzter Zug (Rückgängig)
   let ballKey = '';
@@ -321,7 +351,7 @@ export function play(root, sid) {
     }).join('');
     const flag = mini ? '' : L.state === 'stuck' ? `<p class="bl-flag stuck">${icon('cross')}<span>Kein Platz für die ${L.stuckOn}</span></p>`
       : L.state === 'full' ? `<p class="bl-flag full">${icon('star')}<span>Perfekt!</span></p>` : '';
-    const name = remote && q === p ? 'Du' : nameOf(q);
+    const name = (remote || solo) && q === p ? 'Du' : nameOf(q);
     return `<section class="bl-lad ${q}${active ? ' active' : ''}${mini ? ' mini' : ''} s-${L.state}" aria-label="Leiter von ${esc(nameOf(q))}">
       <header class="bl-who">${miniHalf(q)}<b>${esc(name)}</b><span class="bl-pts tnum" aria-label="${score} Punkte">${score}</span></header>
       <div class="bl-rail"><span class="bl-end top">1</span><ol class="bl-slots">${slots}</ol><span class="bl-end bot">100</span></div>
@@ -331,7 +361,7 @@ export function play(root, sid) {
 
   function chuteHTML(q, n, left, D) {
     const qs = Array.from({ length: Math.min(left, 9) }, () => '<i class="bl-q">?</i>').join('');
-    const dir = remote ? 'l' : q === 'jos' ? 'l' : 'r';
+    const dir = remote || solo ? 'l' : q === 'jos' ? 'l' : 'r';
     return `<div class="bl-chute ${q || ''}">
       <div class="bl-tube">
         ${n != null ? `<span class="bl-cur ball ${q}" aria-live="polite" aria-label="Aktuelle Zahl ${n}">${n}</span><span class="bl-arrow ${dir}" aria-hidden="true">${icon('back')}</span>` : `<span class="bl-cur ball q">${icon('check')}</span>`}
@@ -353,20 +383,20 @@ export function play(root, sid) {
     } else if (st.round === D && st.turn) {
       active = st.turn; n = current(st, st.turn); left = st.slots - st.P[st.turn].k - 1;
     }
-    const L = remote ? p : 'jos', R = remote ? other(p) : 'joh';
+    const L = remote ? p : solo || 'jos', R = remote ? other(p) : 'joh';
     const partnerD = remote ? Math.min(st.P[R].r, st.rounds - 1) : D;
     box.innerHTML = `
       <div data-slot="turn"></div>
-      <div class="bl-stage${remote ? ' remote' : ''}">
+      <div class="bl-stage${remote ? ' remote' : ''}${solo ? ' solo' : ''}">
         ${ladderHTML(L, D, { active: active === L, n })}
         ${chuteHTML(active, n, Math.max(0, left), D)}
-        ${ladderHTML(R, partnerD, { active: active === R, n, mini: remote })}
+        ${solo ? '' : ladderHTML(R, partnerD, { active: active === R, n, mini: remote })}
       </div>
       <div data-slot="foot" class="stack" style="--gap:12px"></div>`;
     const turnEl = box.querySelector('[data-slot="turn"]');
     const foot = box.querySelector('[data-slot="foot"]');
     if (active) {
-      turnEl.innerHTML = `<p class="bl-say ${active}">${miniHalf(active)}<span>${remote ? 'Wohin mit der' : `${esc(nameOf(active))}, wohin mit der`} <b class="tnum">${n}</b>?</span></p>`;
+      turnEl.innerHTML = `<p class="bl-say ${active}">${miniHalf(active)}<span>${remote || solo ? 'Wohin mit der' : `${esc(nameOf(active))}, wohin mit der`} <b class="tnum">${n}</b>?</span></p>`;
       if (!remote && lastPlace) {
         const u = h('button', { class: 'btn small quiet', type: 'button' });
         u.innerHTML = `${icon('undo')}<span>Rückgängig</span>`;
@@ -380,8 +410,8 @@ export function play(root, sid) {
     } else {
       // Runde vorbei: Zwischenstand und weiter
       const card = h('div', { class: 'bl-between panel' });
-      const line = remote
-        ? `Du hast <b>${st.P[p].hist[D].placed} von ${st.slots}</b> Zahlen einsortiert.`
+      const line = remote || solo
+        ? `Du hast <b>${st.P[solo || p].hist[D].placed} von ${st.slots}</b> Zahlen einsortiert.`
         : ['jos', 'joh'].map((q) => `${esc(nameOf(q))} <b>${st.P[q].hist[D].placed}</b>`).join(' · ');
       card.innerHTML = `<h2 class="setup-h">Runde ${D + 1} vorbei</h2><p class="soft">${line}</p>`;
       const go = h('button', { class: 'btn primary big block', type: 'button' });
@@ -433,6 +463,7 @@ export function play(root, sid) {
 
   // ---------- Ende ----------
   function renderEnd() {
+    if (solo) { renderSoloEnd(); return; }
     const D = st.rounds - 1;
     box.innerHTML = `<div class="bl-stage end">${ladderHTML('jos', D, {})}${chuteHTML(null, null, 0, D)}${ladderHTML('joh', D, {})}</div>`;
     const w = st.winner;
@@ -444,6 +475,23 @@ export function play(root, sid) {
       lines: st.aborted ? [`${esc(nameOf(st.abortBy))} hat die Partie beendet.`]
         : [`${esc(nameOf('jos'))} <b>${st.P.jos.total}</b> · ${esc(nameOf('joh'))} <b>${st.P.joh.total}</b> <span class="soft">von ${max}</span>`, per].filter(Boolean),
       onRematch: () => { const id = createSession('blind', mode, { slots: st.slots, rounds: st.rounds, seed: uid(8), first: other(st.first) }); nav('#/spiel/' + id, { replace: true }); },
+    });
+    box.append(card);
+  }
+
+  function renderSoloEnd() {
+    const D = st.rounds - 1;
+    const P = st.P[solo];
+    box.innerHTML = `<div class="bl-stage solo end">${ladderHTML(solo, D, {})}${chuteHTML(null, null, 0, D)}</div>`;
+    const max = st.slots * st.rounds;
+    const rec = soloRecord(`blind:best:n${st.slots}x${st.rounds}`, P.total, sid, st.aborted);
+    const title = st.aborted ? 'Partie beendet' : P.total === max ? 'Alles untergebracht!' : rec.isNew ? 'Neuer Rekord!' : `${P.total} von ${max}!`;
+    const per = st.rounds > 1 ? `<p class="res-line bl-per">${P.hist.map((x, i) => `<span>R${i + 1} ${x.placed}</span>`).join('')}</p>` : '';
+    const card = resultCard({
+      winner: solo, title, aborted: st.aborted, game: 'blind',
+      lines: st.aborted ? ['Du hast die Partie beendet.']
+        : [`Du hast <b>${P.total}</b> <span class="soft">von ${max}</span> Zahlen einsortiert.`, per, recLine(rec, (v) => `${v} von ${max}`)].filter(Boolean),
+      onRematch: () => { const id = createSession('blind', 'couch', { slots: st.slots, rounds: st.rounds, seed: uid(8), first: solo, solo }); nav('#/spiel/' + id, { replace: true }); },
     });
     box.append(card);
   }

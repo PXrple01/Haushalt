@@ -8,7 +8,7 @@ export const GAMES = {
   ships: { id: 'ships', title: 'Herzchen versenken', sub: 'Versteckt Einhörner, Wolken und Katzen – und findet die des anderen.' },
   escape: { id: 'escape', title: 'Escape-Abenteuer', sub: 'Befreit euch gemeinsam – jeder sieht etwas anderes.', coop: true },
   cutepresso: { id: 'cutepresso', title: 'Cutepresso', sub: 'Erratet die Redewendung – grün, gelb und lila helfen.' },
-  blind: { id: 'blind', title: 'Blind-Rangliste', sub: 'Zahlen, Essen, Filme oder eure Soulwatch-Liste – blind sortieren, dann vergleichen.' },
+  blind: { id: 'blind', title: 'Blind-Rangliste', sub: 'Zahlen, Essen, Filme oder eure Soulwatch-Liste – blind sortieren, zu zweit oder allein.' },
   meld: { id: 'meld', title: 'Gleiches Wort', sub: 'Sagt gleichzeitig ein Wort, bis es dasselbe ist.', coop: true },
   wave: { id: 'wave', title: 'Gleiche Welle', sub: 'Ein Hinweis, ein Zeiger: Wie gut kennt ihr euch?', coop: true },
   ttt: { id: 'ttt', title: 'Super-Tic-Tac-Toe', sub: 'Neun Felder in einem – jeder Zug schickt den anderen weiter.' },

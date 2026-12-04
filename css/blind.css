@@ -356,3 +356,17 @@ button.bt-slot.free .bt-rank { color: var(--pc); box-shadow: inset 0 0 0 2px col
   .bt-play { max-width: 560px; margin-inline: auto; }
   .bt-col .bt-txt { font-size: var(--fs-s); }
 }
+
+/* ---------- Einzelmodus ---------- */
+.bl-stage.solo { grid-template-columns: minmax(0, 300px) 62px; justify-content: center; }
+@media (min-width: 720px) { .bl-stage.solo { grid-template-columns: minmax(0, 320px) 76px; } }
+.bt-truth.one li { grid-template-columns: 26px minmax(0, 1fr) auto 30px; }
+.bt-truth.bt-mine li { grid-template-columns: 26px minmax(0, 1fr); }
+.bt-mine .bt-txt small { color: var(--ink-soft); font-weight: 700; }
+.bt-mine li.m1 .bt-rank { background: #E9A800; }
+.bt-mine li.m2 .bt-rank { background: #9AA3AF; }
+.bt-mine li.m3 .bt-rank { background: #C07A43; }
+.bt-mine li.m1 { box-shadow: inset 0 0 0 2.5px #F5C542; }
+.bt-mine li.m1 .bt-txt { font-weight: 900; }
+.bt-mine-bot { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: var(--fs-xs); font-weight: 800; }
+.bt-mine-bot .ic { width: 14px; height: 14px; rotate: 90deg; }

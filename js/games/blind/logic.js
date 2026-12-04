@@ -12,6 +12,9 @@
 import { nameOf, other, PIDS } from '../../core/util.js';
 import { makeRng } from '../escape/rng.js';
 
+// Einzelmodus: setup {solo: 'jos'|'joh'} – nur auf einem Handy (Nebeneinander). Der andere gilt als fertig.
+const soloOf = (meta, d) => (meta.mode === 'couch' && (d.solo === 'jos' || d.solo === 'joh') ? d.solo : null);
+
 export const SLOTS = [5, 7, 10];
 export const ROUNDS = [1, 3];
 export const MAXN = 100;
@@ -89,6 +92,8 @@ function reduceNumbers(meta, evs) {
         st.first = d.first === 'joh' ? 'joh' : 'jos';
         st.seqs = Array.from({ length: st.rounds }, (_, r) => sequence(st.seed, r, st.slots));
         st.P = { jos: fresh(), joh: fresh() };
+        st.solo = soloOf(meta, d);
+        if (st.solo) st.P[other(st.solo)].finished = true;
         st.phase = 'play';
         break;
       }
@@ -108,7 +113,7 @@ function reduceNumbers(meta, evs) {
         if (st.P.jos.finished && st.P.joh.finished) {
           st.phase = 'end'; st.endedAt = e.t;
           const a = st.P.jos.total, b = st.P.joh.total;
-          st.winner = a > b ? 'jos' : b > a ? 'joh' : 'draw';
+          st.winner = st.solo ? null : a > b ? 'jos' : b > a ? 'joh' : 'draw';
         }
         break;
       }
@@ -119,7 +124,7 @@ function reduceNumbers(meta, evs) {
   }
   if (st.phase === 'play' && meta.mode === 'couch') {
     st.turn = couchTurn();
-    st.round = Math.min(st.P.jos.r, st.P.joh.r);
+    st.round = st.solo ? st.P[st.solo].r : Math.min(st.P.jos.r, st.P.joh.r);
   }
   return st;
 }
@@ -139,6 +144,7 @@ export function todo(st, p) {
 export function label(st) {
   if (st.phase === 'setup') return 'Wird vorbereitet';
   if (st.topic) return topicLabel(st);
+  if (st.solo) return st.phase === 'play' ? `Allein · Runde ${st.round + 1} von ${st.rounds}` : st.aborted ? 'Beendet' : `Allein: ${st.P[st.solo].total} von ${st.slots * st.rounds}`;
   if (st.phase === 'play') {
     if (st.mode === 'couch') return `Runde ${st.round + 1} von ${st.rounds} – ${nameOf(st.turn)} legt`;
     return `${nameOf('jos')} ${st.P.jos.total} : ${st.P.joh.total} ${nameOf('joh')}`;
@@ -148,6 +154,10 @@ export function label(st) {
 }
 
 export function endLine(st) {
+  if (st.solo) {
+    if (!st.topic) return `${st.P[st.solo].total} von ${st.slots * st.rounds} Zahlen einsortiert!`;
+    return st.kind === 'score' ? `${st.acc[st.solo]} % richtig geschätzt!` : 'Deine Rangliste steht!';
+  }
   if (st.topic) {
     if (st.kind === 'score') return st.winner === 'draw' ? `Unentschieden, ${st.acc.jos} % : ${st.acc.joh} %!` : `${nameOf(st.winner)} schätzt besser: ${st.acc[st.winner]} % : ${st.acc[other(st.winner)]} %!`;
     return `${st.sim} % – ${simTitle(st.kind, st.sim)}`;
@@ -214,6 +224,11 @@ function reduceTopic(meta, evs) {
     return !st.P[f].finished && st.P[f].r === R ? f : other(f);
   };
   const result = (r) => {
+    if (st.solo) {
+      const a = st.P[st.solo].hist[r];
+      if (a && !st.res[r]) st.res[r] = st.kind === 'score' ? { [st.solo]: scoreBoard(a, st.sets[r].items) } : { own: true };
+      return;
+    }
     const a = st.P.jos.hist[r], b = st.P.joh.hist[r];
     if (!a || !b || st.res[r]) return;
     if (st.kind === 'score') {
@@ -245,6 +260,8 @@ function reduceTopic(meta, evs) {
       if (st.sets.length !== st.rounds || st.sets.some((x) => x.items.length !== st.slots)) { st.phase = 'end'; st.aborted = true; st.broken = true; break; }
       if (st.kind === 'score' && st.sets.some((x) => x.items.some((it) => !Number.isFinite(it.v)))) st.kind = 'taste';
       st.P = { jos: fresh(), joh: fresh() };
+      st.solo = soloOf(meta, d);
+      if (st.solo) { st.P[other(st.solo)].finished = true; if (st.kind === 'guess') st.kind = 'taste'; }
       st.phase = 'play';
     } else if (e.ty === 'place') {
       if (st.phase !== 'play') continue;
@@ -273,19 +290,19 @@ function reduceTopic(meta, evs) {
   const done = st.res.filter(Boolean);
   if (done.length) {
     if (st.kind === 'score') {
-      for (const q of PIDS) {
+      for (const q of st.solo ? [st.solo] : PIDS) {
         st.acc[q] = Math.round(done.reduce((a, x) => a + x[q].pct, 0) / done.length);
         st.hits[q] = done.reduce((a, x) => a + x[q].hits, 0);
       }
-    } else st.sim = Math.round(done.reduce((a, x) => a + x.pct, 0) / done.length);
+    } else if (!st.solo) st.sim = Math.round(done.reduce((a, x) => a + x.pct, 0) / done.length);
   }
-  if (st.phase === 'end' && !st.aborted && st.kind === 'score') {
+  if (st.phase === 'end' && !st.aborted && st.kind === 'score' && !st.solo) {
     const a = st.acc.jos, b = st.acc.joh;
     st.winner = a > b ? 'jos' : b > a ? 'joh' : st.hits.jos > st.hits.joh ? 'jos' : st.hits.joh > st.hits.jos ? 'joh' : 'draw';
   }
   if (st.phase === 'play' && meta.mode === 'couch') {
     st.turn = couchTurn();
-    st.round = Math.min(st.P.jos.r, st.P.joh.r);
+    st.round = st.solo ? st.P[st.solo].r : Math.min(st.P.jos.r, st.P.joh.r);
   }
   return st;
 }
@@ -294,9 +311,11 @@ function topicLabel(st) {
   if (st.phase === 'play') {
     const R = st.mode === 'couch' ? st.round : Math.min(st.P.jos.r, st.P.joh.r, st.rounds - 1);
     const name = st.sets[Math.min(R, st.rounds - 1)]?.name || 'Thema';
+    if (st.solo) return `${name} – allein, Runde ${R + 1} von ${st.rounds}`;
     return st.mode === 'couch' ? `${name} – ${nameOf(st.turn)} sortiert` : `${name} – Runde ${R + 1} von ${st.rounds}`;
   }
   if (st.aborted) return 'Beendet';
+  if (st.solo) return endLine(st);
   if (st.kind === 'score') return st.winner === 'draw' ? 'Unentschieden' : `${nameOf(st.winner)} hat gewonnen`;
   return `${st.sim} % – ${simTitle(st.kind, st.sim)}`;
 }

@@ -18,7 +18,7 @@ import { GAMES, homeOf, homeLabel } from './info.js';
 export const modeOf = (sid) => (sid ? getSession(sid)?.meta.mode : prefs.get('mode')) || 'couch';
 
 // ---------- Rahmen ----------
-export function shell({ root, game, sid, rules = [], mode: forced }) {
+export function shell({ root, game, sid, rules = [], mode: forced, solo = false }) {
   const mode = forced || modeOf(sid);
   const s = h('section', { class: `screen game g-${game}`, dataset: { mode } });
   s.innerHTML = `
@@ -31,6 +31,7 @@ export function shell({ root, game, sid, rules = [], mode: forced }) {
   root.append(s);
   const sub = s.querySelector('[data-slot="sub"]');
   const renderSub = () => {
+    if (solo) { sub.innerHTML = `${miniHalf(me.get())}<span>Allein</span>`; return; }
     if (mode !== 'remote') { sub.innerHTML = `${icon('sofa')}<span>Nebeneinander</span>`; return; }
     const n = netState();
     const on_ = n.status === 'online' && n.partner;

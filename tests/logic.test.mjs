@@ -841,6 +841,46 @@ test('Blind-Themen: Erraten und Wertung', () => {
   assert.equal(st4.phase, 'end'); assert.equal(st4.aborted, true);
 });
 
+test('Blind-Rangliste allein: nur eine Leiter, kein Sieger', () => {
+  const m = meta('blind');
+  const evs = [ev('joh', 'setup', { slots: 5, rounds: 3, seed: 'x1', first: 'joh', solo: 'joh' })];
+  let st = BL.reduce(m, evs);
+  assert.equal(st.solo, 'joh');
+  assert.equal(st.turn, 'joh');
+  assert.equal(st.P.jos.finished, true, 'der andere spielt nicht mit');
+  let guard = 0;
+  while (st.phase === 'play' && guard++ < 200) {
+    assert.equal(st.turn, 'joh', 'immer derselbe ist dran');
+    const P = st.P.joh;
+    evs.push(ev('joh', 'place', { p: 'joh', r: P.r, k: P.k, slot: smart(P.board, BL.current(st, 'joh')) }));
+    st = BL.reduce(m, evs);
+    if (st.phase === 'play') assert.equal(st.round, st.P.joh.r);
+  }
+  assert.equal(st.phase, 'end');
+  assert.equal(st.winner, null, 'allein gibt es keinen Sieger (zählt nicht in die Bilanz)');
+  assert.equal(st.P.joh.hist.length, 3);
+  assert.match(BL.endLine(st), /von 15 Zahlen/);
+  // Weit weg gibt es kein Allein
+  assert.equal(BL.reduce({ ...m, mode: 'remote' }, [evs[0]]).solo, null);
+});
+
+test('Blind-Themen allein: Meine Liste und Wertung', () => {
+  const meta = { id: 't3', mode: 'couch' };
+  const evs = [ev('jos', 'setup', { topic: 'essen', kind: 'guess', slots: 5, rounds: 3, first: 'joh', solo: 'jos', sets: blSets(5, 3) })];
+  const st = blPlay(meta, evs, (P) => P.k);
+  assert.equal(st.kind, 'taste', 'Erraten geht allein nicht');
+  assert.equal(st.phase, 'end');
+  assert.equal(st.res.length, 3);
+  assert.equal(st.winner, null);
+  assert.equal(st.P.jos.hist.length, 3); assert.equal(st.P.joh.hist.length, 0);
+  assert.match(BL.endLine(st), /Rangliste/);
+  const evs2 = [ev('jos', 'setup', { topic: 'film-hits', kind: 'score', slots: 5, rounds: 1, first: 'jos', solo: 'joh', sets: blSets(5, 1, true) })];
+  const st2 = blPlay(meta, evs2, (P) => P.k);
+  assert.equal(st2.acc.joh, 100); assert.equal(st2.hits.joh, 5);
+  assert.equal(st2.winner, null);
+  assert.match(BL.endLine(st2), /100 %/);
+});
+
 test('Blind-Themen: weit weg sortiert jeder gleichzeitig', () => {
   const meta = { id: 't3', mode: 'remote' };
   const evs = [ev('jos', 'setup', { topic: 'essen', kind: 'taste', slots: 5, rounds: 1, first: 'jos', sets: blSets(5, 1) })];

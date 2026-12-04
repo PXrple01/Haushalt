@@ -15,6 +15,7 @@ import { createSession, addEvent, getSession } from '../../core/sync.js';
 import { reduce, firstOf, simTitle, truthRanges } from './logic.js';
 import { topicById, topicSets } from './topics.js';
 import { shell, resultCard, finale, markCelebrated, waitCard } from '../common.js';
+import { soloRecord, recLine } from './record.js';
 
 export const TOPIC_RULES = [
   'Einträge kommen einzeln vom Stapel – keiner weiß, was als Nächstes kommt.',
@@ -24,20 +25,29 @@ export const TOPIC_RULES = [
   'Wertung: Sortiert nach der Bewertung (IMDb, bei Animes AniList). Wer näher dran ist, gewinnt.',
 ];
 
+const SOLO_RULES = [
+  'Einträge kommen einzeln vom Stapel – du weißt nie, was als Nächstes kommt.',
+  'Jeder Eintrag muss sofort auf einen freien Platz deiner Liste. Umlegen geht nicht.',
+  'Meine Liste: Sortiere nach deinem Geschmack. Am Ende steht deine persönliche Rangliste.',
+  'Wertung: Sortiere nach der Bewertung (IMDb, bei Animes AniList). Wie nah kommst du an die echte Reihenfolge?',
+];
+
 // Genitiv: „Josefines Liste“, aber „Jos’ Liste“
 const gen = (n) => (/[sßxz]$/i.test(n) ? `${n}’` : `${n}s`);
 const fmtV = (v) => (Number.isFinite(v) ? v.toFixed(1).replace('.', ',') : '–');
 
 export function playTopic(root, sid) {
   const p = me.get();
-  const { body, mode, cleanup: shellOff } = shell({ root, game: 'blind', sid, rules: TOPIC_RULES });
-  const remote = mode === 'remote';
   const compute = () => { const s = getSession(sid); return reduce(s.meta, s.evs); };
   let st = compute();
+  const solo = st.solo || null;   // Einzelmodus: nur eine Liste, keine Übergabe
+  const { body, mode, cleanup: shellOff } = shell({ root, game: 'blind', sid, rules: solo ? SOLO_RULES : TOPIC_RULES, solo: !!solo });
+  const remote = mode === 'remote';
   const offs = [];
   // Welche Auflösung wurde schon weggeklickt? (Runde seen ist die nächste, die gezeigt wird)
   let seen;
   if (remote) { const P = st.P[p]; seen = !P ? 0 : P.finished ? st.rounds - 1 : P.k === 0 && P.r > 0 ? P.r - 1 : P.r; }
+  else if (solo) { const P = st.P[solo]; seen = P.finished ? st.rounds - 1 : P.k === 0 && P.r > 0 ? P.r - 1 : P.r; }
   else {
     const R = st.round;
     seen = R > 0 && st.P.jos?.k === 0 && st.P.joh?.k === 0 && st.P[firstOf(st, R)]?.r === R ? R - 1 : R;
@@ -62,11 +72,12 @@ export function playTopic(root, sid) {
     return [S.top, S.bot];
   };
   const sayHTML = (q, R) => {
-    const who = remote ? 'Du' : nameOf(q);
+    const du = remote || solo;
+    const who = du ? 'Du' : nameOf(q);
     let txt;
-    if (scoreMode()) txt = `${esc(who)} ${remote ? 'sortierst' : 'sortiert'} nach Wertung`;
+    if (scoreMode()) txt = `${esc(who)} ${du ? 'sortierst' : 'sortiert'} nach Wertung`;
     else if (st.kind === 'guess' && q !== ranker(R)) txt = `${esc(who)} ${remote ? 'rätst' : 'rät'}: Wie sortiert ${esc(nameOf(ranker(R)))}?`;
-    else txt = `${esc(who)} ${remote ? 'sortierst' : 'sortiert'} nach Geschmack`;
+    else txt = `${esc(who)} ${du ? 'sortierst' : 'sortiert'} nach Geschmack`;
     return `<p class="bl-say bt-say ${q}">${miniHalf(q)}<span>${txt}</span></p>`;
   };
 
@@ -115,7 +126,7 @@ export function playTopic(root, sid) {
     }
     if (st.round > seen && st.res[seen]) { renderReveal(seen); return; }
     const q = st.turn, R = st.round;
-    if (handed !== `${R}:${q}`) { doHandoff(q, R); return; }
+    if (!solo && handed !== `${R}:${q}`) { doHandoff(q, R); return; }
     renderPlace(q, R, hadFocus);
   }
 
@@ -152,14 +163,14 @@ export function playTopic(root, sid) {
   function renderConfirm() {
     const { q, R } = confirm;
     const board = st.P[q].hist[R] || st.P[q].board;
-    box.innerHTML = `<p class="bl-say bt-say ${q}">${miniHalf(q)}<span>${remote ? 'Deine' : esc(gen(nameOf(q)))} Liste steht!</span></p>${ladderHTML(q, R, board, false)}<div class="row center bt-confirm"></div>`;
+    box.innerHTML = `<p class="bl-say bt-say ${q}">${miniHalf(q)}<span>${remote || solo ? 'Deine' : esc(gen(nameOf(q)))} Liste steht!</span></p>${ladderHTML(q, R, board, false)}<div class="row center bt-confirm"></div>`;
     const row = box.querySelector('.bt-confirm');
     const u = h('button', { class: 'btn quiet', type: 'button' });
     u.innerHTML = `${icon('undo')}<span>Rückgängig</span>`;
     u.addEventListener('click', () => { const id = lastPlace?.id; lastPlace = null; confirm = null; sfx.whoosh(); if (id) addEvent(sid, 'undo', { id }); else render(); });
     const done = h('button', { class: 'btn primary', type: 'button' });
-    const last = st.P.jos.hist[R] && st.P.joh.hist[R];
-    done.innerHTML = `${icon(last ? 'sparkle' : 'next')}<span>${last ? 'Aufdecken' : 'Fertig'}</span>`;
+    const last = solo ? scoreMode() : st.P.jos.hist[R] && st.P.joh.hist[R];
+    done.innerHTML = `${icon(last ? 'sparkle' : solo ? 'check' : 'next')}<span>${last ? 'Aufdecken' : 'Fertig'}</span>`;
     done.addEventListener('click', () => { confirm = null; lastPlace = null; sfx.pop(); haptic(10); render(); });
     row.append(u, done);
     setTimeout(() => done.focus({ preventScroll: true }), 60);
@@ -186,6 +197,7 @@ export function playTopic(root, sid) {
     if (!res) return '';
     const kick = `Runde ${R + 1}${st.rounds > 1 ? ` von ${st.rounds}` : ''}: ${esc(S.name)}`;
     if (scoreMode()) return scoreHTML(R, kick, anim);
+    if (solo) return mineHTML(R, kick, anim, head);
     const A = st.kind === 'guess' ? res.ranker : 'jos', B = other(A);
     const a = st.P[A].hist[R], b = st.P[B].hist[R];
     const sub = st.kind === 'guess'
@@ -220,27 +232,46 @@ export function playTopic(root, sid) {
     </section>`;
   }
 
+  // Einzelmodus „Meine Liste“: deine Rangliste, die ersten drei mit Medaille
+  function mineHTML(R, kick, anim, head) {
+    const S = st.sets[R], board = st.P[solo].hist[R];
+    const fav = S.items[board[0]];
+    return `<section class="bt-reveal mine${anim ? ' anim' : ''}" aria-label="Deine Rangliste, ${kick}">
+      <header class="bt-rv-head">
+        <p class="bt-rv-kick">${kick}</p>
+        ${head ? '<p class="bt-rv-title">Deine Rangliste</p>' : ''}
+        <p class="bt-rv-sub soft">${esc(S.top)}: <b>${esc(fav.t)}</b></p>
+      </header>
+      <ol class="bt-truth bt-mine">${board.map((it, i) => {
+        const x = S.items[it];
+        return `<li style="--d:${i}" class="${i < 3 ? `m${i + 1}` : ''}"><i class="bt-rank tnum">${i + 1}</i><span class="bt-txt" title="${esc(x.t)}">${esc(x.t)}${x.s ? ` <small>${esc(x.s)}</small>` : ''}</span></li>`;
+      }).join('')}</ol>
+      <p class="bt-mine-bot soft">${icon('next', 'down')}<span>${esc(S.bot)}</span></p>
+    </section>`;
+  }
+
   function scoreHTML(R, kick, anim) {
     const S = st.sets[R], res = st.res[R], T = truthRanges(S.items);
     const order = S.items.map((_, i) => i).sort((x, y) => S.items[y].v - S.items[x].v || x - y);
-    const slotOf = (q) => { const o = []; st.P[q].hist[R].forEach((it, i) => { o[it] = i; }); return o; };
+    const slotOf = (q) => { const o = []; st.P[q].hist[R]?.forEach((it, i) => { o[it] = i; }); return o; };
     const pos = { jos: slotOf('jos'), joh: slotOf('joh') };
+    const who = solo ? [solo] : ['jos', 'joh'];
     const badge = (q, it) => {
       const s = pos[q][it], ok = s >= T[it].lo && s <= T[it].hi;
       return `<span class="bt-pl ${q}${ok ? ' ok' : ''}" aria-label="${esc(nameOf(q))}: Platz ${s + 1}${ok ? ', richtig' : ''}">${ok ? icon('check') : s + 1}</span>`;
     };
-    const best = res.jos.pct === res.joh.pct ? null : res.jos.pct > res.joh.pct ? 'jos' : 'joh';
+    const best = solo ? null : res.jos.pct === res.joh.pct ? null : res.jos.pct > res.joh.pct ? 'jos' : 'joh';
     const pl = (q) => `<div class="bt-sc ${q}${best === q ? ' best' : ''}">${miniHalf(q)}<b class="tnum">${res[q].pct} %</b><span>${res[q].hits}× genau</span></div>`;
     const src = st.topicId.startsWith('anime') || st.topicId === 'sw-anime' ? 'AniList' : 'IMDb';
     return `<section class="bt-reveal score${anim ? ' anim' : ''}" aria-label="Auflösung ${kick}">
       <header class="bt-rv-head">
         <p class="bt-rv-kick">${kick}</p>
-        <div class="bt-scores">${pl('jos')}${pl('joh')}</div>
+        <div class="bt-scores">${who.map(pl).join('')}</div>
       </header>
-      <div class="bt-truth-h"><span>Echte Reihenfolge (${src})</span><span class="bt-pl-h">${miniHalf('jos')}${miniHalf('joh')}</span></div>
-      <ol class="bt-truth">${order.map((it, i) => {
+      <div class="bt-truth-h"><span>Echte Reihenfolge (${src})</span><span class="bt-pl-h">${who.map((q) => miniHalf(q)).join('')}</span></div>
+      <ol class="bt-truth${solo ? ' one' : ''}">${order.map((it, i) => {
         const x = S.items[it];
-        return `<li style="--d:${i}"><i class="bt-rank tnum">${i + 1}</i><span class="bt-txt" title="${esc(x.t)}">${esc(x.t)}${x.s ? ` <small>${esc(x.s)}</small>` : ''}</span><b class="bt-val tnum">${icon('star')}${fmtV(x.v)}</b>${badge('jos', it)}${badge('joh', it)}</li>`;
+        return `<li style="--d:${i}"><i class="bt-rank tnum">${i + 1}</i><span class="bt-txt" title="${esc(x.t)}">${esc(x.t)}${x.s ? ` <small>${esc(x.s)}</small>` : ''}</span><b class="bt-val tnum">${icon('star')}${fmtV(x.v)}</b>${who.map((q) => badge(q, it)).join('')}</li>`;
       }).join('')}</ol>
     </section>`;
   }
@@ -263,9 +294,10 @@ export function playTopic(root, sid) {
     const el = box.querySelector('.bt-rv-head');
     if (!el) return;
     const c = centerOf(el);
-    const good = scoreMode() ? Math.max(res.jos.pct, res.joh.pct) >= 75 : res.pct >= 75;
+    const good = solo ? !scoreMode() || res[solo].pct >= 75 : scoreMode() ? Math.max(res.jos.pct, res.joh.pct) >= 75 : res.pct >= 75;
     sfx.sparkle(); haptic([20, 30, 20]);
     if (good && motionOK()) burst(c.x, c.y, { count: 22, emoji: currentTheme() === 'baby' });
+    if (solo) { announce(scoreMode() ? `Runde ${R + 1}: ${res[solo].pct} Prozent richtig.` : `Runde ${R + 1}: Deine Rangliste steht.`); return; }
     announce(scoreMode() ? `Runde ${R + 1}: ${nameOf('jos')} ${res.jos.pct} Prozent, ${nameOf('joh')} ${res.joh.pct} Prozent.` : `Runde ${R + 1}: ${res.pct} Prozent – ${simTitle(st.kind, res.pct)}`);
   }
 
@@ -275,6 +307,7 @@ export function playTopic(root, sid) {
     if (endShown) return;
     endShown = true;
     if (st.aborted) return;
+    if (solo) { setTimeout(() => finale(sid, { winner: null, iWon: true, couch: true }), 900); return; }
     const iWon = scoreMode() ? st.winner === p || st.winner === 'draw' : st.sim >= 45;
     setTimeout(() => finale(sid, { winner: scoreMode() ? st.winner : null, iWon, couch: !remote && scoreMode() }), 900);
   }
@@ -283,11 +316,12 @@ export function playTopic(root, sid) {
     if (st.aborted) {
       box.replaceChildren(resultCard({
         title: 'Partie beendet', aborted: true, game: 'blind',
-        lines: [st.broken ? 'Die Partie konnte nicht gestartet werden.' : `${esc(nameOf(st.abortBy))} hat die Partie beendet.`], onRematch: rematch,
+        lines: [st.broken ? 'Die Partie konnte nicht gestartet werden.' : solo ? 'Du hast die Partie beendet.' : `${esc(nameOf(st.abortBy))} hat die Partie beendet.`], onRematch: rematch,
       }));
       return;
     }
     const last = st.rounds - 1;
+    if (solo) { renderSoloEnd(last); return; }
     const per = st.rounds > 1 ? `<p class="res-line bl-per">${st.res.map((x, i) => `<span>R${i + 1} ${scoreMode() ? `${x.jos.pct}:${x.joh.pct}` : `${x.pct} %`}</span>`).join('')}</p>` : '';
     let card;
     if (scoreMode()) {
@@ -314,13 +348,43 @@ export function playTopic(root, sid) {
     }
   }
 
+  function renderSoloEnd(last) {
+    let card;
+    if (scoreMode()) {
+      const acc = st.acc[solo];
+      const rec = soloRecord(`blind:best:${st.topicId}:${st.slots}`, acc, sid, false);
+      const per = st.rounds > 1 ? `<p class="res-line bl-per">${st.res.map((x, i) => `<span>R${i + 1} ${x[solo].pct} %</span>`).join('')}</p>` : '';
+      card = resultCard({
+        winner: solo, game: 'blind',
+        title: acc === 100 ? 'Alles richtig!' : rec.isNew ? 'Neuer Rekord!' : acc >= 75 ? 'Richtig gut geschätzt!' : acc >= 50 ? 'Gar nicht schlecht!' : 'Knifflig, oder?',
+        lines: [`<b>${acc} %</b> nah an der echten Reihenfolge`, st.hits[solo] ? `${st.hits[solo]}× genau richtig` : '', per, recLine(rec, (v) => `${v} %`)].filter(Boolean),
+        onRematch: rematch,
+      });
+    } else {
+      card = resultCard({
+        winner: solo, game: 'blind', title: st.rounds > 1 ? 'Deine Ranglisten stehen!' : 'Deine Rangliste steht!',
+        lines: ['Spiel es zu zweit und vergleicht, wie ähnlich ihr sortiert.'],
+        onRematch: rematch,
+      });
+    }
+    box.innerHTML = revealHTML(last, { anim: !endShown, head: true });
+    box.append(card);
+    if (st.rounds > 1) {
+      const more = h('details', { class: 'bt-more panel' });
+      more.innerHTML = `<summary>Alle Runden ansehen</summary>${st.res.slice(0, last).map((_, i) => revealHTML(i, { anim: false })).join('')}`;
+      box.append(more);
+    }
+  }
+
   function rematch() {
     const T = topicById(st.topicId);
     if (!T || T.sw) { nav('#/neu/blind', { replace: true }); return; }
     const seed = uid(8);
     const sets = topicSets(T, st.slots, st.rounds, seed, st.kind);
     if (st.kind === 'score') sets.forEach((x) => { x.top = 'Beste Wertung'; x.bot = 'Schwächste Wertung'; });
-    const id = createSession('blind', mode, { topic: T.id, kind: st.kind, slots: st.slots, rounds: st.rounds, first: other(st.first), seed, sets });
+    const id = solo
+      ? createSession('blind', 'couch', { topic: T.id, kind: st.kind, slots: st.slots, rounds: st.rounds, first: solo, seed, sets, solo })
+      : createSession('blind', mode, { topic: T.id, kind: st.kind, slots: st.slots, rounds: st.rounds, first: other(st.first), seed, sets });
     nav('#/spiel/' + id, { replace: true });
   }
 
