@@ -121,7 +121,63 @@ ART.raupe = `
   <path d="M34 64 Q44 74 54 64" fill="none" stroke="#2D4A1C" stroke-width="3.2" stroke-linecap="round"/>
   <ellipse cx="22" cy="64" rx="6" ry="4" fill="#FF8CC6" opacity=".7"/><ellipse cx="66" cy="64" rx="6" ry="4" fill="#FF8CC6" opacity=".7"/>`;
 
-const DIMS = { einhorn: [4, 1], wolke: [3, 1], katze: [3, 1], herz: [2, 1], stern: [2, 1], regenbogen: [3, 2], schlange: [3, 2], raupe: [3, 2] };
+
+// ---------- Mit Lücken (nur auf den belegten Feldern gezeichnet, damit andere Figuren in die Lücken passen) ----------
+const paw = (cx, cy, c, d) => `<g transform="translate(${cx} ${cy}) rotate(-45)">
+    <ellipse cx="0" cy="12" rx="22" ry="19" fill="${c}" stroke="${d}" stroke-width="3.5"/>
+    <ellipse cx="-24" cy="-12" rx="9" ry="11" fill="${c}" stroke="${d}" stroke-width="3"/>
+    <ellipse cx="-8" cy="-26" rx="9" ry="11" fill="${c}" stroke="${d}" stroke-width="3"/>
+    <ellipse cx="10" cy="-26" rx="9" ry="11" fill="${c}" stroke="${d}" stroke-width="3"/>
+    <ellipse cx="26" cy="-12" rx="9" ry="11" fill="${c}" stroke="${d}" stroke-width="3"/>
+    <ellipse cx="-6" cy="6" rx="7" ry="4" fill="#fff" opacity=".55"/>
+  </g>`;
+ART.pfote = [0, 1, 2, 3].map((i) => paw(i * 100 + 50, i * 100 + 50, i % 2 ? '#C9B2FF' : '#FF9DCB', i % 2 ? '#7B4FD6' : '#C72A78')).join('')
+  + `<path class="pa-eye" d="M332 346 Q338 340 344 346 M354 346 Q360 340 366 346" fill="none" stroke="${PL}" stroke-width="3" stroke-linecap="round"/>`;
+
+const star5 = (cx, cy, r, fill, stroke) => {
+  const pts = Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .45 : r; return `${(cx + rr * Math.cos(a)).toFixed(1)},${(cy + rr * Math.sin(a)).toFixed(1)}`; }).join(' ');
+  return `<polygon points="${pts}" fill="${fill}" stroke="${stroke}" stroke-width="3.5" stroke-linejoin="round"/>`;
+};
+const SB = [[50, 150], [150, 50], [250, 150], [350, 50]];
+ART.sternbild = `
+  <path d="M${SB.map((p) => p.join(' ')).join(' L')}" fill="none" stroke="#FFE27A" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round" opacity=".9"/>
+  ${SB.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="40" fill="#FFE27A" opacity=".18"/>${star5(x, y, i === 3 ? 42 : 36, i % 2 ? '#FFD966' : '#FFE9A3', '#E9A21F')}`).join('')}
+  <path class="pa-eye" d="M340 50 Q345 45 350 50 M354 50 Q359 45 364 50" fill="none" stroke="#5A3B00" stroke-width="2.8" stroke-linecap="round"/>
+  <path d="M346 60 Q352 65 358 60" fill="none" stroke="#5A3B00" stroke-width="2.6" stroke-linecap="round"/>
+  <path class="pa-spark" d="M100 100 l2 -6 2 6 6 2 -6 2 -2 6 -2 -6 -6 -2 z M300 100 l2 -6 2 6 6 2 -6 2 -2 6 -2 -6 -6 -2 z" fill="#fff"/>`;
+
+const bubble = (cx, cy, r, i) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#pb-g${i})" stroke="#7FC8F5" stroke-width="3"/>
+  <path d="M${cx - r * .55} ${cy - r * .2} A${r * .6} ${r * .6} 0 0 1 ${cx - r * .1} ${cy - r * .62}" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".9"/>
+  <circle cx="${cx + r * .42}" cy="${cy + r * .4}" r="${r * .09}" fill="#fff" opacity=".8"/>`;
+ART.blasen = `
+  <defs>${[0, 1, 2].map((i) => `<radialGradient id="pb-g${i}" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".55" stop-color="${['#D9F1FF', '#F3E2FF', '#FFE3F1'][i]}" stop-opacity=".75"/><stop offset="1" stop-color="${['#9FDCFF', '#C9B2FF', '#FFB3D9'][i]}" stop-opacity=".9"/></radialGradient>`).join('')}</defs>
+  ${bubble(50, 50, 42, 0)}${bubble(150, 150, 44, 1)}${bubble(250, 50, 38, 2)}
+  <path class="pa-eye" d="M134 148 Q140 141 146 148 M154 148 Q160 141 166 148" fill="none" stroke="${PL}" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M143 160 Q150 166 157 160" fill="none" stroke="${PL}" stroke-width="2.8" stroke-linecap="round"/>
+  <ellipse cx="128" cy="160" rx="6" ry="3.5" fill="#FF8CC6" opacity=".65"/><ellipse cx="172" cy="160" rx="6" ry="3.5" fill="#FF8CC6" opacity=".65"/>`;
+
+// ---------- Winzlinge (ein Feld) ----------
+ART.kaefer = `
+  <circle cx="50" cy="22" r="16" fill="#3A1030"/>
+  <path d="M42 10 Q36 -2 28 0 M58 10 Q64 -2 72 0" fill="none" stroke="#3A1030" stroke-width="3" stroke-linecap="round"/>
+  <ellipse cx="50" cy="58" rx="38" ry="36" fill="#FF4F6E" stroke="#B5193A" stroke-width="3.5"/>
+  <path d="M50 24 V94" stroke="#3A1030" stroke-width="3"/>
+  <circle cx="32" cy="48" r="7" fill="#3A1030"/><circle cx="68" cy="48" r="7" fill="#3A1030"/><circle cx="34" cy="74" r="6" fill="#3A1030"/><circle cx="66" cy="74" r="6" fill="#3A1030"/>
+  <path class="pa-eye" d="M42 22 Q45 18 48 22 M52 22 Q55 18 58 22" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+  <ellipse cx="34" cy="38" rx="8" ry="4" fill="#fff" opacity=".5" transform="rotate(-30 34 38)"/>`;
+ART.muschel = `
+  <path d="M50 92 L14 52 Q10 14 50 8 Q90 14 86 52 Z" fill="#FFCFE3" stroke="#E86FA8" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M50 90 L30 20 M50 90 L50 10 M50 90 L70 20 M50 90 L18 42 M50 90 L82 42" stroke="#F49BC4" stroke-width="3" stroke-linecap="round"/>
+  <path d="M38 92 Q50 82 62 92 Z" fill="#FFCFE3" stroke="#E86FA8" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="50" cy="62" r="9" fill="#fff" stroke="#C9B2FF" stroke-width="2.5"/>
+  <circle cx="47" cy="59" r="3" fill="#fff"/>`;
+ART.bonbon = `
+  <path d="M24 50 L4 32 L8 50 L4 68 Z M76 50 L96 32 L92 50 L96 68 Z" fill="#9FDCFF" stroke="#4FA3D9" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="50" cy="50" r="28" fill="#fff" stroke="#E86FA8" stroke-width="3.5"/>
+  <path d="M30 32 Q50 50 34 70 M50 22 Q66 46 50 78 M70 32 Q54 52 68 68" fill="none" stroke="#FF6FB1" stroke-width="7" stroke-linecap="round"/>
+  <ellipse cx="40" cy="36" rx="7" ry="4" fill="#fff" opacity=".8" transform="rotate(-30 40 36)"/>`;
+
+const DIMS = { einhorn: [4, 1], wolke: [3, 1], katze: [3, 1], herz: [2, 1], stern: [2, 1], regenbogen: [3, 2], schlange: [3, 2], raupe: [3, 2], pfote: [4, 4], sternbild: [4, 2], blasen: [3, 2], kaefer: [1, 1], muschel: [1, 1], bonbon: [1, 1] };
 
 export function pieceSVG(id) {
   const [bw, bh] = DIMS[id] || [1, 1];

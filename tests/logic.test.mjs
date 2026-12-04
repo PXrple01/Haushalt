@@ -199,6 +199,32 @@ test('Herzchen versenken: Flotte prüfen, zufällig verteilen', () => {
   assert.equal(SH.fits({ id: 'einhorn', x: 4, y: 0, dir: 'h' }), true);
 });
 
+test('Herzchen versenken: Flotten „Mit Lücken“ und „Winzlinge“', () => {
+  // Lücken-Figuren: kein Feld hat einen geraden Nachbarn derselben Figur
+  for (const id of ['pfote', 'sternbild', 'blasen']) {
+    for (let o = 0; o < SH.orientsOf(id).length; o++) {
+      const c = SH.cellsOf({ id, x: 0, y: 0, o });
+      const set = new Set(c.map(([x, y]) => `${x},${y}`));
+      assert.ok(c.every(([x, y]) => ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => set.has(`${x + dx},${y + dy}`))), id);
+    }
+  }
+  // In die Lücke der Pfotenspur passt ein Winzling
+  assert.equal(SH.fits({ id: 'kaefer', x: 1, y: 0, o: 0 }, [{ id: 'pfote', x: 0, y: 0, o: 0 }]), true);
+  assert.equal(SH.fits({ id: 'kaefer', x: 1, y: 1, o: 0 }, [{ id: 'pfote', x: 0, y: 0, o: 0 }]), false);
+  for (const k of ['luecken', 'winzig']) {
+    for (let i = 0; i < 50; i++) assert.ok(SH.validFleet(SH.randomFleet(Math.random, k), k), k);
+  }
+  assert.equal(SH.fleetPieces('winzig').length, 7);
+  assert.equal(SH.fleetPieces('winzig').filter((p) => p.len === 1).length, 3);
+  // Partie mit Winzlingen bis zum Sieg: Josefine trifft alles der Reihe nach
+  const m = meta('ships');
+  const fj = SH.randomFleet(Math.random, 'winzig'), fh = SH.randomFleet(Math.random, 'winzig');
+  const evs = [ev('jos', 'setup', { first: 'jos', fleet: 'winzig' }), ev('jos', 'fleet', { p: 'jos', f: enc(JSON.stringify(fj), m.id) }), ev('jos', 'fleet', { p: 'joh', f: enc(JSON.stringify(fh), m.id) })];
+  for (const [x, y] of fh.flatMap((pc) => SH.cellsOf(pc))) evs.push(ev('jos', 'shot', { x, y }));
+  const st = SH.reduce(m, evs);
+  assert.equal(st.fleetKind, 'winzig'); assert.equal(st.winner, 'jos'); assert.equal(st.sunk.jos.length, 7);
+});
+
 test('Herzchen versenken: Nebel und knappe Munition', () => {
   const m = meta('ships');
   const fj = [{ id: 'einhorn', x: 0, y: 0, dir: 'h' }, { id: 'wolke', x: 0, y: 2, dir: 'h' }, { id: 'katze', x: 0, y: 4, dir: 'h' }, { id: 'herz', x: 0, y: 6, dir: 'h' }, { id: 'stern', x: 6, y: 6, dir: 'v' }];

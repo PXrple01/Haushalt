@@ -1,5 +1,6 @@
 // Herzchen versenken – reine Spiellogik.
-// 8×8-Meer. Zwei Flotten: „Klassisch“ (gerade Figuren) und „Kurvig“ (Regenbogen-Bogen, Seeschlange in S-Form, Raupe in L-Form).
+// 8×8-Meer. Vier Flotten: „Klassisch“ (gerade Figuren), „Kurvig“ (Regenbogen-Bogen, Seeschlange in S-Form, Raupe in L-Form),
+// „Mit Lücken“ (Pfotenspur, Sternbild, Seifenblasen – Felder nur über Eck verbunden) und „Winzlinge“ (sieben Figuren, drei aus einem Feld).
 // Abwechselnd schießen, bei Treffer nochmal. Einmal pro Spiel ein Spezialschuss (3×3).
 // Spielarten (setup.rules): 'normal' · 'nebel' (ob eine Figur versenkt ist, verrät das Meer erst am Ende)
 //   · 'munition' (jeder hat nur AMMO Schüsse; sind alle verschossen, gewinnt, wer mehr getroffen hat).
@@ -21,6 +22,14 @@ const SHAPES = {
   regenbogen: [[0, 1], [0, 0], [1, 0], [2, 0], [2, 1]], // Bogen ∩
   schlange: [[0, 0], [1, 0], [1, 1], [2, 1]],           // S-Kurve
   raupe: [[0, 0], [1, 0], [2, 0], [2, 1]],              // L-Form
+  // Mit Lücken: Felder hängen nur über Eck zusammen
+  pfote: [[0, 0], [1, 1], [2, 2], [3, 3]],              // Pfotenspur schräg
+  sternbild: [[0, 1], [1, 0], [2, 1], [3, 0]],          // Zickzack
+  blasen: [[0, 0], [1, 1], [2, 0]],                     // V aus drei Blasen
+  // Winzlinge: nur ein Feld
+  kaefer: [[0, 0]],
+  muschel: [[0, 0]],
+  bonbon: [[0, 0]],
 };
 export const PIECES = {
   einhorn: { id: 'einhorn', name: 'Einhorn' },
@@ -31,6 +40,12 @@ export const PIECES = {
   regenbogen: { id: 'regenbogen', name: 'Regenbogen', curvy: true },
   schlange: { id: 'schlange', name: 'Seeschlange', curvy: true },
   raupe: { id: 'raupe', name: 'Raupe', curvy: true },
+  pfote: { id: 'pfote', name: 'Pfotenspur', curvy: true, gaps: true },
+  sternbild: { id: 'sternbild', name: 'Sternbild', curvy: true, gaps: true },
+  blasen: { id: 'blasen', name: 'Seifenblasen', curvy: true, gaps: true },
+  kaefer: { id: 'kaefer', name: 'Marienkäfer' },
+  muschel: { id: 'muschel', name: 'Muschel' },
+  bonbon: { id: 'bonbon', name: 'Bonbon' },
 };
 for (const id of Object.keys(PIECES)) {
   PIECES[id].len = SHAPES[id].length;
@@ -41,6 +56,8 @@ for (const id of Object.keys(PIECES)) {
 export const FLEETS = {
   klassisch: { id: 'klassisch', title: 'Klassisch', sub: 'Gerade Figuren', ids: ['einhorn', 'wolke', 'katze', 'herz', 'stern'] },
   kurvig: { id: 'kurvig', title: 'Kurvig', sub: 'Mit Bogen, S und L – kniffliger', ids: ['regenbogen', 'schlange', 'raupe', 'einhorn', 'herz'] },
+  luecken: { id: 'luecken', title: 'Mit Lücken', sub: 'Nur über Eck verbunden – schwer', ids: ['pfote', 'sternbild', 'blasen', 'katze', 'herz'] },
+  winzig: { id: 'winzig', title: 'Winzlinge', sub: 'Sieben Figuren, drei davon winzig – sehr schwer', ids: ['einhorn', 'wolke', 'herz', 'stern', 'kaefer', 'muschel', 'bonbon'] },
 };
 export const AMMO = 30;
 export const MODES = {

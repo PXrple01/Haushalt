@@ -146,3 +146,9 @@
 :where([data-theme="lila"]) .sa-dots i.on { background: var(--accent-2); box-shadow: 0 0 6px rgba(71, 229, 255, .5); }
 :where([data-theme="lila"]) .sh-mart, :where([data-theme="lila"]) .sh-mart .ln, :where([data-theme="lila"]) .sh-mart .off { fill: var(--accent-2); stroke: var(--accent-2); }
 :where([data-theme="lila"]) .sh-mart .ln, :where([data-theme="lila"]) .sh-mart .off { fill: none; }
+
+/* ---------- Neue Figuren: Mit Lücken & Winzlinge ---------- */
+.tray-piece.tall { --c: 20px; }
+.sink-blasen svg, .sink-sternbild svg { animation: kk-shimmer 1.4s ease-in-out .2s; }
+.sink-pfote svg { animation: kk-crawl .5s ease-in-out 3 .2s; }
+.sink-kaefer svg, .sink-muschel svg, .sink-bonbon svg { animation: kk-gallop .45s ease-in-out 3 .2s; }

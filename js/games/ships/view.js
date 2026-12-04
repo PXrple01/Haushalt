@@ -17,6 +17,8 @@ import { shell, partnerNote, whoSeg, resolveWho, radioCards, turnBanner, resultC
 const RULES = [
   'Jeder versteckt fünf Figuren in seinem Meer. Klassisch: Einhorn (4 Felder), Wolke (3), Katze (3), Herzchen (2) und Sternschnuppe (2).',
   'Kurvig (kniffliger): Regenbogen als Bogen (5 Felder), Seeschlange in S-Form (4), Raupe in L-Form (4), Einhorn (4) und Herzchen (2). Nach dem ersten Treffer weißt du nicht, wohin die Figur weiterläuft!',
+  'Mit Lücken (schwer): Pfotenspur (4 Felder schräg), Sternbild (4 im Zickzack) und Seifenblasen (3 im V) hängen nur über Eck zusammen – neben einem Treffer ist oft nichts! Dazu Katze und Herzchen.',
+  'Winzlinge (sehr schwer): sieben Figuren – Einhorn, Wolke, Herzchen, Sternschnuppe und drei Winzlinge aus nur einem Feld: Marienkäfer, Muschel und Bonbon.',
   'Zum Platzieren ziehen, zum Drehen antippen (kurvige Figuren werden dabei auch gespiegelt) – oder einfach „Zufällig“.',
   'Abwechselnd schießt ihr aufs Meer des anderen. Bei einem Treffer darfst du nochmal.',
   'Einmal pro Spiel gibt es den Spezialschuss: Er trifft ein ganzes 3×3-Feld.',
@@ -34,6 +36,8 @@ const SUNK_LINE = {
   einhorn: 'Das Einhorn galoppiert davon!', wolke: 'Die Wolke regnet sich aus!', katze: 'Die Katze rollt sich ein – Zzz …',
   herz: 'Herzchen gefunden!', stern: 'Die Sternschnuppe saust davon!',
   regenbogen: 'Regenbogen gefunden – du hast einen Wunsch frei!', schlange: 'Die Seeschlange taucht ab – blubb!', raupe: 'Aus der Raupe wird ein Schmetterling!',
+  pfote: 'Spur verfolgt – die Pfoten sind gefunden!', sternbild: 'Das Sternbild leuchtet auf!', blasen: 'Plopp, plopp, plopp!',
+  kaefer: 'Marienkäfer entdeckt – das bringt Glück!', muschel: 'Die Muschel gibt ihre Perle frei!', bonbon: 'Bonbon gefunden – lecker!',
 };
 
 // ======================================================================
@@ -127,7 +131,7 @@ export function play(root, sid) {
     const placed = new Map();
     const box = h('div', { class: 'place stack' });
     box.innerHTML = `<div class="phase-head"><h2>${remote ? 'Versteck deine Figuren' : `${esc(nameOf(owner))}, versteck deine Figuren`}</h2>
-      <p class="soft">Ziehen zum Platzieren, antippen zum Drehen${st.fleetKind === 'kurvig' ? ' und Spiegeln' : ''}.</p></div>`;
+      <p class="soft">Ziehen zum Platzieren, antippen zum Drehen${fleetPieces(st.fleetKind).some((f) => f.curvy) ? ' und Spiegeln' : ''}.${st.fleetKind === 'luecken' ? ' In die Lücken passen andere Figuren!' : ''}</p></div>`;
     const sea = makeSea('mine placing');
     const tray = h('div', { class: 'tray', 'aria-label': 'Figuren zum Platzieren' });
     const tools = h('div', { class: 'row place-tools' });
@@ -153,7 +157,7 @@ export function play(root, sid) {
         return el;
       }));
       tray.replaceChildren(...FL.filter((f) => !placed.has(f.id)).map((f) => {
-        const t = h('div', { class: `tray-piece${f.curvy ? ' curvy' : ''}`, dataset: { id: f.id }, style: { '--bw': f.bw, '--bh': f.bh }, role: 'button', tabindex: '0', 'aria-label': `${f.name} (${f.len} Felder) platzieren` });
+        const t = h('div', { class: `tray-piece${f.curvy ? ' curvy' : ''}${f.bh > 2 ? ' tall' : ''}`, dataset: { id: f.id }, style: { '--bw': f.bw, '--bh': f.bh }, role: 'button', tabindex: '0', 'aria-label': `${f.name} (${f.len} Felder) platzieren` });
         t.innerHTML = `<span class="tp-art">${pieceSVG(f.id)}</span><span class="tp-name">${f.name} – ${f.len}</span>`;
         t.addEventListener('pointerdown', (e) => startDrag(e, f.id, false));
         t.addEventListener('keydown', (e) => {
@@ -368,7 +372,7 @@ export function play(root, sid) {
     // Figurenstatus des Gegners
     const fog = fogged();
     el.status.classList.toggle('fog', fog);
-    el.status.innerHTML = `<span class="fs-lab">${esc(`Figuren von ${nameOf(foe)}`)}${fog ? ' – im Nebel versteckt' : ''}</span>` + fleetPieces(st.fleetKind).map((f) => `<span class="fs${!fog && st.sunk[s].includes(f.id) ? ' gone' : ''}" title="${f.name}" style="--bh:${f.bh}">${pieceSVG(f.id)}</span>`).join('');
+    el.status.innerHTML = `<span class="fs-lab">${esc(`Figuren von ${nameOf(foe)}`)}${fog ? ' – im Nebel versteckt' : ''}</span>` + fleetPieces(st.fleetKind).map((f) => `<span class="fs${!fog && st.sunk[s].includes(f.id) ? ' gone' : ''}" title="${f.name}" style="--bh:${Math.min(f.bh, 2)}">${pieceSVG(f.id)}</span>`).join('');
     if (st.ammo != null) {
       const left = (q) => Math.max(0, st.ammo - st.used[q]);
       const n = left(s);
@@ -481,6 +485,10 @@ export function play(root, sid) {
       else if (id === 'stern') { for (let i = 0; i < 18; i++) setTimeout(() => trail(c.x + i * 18, c.y - i * 14, { count: 3, shapes: ['star', 'sparkle'], colors: ['#FFE27A', '#fff', '#FFB3D9'], glow: true }), i * 30); }
       else if (id === 'regenbogen') { burst(c.x, c.y, { count: 46, colors: ['#FF6B8B', '#FFA45C', '#FFD54D', '#7BE08F', '#5CC8FF', '#9B7BFF'], speed: [200, 520], shapes: ['star', 'sparkle', 'heart'], emoji: ['🌈', '✨'], emojiRate: .12 }); ring(c.x, c.y, { color: '#FFD54D', r1: 230, width: 10 }); ring(c.x, c.y, { color: '#5CC8FF', r1: 170, width: 7 }); }
       else if (id === 'schlange') { for (let i = 0; i < 22; i++) setTimeout(() => burst(c.x + (Math.random() - .5) * pel.offsetWidth * .7, c.y + (Math.random() - .5) * pel.offsetHeight * .5, { count: 1, angle: -Math.PI / 2, spread: .25, speed: [90, 180], gravity: -120, colors: ['#BFE8FF', '#fff', '#3FD0B4'], shapes: ['circle'], twinkle: false, size: [5, 11] }), i * 40); stamp('Blubb!', c.x + 20, c.y - 20, { cls: lila ? 'manga' : '', ms: 1100, rot: 8 }); }
+      else if (id === 'pfote') { burst(c.x, c.y, { count: 20, emoji: ['🐾'], emojiRate: .45, speed: [140, 340], shapes: ['heart'], colors: ['#FF9DCB', '#C9B2FF'] }); }
+      else if (id === 'sternbild') { for (let i = 0; i < 4; i++) setTimeout(() => burst(c.x + (i - 1.5) * pel.offsetWidth / 4, c.y, { count: 10, shapes: ['star', 'sparkle'], colors: ['#FFE27A', '#fff'], glow: true, speed: [80, 220] }), i * 160); }
+      else if (id === 'blasen') { for (let i = 0; i < 24; i++) setTimeout(() => burst(c.x + (Math.random() - .5) * pel.offsetWidth, c.y + (Math.random() - .5) * pel.offsetHeight * .6, { count: 1, angle: -Math.PI / 2, spread: .3, speed: [80, 170], gravity: -140, colors: ['#BFE8FF', '#F3E2FF', '#fff'], shapes: ['circle'], twinkle: false, size: [6, 13] }), i * 35); stamp('Plopp!', c.x, c.y - 20, { cls: lila ? 'manga' : '', ms: 1000, rot: 6 }); }
+      else if (['kaefer', 'muschel', 'bonbon'].includes(id)) { burst(c.x, c.y, { count: 22, emoji: [{ kaefer: '🐞', muschel: '🐚', bonbon: '🍬' }[id]], emojiRate: .3, speed: [150, 360], shapes: ['star', 'sparkle'] }); }
       else if (id === 'raupe') { burst(c.x, c.y, { count: 18, emoji: ['🦋'], emojiRate: .5, speed: [160, 380], shapes: ['heart', 'sparkle'], colors: ['#B6F07E', '#FFB3D9', '#FFE27A'] }); }
     }
     stamp(`${pieceInfo(id).name} versenkt!`, c.x, c.y - 40, { cls: lila ? 'manga' : '', ms: 1200, rot: -6 });
