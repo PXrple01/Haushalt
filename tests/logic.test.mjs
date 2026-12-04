@@ -199,6 +199,38 @@ test('Herzchen versenken: Flotte prüfen, zufällig verteilen', () => {
   assert.equal(SH.fits({ id: 'einhorn', x: 4, y: 0, dir: 'h' }), true);
 });
 
+test('Herzchen versenken: Nebel und knappe Munition', () => {
+  const m = meta('ships');
+  const fj = [{ id: 'einhorn', x: 0, y: 0, dir: 'h' }, { id: 'wolke', x: 0, y: 2, dir: 'h' }, { id: 'katze', x: 0, y: 4, dir: 'h' }, { id: 'herz', x: 0, y: 6, dir: 'h' }, { id: 'stern', x: 6, y: 6, dir: 'v' }];
+  const fh = [{ id: 'einhorn', x: 7, y: 0, dir: 'v' }, { id: 'wolke', x: 0, y: 7, dir: 'h' }, { id: 'katze', x: 3, y: 3, dir: 'v' }, { id: 'herz', x: 5, y: 0, dir: 'h' }, { id: 'stern', x: 0, y: 0, dir: 'v' }];
+  const start = (rules) => [ev('jos', 'setup', { first: 'jos', rules }), ev('jos', 'fleet', { p: 'jos', f: enc(JSON.stringify(fj), m.id) }), ev('jos', 'fleet', { p: 'joh', f: enc(JSON.stringify(fh), m.id) })];
+  assert.equal(SH.reduce(m, start('quatsch')).rules, 'normal');
+  // Nebel: Regeln wie normal, nur die Anzeige verschweigt das Versenken
+  const nb = SH.reduce(m, start('nebel'));
+  assert.equal(nb.rules, 'nebel'); assert.equal(nb.ammo, null);
+  // Knapp: Schüsse werden gezählt, ohne Munition ist man raus
+  const evs = start('munition');
+  let st = SH.reduce(m, evs);
+  assert.equal(st.ammo, SH.AMMO);
+  // Felder ohne Figur bei Johann (für Josefine) und bei Josefine (für Johann)
+  const empty = (f) => { const occ = new Set(f.flatMap((pc) => SH.cellsOf(pc).map(([x, y]) => `${x},${y}`))); const out = []; for (let y = 0; y < SH.N; y++) for (let x = 0; x < SH.N; x++) if (!occ.has(`${x},${y}`)) out.push([x, y]); return out; };
+  const missJ = empty(fh), missH = empty(fj);
+  evs.push(ev('jos', 'shot', { x: 7, y: 0 }));                // Treffer Einhorn → nochmal
+  st = SH.reduce(m, evs); assert.equal(st.turn, 'jos'); assert.equal(st.used.jos, 1); assert.equal(st.hitsBy.jos, 1);
+  let i = 0, k = 0, guard = 0;
+  while (st.phase === 'play' && guard++ < 200) {
+    const c = st.turn === 'jos' ? missJ[i++] : missH[k++];
+    evs.push(ev('jos', 'shot', { x: c[0], y: c[1] }));
+    st = SH.reduce(m, evs);
+  }
+  assert.equal(st.phase, 'end');
+  assert.equal(st.used.jos, SH.AMMO); assert.equal(st.used.joh, SH.AMMO);
+  assert.equal(st.outOfAmmo, true);
+  assert.equal(st.winner, 'jos', 'mehr Treffer gewinnt');
+  // nach dem letzten Schuss nichts mehr
+  assert.equal(SH.reduce(m, [...evs, ev('jos', 'shot', { x: 0, y: 0 })]).used.jos, SH.AMMO);
+});
+
 test('Herzchen versenken: Treffer = nochmal, versenken, Bombe, Sieg', () => {
   const m = meta('ships');
   const fj = [{ id: 'einhorn', x: 0, y: 0, dir: 'h' }, { id: 'wolke', x: 0, y: 2, dir: 'h' }, { id: 'katze', x: 0, y: 4, dir: 'h' }, { id: 'herz', x: 0, y: 6, dir: 'h' }, { id: 'stern', x: 6, y: 6, dir: 'v' }];

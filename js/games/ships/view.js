@@ -9,7 +9,7 @@ import { burst, ring, flash, stamp, shake, trail } from '../../core/fx.js';
 import { sfx, haptic } from '../../core/sound.js';
 import { nav } from '../../core/router.js';
 import { createSession, addEvent, getSession } from '../../core/sync.js';
-import { reduce, N, FLEETS, fleetPieces, pieceInfo, orientsOf, orientOf, cellsOf, fits, randomFleet, bombCells } from './logic.js';
+import { reduce, N, FLEETS, MODES, AMMO, fleetPieces, pieceInfo, orientsOf, orientOf, cellsOf, fits, randomFleet, bombCells } from './logic.js';
 import { enc } from '../secret.js';
 import { pieceSVG } from './art.js';
 import { shell, partnerNote, whoSeg, resolveWho, radioCards, turnBanner, resultCard, finale, markCelebrated, waitCard } from '../common.js';
@@ -21,7 +21,14 @@ const RULES = [
   'Abwechselnd schießt ihr aufs Meer des anderen. Bei einem Treffer darfst du nochmal.',
   'Einmal pro Spiel gibt es den Spezialschuss: Er trifft ein ganzes 3×3-Feld.',
   'Wer zuerst alle Figuren des anderen findet, gewinnt.',
+  'Schwerer – Nebel: Treffer siehst du, aber ob eine Figur versenkt ist, verrät das Meer erst am Ende. Such lieber gründlich!',
+  `Schwerer – Knapp: Jeder hat nur ${AMMO} Schüsse (der Spezialschuss zählt als einer). Findet keiner alle Figuren, gewinnt, wer öfter getroffen hat.`,
 ];
+const MODE_ART = {
+  normal: '<svg class="sh-mart" viewBox="0 0 40 30" aria-hidden="true"><path d="M20 26 C8 18 4 12 8 7 C12 2 18 5 20 9 C22 5 28 2 32 7 C36 12 32 18 20 26Z"/></svg>',
+  nebel: '<svg class="sh-mart" viewBox="0 0 40 30" aria-hidden="true"><path d="M10 22 a6 6 0 0 1 2-11.6 a8 8 0 0 1 15-1 a6.5 6.5 0 0 1 3 12.6 Z"/><path d="M4 26 H24 M28 26 H36 M8 17 H3" class="ln"/></svg>',
+  munition: '<svg class="sh-mart" viewBox="0 0 40 30" aria-hidden="true"><circle cx="8" cy="15" r="4.5"/><circle cx="20" cy="15" r="4.5"/><circle cx="32" cy="15" r="4.5" class="off"/></svg>',
+};
 const bombName = () => (currentTheme() === 'lila' ? 'Sternschnuppen-Bombe' : 'Einhorn-Bombe');
 const SUNK_LINE = {
   einhorn: 'Das Einhorn galoppiert davon!', wolke: 'Die Wolke regnet sich aus!', katze: 'Die Katze rollt sich ein – Zzz …',
@@ -35,11 +42,13 @@ export function setup(root) {
   const { body, mode, cleanup } = shell({ root, game: 'ships', rules: RULES });
   let first = p;
   let fleet = FLEETS[get('shipsFleet', 'kurvig')] ? get('shipsFleet', 'kurvig') : 'kurvig';
+  let rules = MODES[get('shipsRules', 'normal')] ? get('shipsRules', 'normal') : 'normal';
   body.innerHTML = `
     <div class="setup stack">
       <div class="ships-hero" aria-hidden="true"><div class="sh-water"></div>${['einhorn', 'schlange', 'herz'].map((id, i) => `<div class="sh-bob b${i}">${pieceSVG(id)}</div>`).join('')}</div>
       <p class="lead measure">Versteckt eure Figuren und findet die des anderen. Bei Treffer darfst du nochmal!</p>
       <section class="setup-sec stack"><h2 class="setup-h">Welche Figuren?</h2><div data-slot="fleet" class="ships-setup-cards"></div></section>
+      <section class="setup-sec stack"><h2 class="setup-h">Wie schwer?</h2><div data-slot="rules" class="ships-mode-cards"></div><p class="hint" data-slot="rules-tx"></p></section>
       <section class="setup-sec stack"><h2 class="setup-h">Wer schießt zuerst?</h2><div data-slot="first"></div></section>
       ${partnerNote(mode)}
       <button class="btn primary big block" type="button" data-a="start">${icon('sparkle')}<span>Los geht’s</span></button>
@@ -50,10 +59,23 @@ export function setup(root) {
     options: Object.values(FLEETS).map((f) => ({ value: f.id, title: f.title, sub: f.sub, art: fleetArt(f.id) })),
     onChange: (v) => { fleet = v; set('shipsFleet', v); },
   }));
+  const rulesTx = () => {
+    body.querySelector('[data-slot="rules-tx"]').textContent = {
+      normal: 'Bei einem Treffer darfst du nochmal. Versenkte Figuren tauchen sofort auf.',
+      nebel: 'Treffer siehst du – aber ob eine Figur schon ganz versenkt ist, erfahrt ihr erst am Ende.',
+      munition: `Jeder hat nur ${AMMO} Schüsse. Findet keiner alle Figuren, gewinnt, wer öfter getroffen hat.`,
+    }[rules];
+  };
+  body.querySelector('[data-slot="rules"]').append(radioCards({
+    label: 'Wie schwer?', value: rules,
+    options: Object.values(MODES).map((m) => ({ value: m.id, title: m.title, sub: m.sub, art: MODE_ART[m.id] })),
+    onChange: (v) => { rules = v; set('shipsRules', v); rulesTx(); },
+  }));
+  rulesTx();
   body.querySelector('[data-slot="first"]').append(whoSeg({ label: 'Wer schießt zuerst?', value: first, random: true, onChange: (v) => { first = v; } }));
   body.querySelector('[data-a="start"]').addEventListener('click', () => {
     sfx.pop(); haptic(12);
-    const id = createSession('ships', mode, { first: resolveWho(first), fleet });
+    const id = createSession('ships', mode, { first: resolveWho(first), fleet, rules });
     nav('#/spiel/' + id, { replace: true });
   });
   return cleanup;
@@ -283,7 +305,8 @@ export function play(root, sid) {
     const status = h('div', { class: 'fleet-status' });
     const target = makeSea('target');
     const bomb = h('button', { class: 'btn bomb-btn', type: 'button', 'aria-pressed': 'false' });
-    box.append(banner, status, target, bomb);
+    const ammo = h('div', { class: 'sh-ammo', hidden: st.ammo == null });
+    box.append(banner, status, ammo, target, bomb);
     let mine = null;
     if (remote) {
       mine = makeSea('mine small');
@@ -293,7 +316,7 @@ export function play(root, sid) {
     setBody(box);
     seas.push(target);
     if (mine) seas.push(mine);
-    el = { box, banner, status, target, mine, bomb };
+    el = { box, banner, status, target, mine, bomb, ammo };
     target.addEventListener('click', (e) => {
       const c = e.target.closest('.sc');
       if (c) fire(+c.dataset.x, +c.dataset.y);
@@ -315,6 +338,8 @@ export function play(root, sid) {
     paintBattle();
   }
 
+  // Nebel: versenkte Figuren des anderen bleiben bis zum Ende unsichtbar
+  const fogged = () => st.rules === 'nebel' && st.phase !== 'end';
   function paintSea(sea, shots, fleet, { reveal = false, own = false } = {}) {
     const map = new Map(shots.map((s) => [`${s.x},${s.y}`, s]));
     sea.querySelectorAll('.sc').forEach((c) => {
@@ -323,7 +348,7 @@ export function play(root, sid) {
       c.classList.toggle('miss', !!s && !s.hit);
       c.disabled = !!s;
     });
-    const sunkIds = new Set(fleet.filter((pc) => cellsOf(pc).every(([x, y]) => map.get(`${x},${y}`)?.hit)).map((pc) => pc.id));
+    const sunkIds = own || !fogged() ? new Set(fleet.filter((pc) => cellsOf(pc).every(([x, y]) => map.get(`${x},${y}`)?.hit)).map((pc) => pc.id)) : new Set();
     const layer = sea.querySelector('.sea-pieces');
     layer.replaceChildren(...fleet.filter((pc) => own || reveal || sunkIds.has(pc.id)).map((pc) => pieceEl(pc, `${own ? 'own' : ''} ${sunkIds.has(pc.id) ? 'sunk' : ''} ${reveal && !sunkIds.has(pc.id) && !own ? 'ghosted' : ''}`)));
     return sunkIds;
@@ -341,7 +366,16 @@ export function play(root, sid) {
     target.setAttribute('aria-label', `Meer von ${nameOf(foe)}`);
     if (el.mine) paintSea(el.mine, st.shots[foe], st.fleets[p], { own: true });
     // Figurenstatus des Gegners
-    el.status.innerHTML = `<span class="fs-lab">${esc(remote ? `Figuren von ${nameOf(foe)}` : `Figuren von ${nameOf(foe)}`)}</span>` + fleetPieces(st.fleetKind).map((f) => `<span class="fs${st.sunk[s].includes(f.id) ? ' gone' : ''}" title="${f.name}" style="--bh:${f.bh}">${pieceSVG(f.id)}</span>`).join('');
+    const fog = fogged();
+    el.status.classList.toggle('fog', fog);
+    el.status.innerHTML = `<span class="fs-lab">${esc(`Figuren von ${nameOf(foe)}`)}${fog ? ' – im Nebel versteckt' : ''}</span>` + fleetPieces(st.fleetKind).map((f) => `<span class="fs${!fog && st.sunk[s].includes(f.id) ? ' gone' : ''}" title="${f.name}" style="--bh:${f.bh}">${pieceSVG(f.id)}</span>`).join('');
+    if (st.ammo != null) {
+      const left = (q) => Math.max(0, st.ammo - st.used[q]);
+      const n = left(s);
+      const dots = Array.from({ length: st.ammo }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('');
+      el.ammo.classList.toggle('low', n <= 5);
+      el.ammo.innerHTML = `<p class="sa-line"><span>${remote || s === p ? 'Du hast' : `${esc(nameOf(s))} hat`} noch <b class="tnum">${n}</b> ${n === 1 ? 'Schuss' : 'Schüsse'}</span><span class="soft">Treffer: ${remote || s === p ? 'du' : esc(nameOf(s))} ${st.hitsBy[s]} · ${esc(nameOf(foe))} ${st.hitsBy[foe]} (noch ${left(foe)} Schüsse)</span></p><div class="sa-dots" aria-hidden="true">${dots}</div>`;
+    }
     const canBomb = !st.bombUsed[s] && myTurn;
     el.bomb.hidden = st.phase !== 'play';
     el.bomb.disabled = !canBomb;
@@ -422,7 +456,8 @@ export function play(root, sid) {
     }
     if (L.bomb) { const hits = L.results.filter((r) => r.hit).length; if (hits) sfx.good(); else sfx.splash(); }
     announce(L.results.some((r) => r.hit) ? 'Treffer!' : 'Daneben.');
-    // Versenkt?
+    // Versenkt? (im Nebel erst am Ende)
+    if (cur.rules === 'nebel' && cur.phase !== 'end') return;
     for (const id of L.sunk) await sunkFx(sea, shooter, id);
   }
 
@@ -460,11 +495,13 @@ export function play(root, sid) {
     const w = st.winner;
     const card = resultCard({
       winner: w, aborted: st.aborted,
-      title: st.aborted ? 'Partie beendet' : remote ? (w === p ? 'Gewonnen!' : `${nameOf(w)} gewinnt!`) : `${nameOf(w)} gewinnt!`,
-      sad: remote && w !== p,
-      lines: st.aborted ? [`${esc(nameOf(st.abortBy))} hat die Partie beendet.`] : [`${esc(nameOf(w))} hat alle Figuren gefunden – mit ${st.shots[w].length} Schüssen.`],
+      title: st.aborted ? 'Partie beendet' : w === 'draw' ? 'Unentschieden!' : remote ? (w === p ? 'Gewonnen!' : `${nameOf(w)} gewinnt!`) : `${nameOf(w)} gewinnt!`,
+      sad: remote && w !== p && w !== 'draw',
+      lines: st.aborted ? [`${esc(nameOf(st.abortBy))} hat die Partie beendet.`]
+        : st.outOfAmmo ? ['Alle Schüsse verschossen!', `Treffer: ${esc(nameOf('jos'))} <b>${st.hitsBy.jos}</b> · ${esc(nameOf('joh'))} <b>${st.hitsBy.joh}</b>`, `Versenkt: ${st.sunk.jos.length} : ${st.sunk.joh.length}`]
+        : [`${esc(nameOf(w))} hat alle Figuren gefunden – mit ${st.used[w] || st.shots[w].length} Schüssen.`],
       rematchLabel: 'Nochmal spielen',
-      onRematch: () => { const id = createSession('ships', mode, { first: other(st.first), fleet: st.fleetKind }); nav('#/spiel/' + id, { replace: true }); },
+      onRematch: () => { const id = createSession('ships', mode, { first: other(st.first), fleet: st.fleetKind, rules: st.rules }); nav('#/spiel/' + id, { replace: true }); },
     });
     el.box.append(card);
   }

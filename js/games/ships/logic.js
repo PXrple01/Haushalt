@@ -1,7 +1,9 @@
 // Herzchen versenken – reine Spiellogik.
 // 8×8-Meer. Zwei Flotten: „Klassisch“ (gerade Figuren) und „Kurvig“ (Regenbogen-Bogen, Seeschlange in S-Form, Raupe in L-Form).
 // Abwechselnd schießen, bei Treffer nochmal. Einmal pro Spiel ein Spezialschuss (3×3).
-// Ereignisse: setup {first, fleet} · fleet {p, f} (verschleiert) · shot {x, y, bomb} · abort
+// Spielarten (setup.rules): 'normal' · 'nebel' (ob eine Figur versenkt ist, verrät das Meer erst am Ende)
+//   · 'munition' (jeder hat nur AMMO Schüsse; sind alle verschossen, gewinnt, wer mehr getroffen hat).
+// Ereignisse: setup {first, fleet, rules} · fleet {p, f} (verschleiert) · shot {x, y, bomb} · abort
 // Eine Figur auf dem Meer: { id, x, y, o } – (x, y) = linke obere Ecke, o = Ausrichtung (Index in orientsOf(id)).
 // Ältere Partien speichern { dir: 'h' | 'v' } – wird als o = 0 / 1 gelesen.
 import { nameOf, other } from '../../core/util.js';
@@ -39,6 +41,12 @@ for (const id of Object.keys(PIECES)) {
 export const FLEETS = {
   klassisch: { id: 'klassisch', title: 'Klassisch', sub: 'Gerade Figuren', ids: ['einhorn', 'wolke', 'katze', 'herz', 'stern'] },
   kurvig: { id: 'kurvig', title: 'Kurvig', sub: 'Mit Bogen, S und L – kniffliger', ids: ['regenbogen', 'schlange', 'raupe', 'einhorn', 'herz'] },
+};
+export const AMMO = 30;
+export const MODES = {
+  normal: { id: 'normal', title: 'Normal', sub: 'Bei Treffer nochmal' },
+  nebel: { id: 'nebel', title: 'Nebel', sub: 'Versenkt? Erst am Ende!' },
+  munition: { id: 'munition', title: 'Knapp', sub: `Nur ${AMMO} Schüsse` },
 };
 export const fleetOf = (kind) => FLEETS[kind] || FLEETS.klassisch;
 export const fleetPieces = (kind) => fleetOf(kind).ids.map((id) => PIECES[id]);
@@ -138,7 +146,8 @@ export function bombCells(x, y) {
 export function reduce(meta, evs) {
   const st = {
     game: 'ships', id: meta.id, mode: meta.mode, phase: 'setup',
-    first: 'jos', turn: 'jos', fleetKind: 'klassisch',
+    first: 'jos', turn: 'jos', fleetKind: 'klassisch', rules: 'normal', ammo: null,
+    used: { jos: 0, joh: 0 },            // abgegebene Schüsse (Spezialschuss zählt als einer)
     fleets: { jos: null, joh: null },
     shots: { jos: [], joh: [] },        // shots[p] = Schüsse VON p (auf das Meer des anderen)
     bombUsed: { jos: false, joh: false },
@@ -154,6 +163,8 @@ export function reduce(meta, evs) {
       case 'setup':
         st.first = st.turn = d.first === 'joh' ? 'joh' : 'jos';
         st.fleetKind = FLEETS[d.fleet] ? d.fleet : 'klassisch';
+        st.rules = MODES[d.rules] ? d.rules : 'normal';
+        st.ammo = st.rules === 'munition' ? AMMO : null;
         break;
       case 'fleet': {
         if (st.phase !== 'setup') break;
@@ -169,12 +180,14 @@ export function reduce(meta, evs) {
         if (st.phase !== 'play') break;
         const p = meta.mode === 'remote' ? e.by : st.turn;
         if (p !== st.turn) break;
+        if (st.ammo != null && st.used[p] >= st.ammo) break;
         const x = +d.x, y = +d.y;
         if (!(x >= 0 && y >= 0 && x < N && y < N)) break;
         const bomb = !!d.bomb && !st.bombUsed[p];
         const targets = (bomb ? bombCells(x, y) : [[x, y]]).filter(([cx, cy]) => !shotKey[p].has(key(cx, cy)));
         if (!targets.length) break;
         if (bomb) st.bombUsed[p] = true;
+        st.used[p]++;
         const foe = st.fleets[other(p)];
         const occ = new Map();
         for (const pc of foe) for (const [cx, cy] of cellsOf(pc)) occ.set(key(cx, cy), pc.id);
@@ -196,6 +209,18 @@ export function reduce(meta, evs) {
         const anyHit = results.some((r) => r.hit);
         st.last = { kind: 'shot', by: p, bomb, aim: { x, y }, results, sunk: newlySunk, id: e.id };
         if (st.sunk[p].length === foe.length) { st.phase = 'end'; st.winner = p; st.endedAt = e.t; break; }
+        if (st.ammo != null) {
+          const left = (q) => st.ammo - st.used[q];
+          if (!left(p) && !left(other(p))) {
+            // Alle Schüsse verschossen: mehr Treffer gewinnt, dann mehr versenkt
+            const a = st.hitsBy.jos - st.hitsBy.joh || st.sunk.jos.length - st.sunk.joh.length;
+            st.phase = 'end'; st.endedAt = e.t; st.outOfAmmo = true;
+            st.winner = a > 0 ? 'jos' : a < 0 ? 'joh' : 'draw';
+            break;
+          }
+          if (!left(p) || (!anyHit && left(other(p)))) st.turn = other(p);
+          break;
+        }
         if (!anyHit) st.turn = other(p);
         break;
       }
@@ -219,7 +244,12 @@ export function todo(st, p) {
 
 export function label(st) {
   if (st.phase === 'setup') return 'Figuren werden versteckt';
-  if (st.phase === 'play') return `${nameOf(st.turn)} ist dran – ${st.sunk.jos.length}:${st.sunk.joh.length} versenkt`;
+  if (st.phase === 'play') {
+    if (st.rules === 'nebel') return `${nameOf(st.turn)} ist dran – im Nebel`;
+    if (st.ammo != null) return `${nameOf(st.turn)} ist dran – Treffer ${st.hitsBy.jos}:${st.hitsBy.joh}`;
+    return `${nameOf(st.turn)} ist dran – ${st.sunk.jos.length}:${st.sunk.joh.length} versenkt`;
+  }
   if (st.aborted) return 'Beendet';
+  if (st.winner === 'draw') return 'Unentschieden';
   return `${nameOf(st.winner)} hat gewonnen`;
 }

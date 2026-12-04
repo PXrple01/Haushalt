@@ -11,7 +11,7 @@ Spiele für zwei – mit Baby-Design (Einhorn Kiki) und Lila-Design (Katze Kuro)
 - **Super-Tic-Tac-Toe** – neun kleine Felder in einem großen; wo du setzt, bestimmt, wo der andere weiterspielen muss.
 - **Galgenmännchen**, **Wer bin ich?**, **Zahl erraten** (1–100)
 - **Kritzelspiel** (einer zeichnet, einer rät) und **Pantomime** (einer stellt dar, einer rät)
-- **Herzchen versenken** – Einhörner, Wolken und Katzen verstecken und finden, mit Einhorn-Bombe. Wahlweise **kurvig**: Regenbogen-Bogen, Seeschlange (S) und Raupe (L) – kniffliger!
+- **Herzchen versenken** – Einhörner, Wolken und Katzen verstecken und finden, mit Einhorn-Bombe. Wahlweise **kurvig**: Regenbogen-Bogen, Seeschlange (S) und Raupe (L) – kniffliger! Zwei schwerere Spielarten: **Nebel** (ob eine Figur versenkt ist, erfahrt ihr erst am Ende) und **Knapp** (nur 30 Schüsse – wer öfter trifft, gewinnt).
 
 Riesige Pools: rund 4000 Galgenmännchen-Wörter, 2300 Figuren für „Wer bin ich?“, je über 1100 Begriffe für Pantomime und Kritzelspiel und 159 Fragen-Ideen für „Zahl erraten“ – jeweils in vielen Kategorien und in drei Stufen **leicht / mittel / schwer** (von Hand zugeordnet; bei Galgenmännchen nach Länge, seltenen Buchstaben und Wortanzahl).
 

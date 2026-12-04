@@ -125,3 +125,24 @@
 .fleet-art .fa { display: block; width: calc(var(--bw) * 9px); height: calc(var(--bh) * 9px); }
 .fleet-art svg { width: 100%; height: 100%; display: block; }
 .ships-setup-cards .rcards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* ---------- Schwierigkeit: Nebel & Knapp ---------- */
+.ships-mode-cards .rcards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sh-mart { width: 44px; height: 32px; display: block; margin: 0 auto 4px; fill: var(--primary); }
+.sh-mart .ln { fill: none; stroke: var(--primary); stroke-width: 2.6; stroke-linecap: round; opacity: .6; }
+.sh-mart .off { fill: none; stroke: var(--primary); stroke-width: 2; opacity: .5; }
+.fleet-status.fog .fs { opacity: .55; filter: blur(.6px) grayscale(.3); }
+.sh-ammo { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; border-radius: var(--r-m); background: var(--surface-2); }
+.sa-line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: var(--fs-s); font-weight: 800; }
+.sa-line .soft { font-size: var(--fs-xs); }
+.sa-line b { font-family: var(--font-display); font-weight: var(--display-weight, 400); font-size: var(--fs-l); color: var(--primary); }
+.sa-dots { display: grid; grid-template-columns: repeat(15, 1fr); gap: 3px; }
+.sa-dots i { height: 7px; border-radius: 99px; background: color-mix(in srgb, var(--ink-soft) 22%, transparent); }
+.sa-dots i.on { background: var(--primary); }
+.sh-ammo.low .sa-line b { color: var(--bad, #E0457B); }
+.sh-ammo.low .sa-dots i.on { background: var(--bad, #E0457B); }
+:where([data-theme="lila"]) .sh-ammo { background: rgba(14, 6, 36, .55); border: 1px solid var(--line); }
+:where([data-theme="lila"]) .sa-dots i { border-radius: 2px; }
+:where([data-theme="lila"]) .sa-dots i.on { background: var(--accent-2); box-shadow: 0 0 6px rgba(71, 229, 255, .5); }
+:where([data-theme="lila"]) .sh-mart, :where([data-theme="lila"]) .sh-mart .ln, :where([data-theme="lila"]) .sh-mart .off { fill: var(--accent-2); stroke: var(--accent-2); }
+:where([data-theme="lila"]) .sh-mart .ln, :where([data-theme="lila"]) .sh-mart .off { fill: none; }
