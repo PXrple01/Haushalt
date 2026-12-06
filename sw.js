@@ -1,7 +1,7 @@
 // Offline-Start für die Kicherkiste.
 // Immer zuerst aus dem Netz laden (neue Versionen kommen sofort an). Ohne Netz startet die zuletzt gespeicherte Version.
 // Die Dateiliste wird mit `node tests/update-sw.mjs` neu erzeugt (Version hochzählen bei jeder Veröffentlichung).
-const CACHE = 'kicherkiste-v19';
+const CACHE = 'kicherkiste-v20';
 const FILES = [
   "./",
   "./index.html",
@@ -10,15 +10,18 @@ const FILES = [
   "./css/bells.css",
   "./css/blind.css",
   "./css/block.css",
+  "./css/chat.css",
   "./css/components.css",
   "./css/cutepresso.css",
   "./css/escape.css",
+  "./css/flap.css",
   "./css/fonts.css",
   "./css/games.css",
   "./css/jump.css",
   "./css/krimi.css",
   "./css/krimi2.css",
   "./css/meld.css",
+  "./css/news.css",
   "./css/rounds.css",
   "./css/scene.css",
   "./css/screens.css",
@@ -30,6 +33,8 @@ const FILES = [
   "./js/art/heart.js",
   "./js/art/icons.js",
   "./js/art/mascots.js",
+  "./js/core/chat-ui.js",
+  "./js/core/chat.js",
   "./js/core/dom.js",
   "./js/core/fx.js",
   "./js/core/net.js",
@@ -51,6 +56,7 @@ const FILES = [
   "./js/data/characters-more.js",
   "./js/data/characters.js",
   "./js/data/levels.js",
+  "./js/data/news.js",
   "./js/data/questions-more.js",
   "./js/data/questions.js",
   "./js/data/redewendungen.js",
@@ -90,6 +96,8 @@ const FILES = [
   "./js/games/escape/symbols.js",
   "./js/games/escape/themes.js",
   "./js/games/escape/view.js",
+  "./js/games/flap/logic.js",
+  "./js/games/flap/view.js",
   "./js/games/hangman/cpu.js",
   "./js/games/hangman/logic.js",
   "./js/games/hangman/view.js",
@@ -148,6 +156,7 @@ const FILES = [
   "./js/screens/dev.js",
   "./js/screens/game.js",
   "./js/screens/lobby.js",
+  "./js/screens/news.js",
   "./js/screens/resume.js",
   "./js/screens/settings.js",
   "./js/screens/setup.js",

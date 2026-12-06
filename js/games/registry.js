@@ -17,7 +17,7 @@ export const LOGIC = { hangman, whoami, number, mime, draw, ships, escape, krimi
 
 // Jedes Spiel bringt sein eigenes Aussehen mit: Die CSS-Datei lädt erst, wenn das Spiel geöffnet wird
 // (vorher lud die Startseite alle 13 Dateien). Reihenfolge innerhalb eines Spiels bleibt erhalten.
-const STYLES = { mime: ['rounds'], draw: ['rounds'], ships: ['ships'], escape: ['escape'], krimi: ['krimi', 'krimi2'], cutepresso: ['cutepresso'], blind: ['blind'], meld: ['meld'], wave: ['wave'], ttt: ['ttt'], jump: ['jump'], block: ['solo', 'block'], bells: ['solo', 'bells'] };
+const STYLES = { mime: ['rounds'], draw: ['rounds'], ships: ['ships'], escape: ['escape'], krimi: ['krimi', 'krimi2'], cutepresso: ['cutepresso'], blind: ['blind'], meld: ['meld'], wave: ['wave'], ttt: ['ttt'], jump: ['jump'], block: ['solo', 'block'], bells: ['solo', 'bells'], flap: ['solo', 'flap'] };
 const sheets = new Map();
 function style(name) {
   if (!sheets.has(name)) {
@@ -50,6 +50,7 @@ export const VIEW = {
   jump: withStyle('jump', () => import('./jump/view.js')),
   block: withStyle('block', () => import('./block/view.js')),
   bells: withStyle('bells', () => import('./bells/view.js')),
+  flap: withStyle('flap', () => import('./flap/view.js')),
 };
 
 // Spielstand einer gespeicherten Partie berechnen

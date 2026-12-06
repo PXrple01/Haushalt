@@ -33,7 +33,7 @@ export function shell({ root, game, sid, rules = [], mode: forced, solo = false 
   s.innerHTML = `
     <header class="g-top">
       <button class="iconbtn" type="button" data-a="back" aria-label="${homeLabel(game)}">${icon('back')}</button>
-      <div class="g-head"><h1 class="g-title">${esc(GAMES[game].title)}</h1><p class="g-sub" data-slot="sub"></p></div>
+      <div class="g-head"><h1 class="g-title${GAMES[game].title.length > 14 ? ' g-long' : ''}">${esc(GAMES[game].title)}</h1><p class="g-sub" data-slot="sub"></p></div>
       <button class="iconbtn" type="button" data-a="menu" aria-label="Regeln und Menü">${icon('question')}</button>
     </header>
     <div class="g-body"></div>`;

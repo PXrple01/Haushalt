@@ -23,6 +23,7 @@ import { CARDS } from '../js/data/questions.js';
 import * as BL from '../js/games/blind/logic.js';
 import * as KB from '../js/games/block/logic.js';
 import * as GR from '../js/games/bells/logic.js';
+import * as FL from '../js/games/flap/logic.js';
 import { HURDLES, makeHurdle } from '../js/games/hurdle.js';
 import * as ME from '../js/games/meld/logic.js';
 import * as WV from '../js/games/wave/logic.js';
@@ -1281,6 +1282,58 @@ test('Glöckchenregen: Physik aus dem Startwert, rosa Glöckchen, Multiplikator,
   assert.ok(levels >= 8, `nur ${levels} Level geschafft`);
   scores.sort((x, y) => x - y);
   assert.ok(scores[8] > HURDLES.bells.first * 0.8 && scores[8] < HURDLES.bells.first * 3, `Median ${scores[8]}`);
+});
+
+test('Flatterherz: Tore aus dem Startwert, Flattern, Perfekt-Serie, Schutzblase, Fische, Absturz', () => {
+  assert.equal(HURDLES.flap.first, 16); assert.equal(HURDLES.flap.step, 8); assert.equal(HURDLES.flap.at(2), 32);
+  // Tore aus dem Startwert: gleich auf beiden Wegen, Lücken passen ins Feld, werden enger
+  const g1 = FL.makeGates('s'), g2 = FL.makeGates('s');
+  for (let n = 1; n <= 80; n++) {
+    const a = g1.get(n), b = g2.get(n);
+    assert.deepEqual([a.x, a.cy, a.gap, a.amp], [b.x, b.cy, b.gap, b.amp]);
+    assert.ok(a.cy - a.gap / 2 - a.amp >= 15 && a.cy + a.gap / 2 + a.amp <= FL.FLOOR - 2, `Tor ${n} liegt im Feld`);
+  }
+  assert.ok(FL.gapAt(1) > FL.gapAt(20) && FL.gapAt(200) === 33 && FL.speedAt(0) < FL.speedAt(40));
+  assert.equal(FL.zoneAt(0).name, 'Abendrot'); assert.equal(FL.zoneAt(25).name, 'Polarlicht');
+  // Vor dem ersten Tippen schwebt das Herz; das erste Tippen startet; ohne Flattern fällt es auf den Boden
+  const S = FL.makeRun('fall');
+  S.step(1); assert.equal(S.phase, 'ready');
+  S.flap(); assert.equal(S.phase, 'fly'); assert.ok(S.vy < 0);
+  let ev = [];
+  for (let i = 0; i < 300 && S.phase === 'fly'; i++) ev = ev.concat(S.step(1 / 60));
+  assert.equal(S.phase, 'dead');
+  assert.ok(ev.some((e) => e.k === 'dead' && e.why === 'floor'));
+  assert.equal(S.score, 0);
+  // Gleicher Startwert + gleiche Tipps → gleiches Ergebnis (Bot mit festem Zufall)
+  const fly = (seed, skill) => {
+    const R = FL.makeRun(seed), bot = FL.makeBot(skill, makeRng('b:' + seed));
+    R.flap(); const evs = [];
+    for (let i = 0; i < 60 * 240 && R.phase === 'fly'; i++) { if (bot(R, 1 / 60)) R.flap(); evs.push(...R.step(1 / 60)); }
+    return { R, evs };
+  };
+  const a = fly('gleich', 0.9), b = fly('gleich', 0.9);
+  assert.equal(a.R.score, b.R.score); assert.equal(a.R.fishTotal, b.R.fishTotal);
+  // Tore zählen der Reihe nach, Perfekt-Serie und Schutzblase passen zusammen
+  const passes = a.evs.filter((e) => e.k === 'pass');
+  assert.deepEqual(passes.map((e) => e.n), passes.map((_, i) => i + 1));
+  for (const e of passes) if (e.perfect) assert.ok(e.off < FL.PERFECT);
+  // Schutzblase: ein Zusammenstoß ist frei, danach kurz durchsichtig
+  const Z = FL.makeRun('blase'); Z.flap(); Z.shield = true;
+  let e2 = [];
+  for (let i = 0; i < 400 && Z.phase === 'fly' && !e2.some((e) => e.k === 'shieldPop'); i++) e2 = e2.concat(Z.step(1 / 60));
+  assert.ok(e2.some((e) => e.k === 'shieldPop') && Z.phase === 'fly' && !Z.shield && Z.ghost > 0);
+  // Drei Fische → Oscar trägt dich durch die nächsten Tore (Zoomies)
+  const F3 = FL.makeRun('fisch'); F3.flap(); F3.fish = 2;
+  const g = F3.next(); g.fish = { dy: 0, got: false };
+  let e3 = [];
+  for (let i = 0; i < 600 && F3.phase === 'fly' && !e3.some((e) => e.k === 'zoomEnd'); i++) { if (!F3.zoom && F3.y > F3.next().cy) F3.flap(); e3 = e3.concat(F3.step(1 / 60)); }
+  assert.ok(e3.some((e) => e.k === 'zoom'), 'Zoomies starten');
+  assert.ok(e3.some((e) => e.k === 'zoomEnd') && F3.score >= FL.ZOOM_GATES, `Oscar trägt durch ${FL.ZOOM_GATES} Tore`);
+  // Hürde eingestellt: geübte Spieler schaffen 16 Tore meistens, Anfänger nicht sofort
+  const med = (skill) => { const s = []; for (let i = 0; i < 15; i++) s.push(fly('h' + i, skill).R.score); s.sort((x, y) => x - y); return s[7]; };
+  const good = med(0.9), weak = med(0.3);
+  assert.ok(good >= HURDLES.flap.first, `Median geübt ${good}`);
+  assert.ok(weak < HURDLES.flap.first, `Median Anfänger ${weak}`);
 });
 
 console.log(`\n${ok} Prüfungen bestanden.`);

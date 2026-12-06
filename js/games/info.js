@@ -15,6 +15,7 @@ export const GAMES = {
   jump: { id: 'jump', title: 'Himmelhüpfer', sub: 'Hüpf so hoch du kannst – ab 100 m gibt’s Punkte fürs Duell.', solo: true },
   block: { id: 'block', title: 'Kuschelblock', sub: 'Kissen aufs Sofa, Reihen abräumen – ab 5.000 Punkten gibt’s Punkte fürs Duell.', solo: true },
   bells: { id: 'bells', title: 'Glöckchenregen', sub: 'Oscar wirft Wollknäuel durch Glöckchen – ab 20.000 Punkten gibt’s Punkte fürs Duell.', solo: true },
+  flap: { id: 'flap', title: 'Flatterherz', sub: 'Tippen zum Flattern – ab 16 Toren gibt’s Punkte fürs Duell.', solo: true },
   krimi: { id: 'krimi', title: 'Krimi für zwei', sub: 'Ein blutiger Fall, zwei Handys, eine lange Nacht.', coop: true },
 };
 export const gameTitle = (id) => GAMES[id]?.title ?? 'Spiel';

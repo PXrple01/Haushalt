@@ -100,6 +100,17 @@ export function mount(root) {
         <span class="t-title">${GAMES.bells.title}</span>
         <span class="t-sub" data-slot="sub-bells"></span>
       </button>
+      <button class="toy flt" type="button" data-game="flap">
+        <span class="t-text">
+          <span class="t-badge duel" data-slot="badge-flap"></span>
+          <span class="t-title">${GAMES.flap.title}</span>
+          <span class="t-sub" data-slot="sub-flap"></span>
+        </span>
+        <span class="flt-art" aria-hidden="true">
+          <i class="fp t a"></i><i class="fp b a"></i><i class="fp t c"></i><i class="fp b c"></i>
+          <span class="flt-h"><i class="flt-w"></i><svg class="${p}" viewBox="${p === 'jos' ? '8 12 140 200' : '100 12 140 200'}"><path d="${p === 'jos' ? HEART.left : HEART.right}"/></svg></span>
+        </span>
+      </button>
         <button class="toy cute" type="button" data-game="cutepresso">
           <span class="t-text">
             <span class="t-badge" data-slot="cute-new">Neu</span>
@@ -337,6 +348,7 @@ export function mount(root) {
     jump: (v, n) => `Allein hüpfen: Schaffst du heute ${v} m, gibt’s ${n ? 'noch einen' : 'einen'} Punkt fürs Duell.`,
     block: (v, n) => `Kissen aufs Sofa: ab ${v.toLocaleString('de-DE')} Punkten ${n ? 'noch ein' : 'ein'} Duell-Punkt.`,
     bells: (v, n) => `Oscar wirft Wolle: ab ${v.toLocaleString('de-DE')} Punkten ${n ? 'noch ein' : 'ein'} Duell-Punkt.`,
+    flap: (v, n) => `Tippen zum Flattern: ab ${v} Toren ${n ? 'noch ein' : 'ein'} Duell-Punkt.`,
   };
   function renderSolo() {
     for (const [game, H] of Object.entries(HURDLES)) {
@@ -436,7 +448,7 @@ export function mount(root) {
       if (g.classList.contains('go')) return;
       sfx.pop(); haptic(10);
       const vsCpu = solo && CPU_GAMES.includes(g.dataset.game);
-      // Einzelspiele (Himmelhüpfer, Kuschelblock, Glöckchenregen) brauchen nie einen Code
+      // Einzelspiele (Himmelhüpfer, Kuschelblock, Glöckchenregen, Flatterherz) brauchen nie einen Code
       if (!vsCpu && !GAMES[g.dataset.game]?.solo && prefs.get('mode') === 'remote' && !prefs.get('code')) {
         toast('Gebt zuerst euren gemeinsamen Code ein.', { icon: 'link' });
         s.querySelector('#kk-code')?.focus();

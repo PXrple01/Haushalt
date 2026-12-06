@@ -3,6 +3,7 @@
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 export const { chromium } = require('playwright');
+import { latestNews } from '../js/data/news.js';
 
 export const BASE = process.env.KK_BASE || 'http://127.0.0.1:5178/index.html';
 
@@ -25,7 +26,8 @@ export async function openPage(browser, o = {}) {
     if (sessionStorage.getItem('__kk_init')) return;
     sessionStorage.setItem('__kk_init', '1');
     for (const [k, v] of Object.entries(store)) localStorage.setItem(prefix + k, JSON.stringify(v));
-  }, [prefix, o.store || {}]);
+  }, [prefix, { newsSeen: o.news ? null : latestNews().id, ...(o.store || {}) }]);
+  // (o.news: Update-Bildschirm zeigen – sonst gilt er als schon gesehen)
   await page.goto(BASE + ns + (o.hash || ''));
   await page.waitForTimeout(o.wait ?? 400);
   return { page, ctx, errors };

@@ -7,7 +7,7 @@
 // Nur Masken, kein Überblenden: alte und neue Seite teilen sich den Bildschirm (die eine zeigt die Form, die andere
 // alles außerhalb). Der Hintergrund (#scene) ist eine eigene, lebendige Ebene darunter – die Wolken ziehen weiter.
 // Der Titel der angetippten Karte fliegt in die Kopfzeile der neuen Seite (und beim Zurückgehen wieder hinein).
-import { me } from './store.js';
+import { me, emit } from './store.js';
 import { motionOK } from './theme.js';
 import { clearOverlays } from './ui.js';
 
@@ -15,7 +15,7 @@ const ROUTES = [
   { re: /^#\/wer$/, load: () => import('../screens/wer.js') },
   { re: /^#\/lobby$/, load: () => import('../screens/lobby.js') },
   { re: /^#\/abenteuer$/, load: () => import('../screens/abenteuer.js') },
-  { re: /^#\/neu\/(hangman|whoami|number|mime|draw|ships|escape|krimi|cutepresso|blind|meld|wave|ttt|jump|block|bells)$/, load: () => import('../screens/setup.js') },
+  { re: /^#\/neu\/(hangman|whoami|number|mime|draw|ships|escape|krimi|cutepresso|blind|meld|wave|ttt|jump|block|bells|flap)$/, load: () => import('../screens/setup.js') },
   { re: /^#\/spiel\/([a-z0-9]+)$/, load: () => import('../screens/game.js') },
   { re: /^#\/dev$/, load: () => import('../screens/dev.js') },
 ];
@@ -96,6 +96,7 @@ async function render(o = {}) {
     // Tastatur und Screenreader: der angetippte Knopf ist weg – Fokus an den Anfang der neuen Seite
     if (!app.contains(document.activeElement)) app.focus({ preventScroll: true });
     afterMount?.();
+    emit('route', hash); // z. B. Chat-Bläschen: auf „Wer spielt?“ ausblenden
   };
 
   const useVT = o.vt !== false && !!document.startViewTransition && motionOK() && app.childElementCount > 0;
