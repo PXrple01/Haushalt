@@ -12,13 +12,16 @@ import { sfx, haptic } from '../../core/sound.js';
 import { nav, goBack } from '../../core/router.js';
 import { netState } from '../../core/net.js';
 import { createSession, addEvent, getSession } from '../../core/sync.js';
-import { shell, whoSeg, resolveWho, radioCards, partnerNote, resultCard } from '../common.js';
+import { shell, whoSeg, resolveWho, radioCards, partnerNote, resultCard, cpuRival, glassesCls } from '../common.js';
+import { mascot } from '../../art/mascots.js';
+import { say, MOOD } from '../../cpu/persona.js';
+import { isSolo } from '../../core/solo.js';
 import { reduce, handsOf, DIFFS, MAX_HINTS, PEN, elapsed, remaining, timeUp, starsOf } from './logic.js';
 import { THEMES, themeById } from './themes.js';
 import { hintsFor } from './puzzles.js';
 import { symbol } from './symbols.js';
 import { scene } from './art.js';
-import { mountPuzzle, roleLine, HAND_ICON, BOOK_ICON } from './rooms.js';
+import { mountPuzzle, roleLine, soloLine, HAND_ICON, BOOK_ICON } from './rooms.js';
 
 const RULES = [
   'Ihr spielt zusammen – mit zwei Handys. Verbindet sie über euren gemeinsamen Code (Weit weg).',
@@ -67,18 +70,20 @@ const letters = (text) => esc(text).split(' ').map((w, wi) => `<span class="w">$
 export function setup(root) {
   const { el, body, cleanup } = shell({ root, game: 'escape', rules: RULES, mode: 'remote' });
   el.classList.add('es-setup-screen');
-  if (prefs.get('code') && prefs.get('mode') !== 'remote') prefs.set('mode', 'remote');
+  const solo = isSolo(); // allein: Oscar kommt mit, kein Code nötig
+  const rv = solo ? cpuRival() : null;
+  if (!solo && prefs.get('code') && prefs.get('mode') !== 'remote') prefs.set('mode', 'remote');
   const recs = records();
   body.innerHTML = `
     <div class="es-setup stack">
       <div class="es-pick-head">
-        <h2 class="es-ph-title">${letters('Wählt euer Abenteuer')}</h2>
-        <p class="es-ph-sub">Zwei Handys, ein Ziel: raus hier! Jeder sieht etwas anderes – nur wenn ihr redet, kommt ihr weiter.</p>
+        <h2 class="es-ph-title">${letters(solo ? 'Wähl dein Abenteuer' : 'Wählt euer Abenteuer')}</h2>
+        <p class="es-ph-sub">${solo ? `${esc(rv.name)} kommt mit! Er hält dir Buch und Karte – Pfoten haben leider keine Daumen, also bedienst du alles.` : 'Zwei Handys, ein Ziel: raus hier! Jeder sieht etwas anderes – nur wenn ihr redet, kommt ihr weiter.'}</p>
       </div>
       <ol class="es-how">
-        <li style="--i:0"><span class="es-how-ic">${HAND_ICON}</span><b>Hände</b><span>bedienen Schlösser, Kessel &amp; Co.</span></li>
-        <li style="--i:1"><span class="es-how-ic">${BOOK_ICON}</span><b>Wissen</b><span>hat Bücher, Karten und Regeln.</span></li>
-        <li style="--i:2"><span class="es-how-ic">${icon('swap')}</span><b>Tauschen</b><span>In jedem Raum wechselt ihr.</span></li>
+        <li style="--i:0"><span class="es-how-ic">${HAND_ICON}</span><b>Hände</b><span>${solo ? 'Das bist du: Schlösser, Kessel &amp; Co.' : 'bedienen Schlösser, Kessel &amp; Co.'}</span></li>
+        <li style="--i:1"><span class="es-how-ic">${solo ? mascot(rv.kind, 'happy', 'es-how-m' + glassesCls()) : BOOK_ICON}</span><b>Wissen</b><span>${solo ? `${esc(rv.name)} hält dir das Buch hin.` : 'hat Bücher, Karten und Regeln.'}</span></li>
+        <li style="--i:2"><span class="es-how-ic">${icon('swap')}</span><b>${solo ? 'Zusammen' : 'Tauschen'}</b><span>${solo ? 'Er freut sich mit – oder erschrickt.' : 'In jedem Raum wechselt ihr.'}</span></li>
       </ol>
       <div data-slot="link"></div>
       <div class="es-themes">${THEMES.map((th, i) => {
@@ -117,6 +122,7 @@ export function setup(root) {
 
   const linkEl = body.querySelector('[data-slot="link"]');
   function renderLink() {
+    if (solo) { linkEl.innerHTML = partnerNote('remote', { coop: true }); return; }
     const code = prefs.get('code');
     if (!code) {
       linkEl.innerHTML = `<div class="panel link-card es-link">
@@ -181,27 +187,27 @@ export function setup(root) {
       <p class="es-dblurb">${esc(th.blurb)}</p>
       <ol class="es-drooms">${th.rooms.map((r, i) => `<li style="--i:${i}"><span class="es-dr-ic">${symbol(r.icon, 'currentColor')}</span><span><small>Raum ${i + 1}</small>${esc(r.name)}</span></li>`).join('')}</ol>
       <section class="stack es-dsec"><h4 class="setup-h">Schwierigkeit</h4><div data-slot="diff"></div></section>
-      <section class="stack es-dsec"><h4 class="setup-h">Wer ist im ersten Raum an den Händen?</h4><div data-slot="first"></div></section>
-      <div data-slot="note">${prefs.get('code') ? partnerNote('remote') : ''}</div>
+      ${solo ? '' : '<section class="stack es-dsec"><h4 class="setup-h">Wer ist im ersten Raum an den Händen?</h4><div data-slot="first"></div></section>'}
+      <div data-slot="note">${solo || prefs.get('code') ? partnerNote('remote', { coop: solo }) : ''}</div>
       <button class="btn primary big block es-start" type="button">${icon('sparkle')}<span>Abenteuer starten</span></button>`;
     box.querySelector('[data-slot="diff"]').append(radioCards({
       label: 'Schwierigkeit', value: diff,
       options: Object.values(DIFFS).map((d) => ({ value: d.id, title: d.title, sub: d.sub })),
       onChange: (v) => { diff = v; },
     }));
-    box.querySelector('[data-slot="first"]').append(whoSeg({ label: 'Wer ist zuerst an den Händen?', value: first, random: true, onChange: (v) => { first = v; } }));
+    box.querySelector('[data-slot="first"]')?.append(whoSeg({ label: 'Wer ist zuerst an den Händen?', value: first, random: true, onChange: (v) => { first = v; } }));
     const sh = sheet({ body: box, cls: 'es-sheet', label: th.title });
     if (vt) sh.wrap.classList.add('vt'); // eigenes Hochschieben aus – das übernimmt der Übergang
     box.querySelector('.es-start').addEventListener('click', () => {
-      if (!prefs.get('code')) {
+      if (!solo && !prefs.get('code')) {
         sh.close(true);
         toast('Gebt zuerst euren gemeinsamen Code ein.', { icon: 'link' });
         linkEl.querySelector('#es-code')?.focus();
         return;
       }
-      if (prefs.get('mode') !== 'remote') prefs.set('mode', 'remote');
+      if (!solo && prefs.get('mode') !== 'remote') prefs.set('mode', 'remote');
       sfx.pop(); haptic(15);
-      const id = createSession('escape', 'remote', { theme: th.id, diff, seed: uid(8), first: resolveWho(first) });
+      const id = createSession('escape', 'remote', { theme: th.id, diff, seed: uid(8), first: solo ? me.get() : resolveWho(first) });
       sh.close(true);
       nav('#/spiel/' + id, { replace: true });
     });
@@ -219,6 +225,9 @@ export function play(root, sid) {
   const { el, body, cleanup: shellOff } = shell({ root, game: 'escape', sid, rules: RULES });
   const compute = () => { const s = getSession(sid); return reduce(s.meta, s.evs); };
   let st = compute();
+  // Allein: Oscar hält das Buch, du bist in jedem Raum an den Händen
+  const solo = !!getSession(sid)?.meta.cpu;
+  const rv = solo ? cpuRival() : null;
   const th = themeById(st.theme) || THEMES[0];
   el.classList.add('es-play');
   paint(el, th);
@@ -230,6 +239,7 @@ export function play(root, sid) {
   let lastId = st.last?.id || null;
   let view = null;
   let puzzle = null;
+  let bookP = null; // allein: Oscars aufgeschlagenes Buch unter dem Rätsel
   let clearedEl = null;
   let clearedT = 0;
   let timeupEl = null;
@@ -239,7 +249,7 @@ export function play(root, sid) {
   const offs = [];
 
   const keyOf = (s) => (s.phase === 'room' || s.phase === 'cleared' ? 'room:' + s.room : s.phase);
-  const isHands = (r = st.room) => handsOf(st, r) === p;
+  const isHands = (r = st.room) => solo || handsOf(st, r) === p;
   const act = (r) => (d) => addEvent(sid, 'act', { r, ...d });
 
   // ---------- Steuerung ----------
@@ -293,6 +303,7 @@ export function play(root, sid) {
     if (curKey.startsWith('room:')) {
       const r = st.room;
       puzzle?.update(st.rs[r], last || {}, !!last);
+      bookP?.update(st.rs[r], last || {}, !!last);
       updateHud();
       renderHints(last?.kind === 'hint');
       if (last && (last.kind === 'mistake' || last.kind === 'bump')) penaltyFx(last);
@@ -334,12 +345,12 @@ export function play(root, sid) {
       </div>
       <div class="es-story" role="button" tabindex="0" aria-label="Geschichte (antippen zum Überspringen)">${th.intro.map((t, i) => `<p class="es-para" data-i="${i}">${esc(t)}</p>`).join('')}</div>
       <div class="es-roles">
-        <h3 class="es-roles-h">So spielt ihr</h3>
+        <h3 class="es-roles-h">${solo ? `So spielst du mit ${esc(rv.name)}` : 'So spielt ihr'}</h3>
         <div class="es-roles-row">
-          <div class="es-rl hands"><span class="es-rl-ic">${HAND_ICON}</span><b>Hände</b><span>sehen das Rätsel und bedienen es.</span></div>
-          <div class="es-rl book"><span class="es-rl-ic">${BOOK_ICON}</span><b>Wissen</b><span>haben Buch, Karte oder Regeln.</span></div>
+          <div class="es-rl hands"><span class="es-rl-ic">${HAND_ICON}</span><b>Hände</b><span>${solo ? 'Das bist du – in jedem Raum.' : 'sehen das Rätsel und bedienen es.'}</span></div>
+          <div class="es-rl book"><span class="es-rl-ic">${solo ? mascot(rv.kind, 'happy', 'es-rl-m' + glassesCls()) : BOOK_ICON}</span><b>Wissen</b><span>${solo ? `${esc(rv.name)} hält dir Buch und Karte hin.` : 'haben Buch, Karte oder Regeln.'}</span></div>
         </div>
-        <p class="es-roles-first">Raum 1: <b>${h0 === p ? 'Du bist' : `${esc(nameOf(h0))} ist`}</b> an den Händen. Danach wechselt ihr jeden Raum.</p>
+        <p class="es-roles-first">${solo ? `${esc(rv.name)}s Pfoten haben leider keine Daumen. Also drehst und drückst du – er blättert.` : `Raum 1: <b>${h0 === p ? 'Du bist' : `${esc(nameOf(h0))} ist`}</b> an den Händen. Danach wechselt ihr jeden Raum.`}</p>
         <p class="es-roles-time">${icon('info')}<span>${limit ? `Ihr habt ${limit / 60e3} Minuten. Fehler kosten 20 Sekunden, ein Tipp 1 Minute.` : 'Ohne Zeitdruck – lasst euch Zeit!'}</span></p>
       </div>
       <div class="es-ready">
@@ -361,7 +372,7 @@ export function play(root, sid) {
   function updateIntro() {
     if (!view) return;
     const row = view.querySelector('.es-ready-row');
-    row.innerHTML = ['jos', 'joh'].map((q) => `<span class="es-rd ${q} ${st.ready[q] ? 'on' : ''}">${miniHalf(q)}<b>${esc(nameOf(q))}</b><i>${st.ready[q] ? `${icon('check')}bereit` : 'liest noch …'}</i></span>`).join('');
+    row.innerHTML = ['jos', 'joh'].map((q) => `<span class="es-rd ${q} ${st.ready[q] ? 'on' : ''}">${solo && q !== p ? mascot(rv.kind, st.ready[q] ? 'cheer' : 'idle', 'es-rd-m' + glassesCls()) : miniHalf(q)}<b>${esc(nameOf(q))}</b><i>${st.ready[q] ? `${icon('check')}bereit` : 'liest noch …'}</i></span>`).join('');
     const go = view.querySelector('.es-go');
     if (st.ready[p]) {
       go.disabled = true;
@@ -411,7 +422,7 @@ export function play(root, sid) {
       </div>
       <div class="es-rolecard ${role}">
         <span class="es-role-ic">${role === 'hands' ? HAND_ICON : BOOK_ICON}</span>
-        <span class="es-role-text"><b>${role === 'hands' ? 'Du bist an den Händen' : 'Du hast das Wissen'}</b><small>${esc(roleLine(rm.kind, role, rm.skin, nameOf(partner)))}</small></span>
+        <span class="es-role-text"><b>${role === 'hands' ? 'Du bist an den Händen' : 'Du hast das Wissen'}</b><small>${esc(solo ? soloLine(rm.kind, rm.skin) : roleLine(rm.kind, role, rm.skin, nameOf(partner)))}</small></span>
       </div>
       <article class="es-roomcard">
         <span class="es-rc-ic" aria-hidden="true">${symbol(rm.icon, 'currentColor')}</span>
@@ -421,6 +432,9 @@ export function play(root, sid) {
         <button class="es-more" type="button">Weiterlesen</button>
       </article>
       <div class="es-puzzle"></div>
+      ${solo ? `<section class="es-solobook ${rv.kind}" aria-label="${esc(rv.name)}s Buch">
+        <header class="es-sb-head">${mascot(rv.kind, 'happy', 'es-sb-m' + glassesCls())}<span><b>${esc(rv.name)} hält dir das Buch hin</b><small>mit beiden Pfoten – lies selbst nach</small></span></header>
+        <div class="es-puzzle es-sb-book"></div></section>` : ''}
       <section class="es-hints" aria-live="polite"></section>`;
     body.replaceChildren(view);
     view.querySelector('.es-hintbtn').addEventListener('click', askHint);
@@ -430,21 +444,25 @@ export function play(root, sid) {
     card.classList.add('clamp');
     requestAnimationFrame(() => { if (rsEl.scrollHeight > rsEl.clientHeight + 2) card.classList.add('long'); });
     card.addEventListener('click', () => { if (card.classList.contains('long')) { card.classList.remove('clamp', 'long'); sfx.tap(); } });
-    puzzle = mountPuzzle({ el: view.querySelector('.es-puzzle'), kind: rm.kind, spec: rm.spec, skin: rm.skin, role, rs: st.rs[r], act: act(r), partner: nameOf(partner), r, th });
+    puzzle = mountPuzzle({ el: view.querySelector('.es-puzzle'), kind: rm.kind, spec: rm.spec, skin: rm.skin, role, rs: st.rs[r], act: act(r), partner: nameOf(partner), r, th, solo });
+    if (solo) bookP = mountPuzzle({ el: view.querySelector('.es-sb-book'), kind: rm.kind, spec: rm.spec, skin: rm.skin, role: 'book', rs: st.rs[r], act: () => {}, partner: 'Du', r, th, solo });
     renderHints(false);
     updateHud();
     if (st.phase === 'cleared') showCleared(false);
     syncTimeup();
     announce(`Raum ${r + 1}: ${rm.name}. ${role === 'hands' ? 'Du bist an den Händen.' : 'Du hast das Wissen.'}`);
     if (withFx && motionOK()) {
-      view.querySelectorAll('.es-hud, .es-rolecard, .es-roomcard, .es-puzzle').forEach((x, i) => x.animate([{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 480, delay: 120 + i * 90, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' }));
-      if (r > 0) {
+      view.querySelectorAll('.es-hud, .es-rolecard, .es-roomcard, .es-puzzle, .es-solobook').forEach((x, i) => x.animate([{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 480, delay: 120 + i * 90, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' }));
+      if (r > 0 && !solo) {
         view.querySelector('.es-rolecard').classList.add('swap');            // Rollentausch: Abzeichen dreht sich um
         view.querySelectorAll('.es-track li')[r - 1]?.classList.add('just'); // gerade geschaffter Raum bekommt seinen Haken
       }
     }
   }
-  function destroyPuzzle() { try { puzzle?.destroy(); } catch (e) { console.error(e); } puzzle = null; }
+  function destroyPuzzle() {
+    try { puzzle?.destroy(); bookP?.destroy(); } catch (e) { console.error(e); }
+    puzzle = null; bookP = null;
+  }
 
   function updateHud() {
     if (!view?.classList.contains('es-room')) return;
@@ -566,7 +584,8 @@ export function play(root, sid) {
       <h2 class="es-cl-title">${esc(rm.name)}</h2>
       <p class="es-cl-text">${esc(rm.done)}</p>
       ${took > 0 ? `<p class="es-cl-time">${GLASS}<span>${fmt(took, false)} in diesem Raum</span></p>` : ''}
-      <div class="es-cl-next"><span class="es-cl-swap">${icon('swap')}</span><span>Rollentausch! Im nächsten Raum ${nextHands === p ? '<b>bist du</b>' : `<b>ist ${esc(nameOf(nextHands))}</b>`} an den Händen.</span></div>
+      ${solo ? `<div class="es-cl-next solo">${mascot(rv.kind, 'cheer', 'es-cl-m' + glassesCls())}<span>${esc(rv.name)} blättert schon zur nächsten Seite 📖</span></div>`
+        : `<div class="es-cl-next"><span class="es-cl-swap">${icon('swap')}</span><span>Rollentausch! Im nächsten Raum ${nextHands === p ? '<b>bist du</b>' : `<b>ist ${esc(nameOf(nextHands))}</b>`} an den Händen.</span></div>`}
       <button class="btn primary big block" type="button">${icon('next')}<span>Weiter zu Raum ${r + 2}</span></button></div>`;
     view.append(clearedEl);
     const btn = clearedEl.querySelector('button');
@@ -620,6 +639,7 @@ export function play(root, sid) {
         <div><dt>Räume</dt><dd class="tnum">${st.solvedAt.filter(Boolean).length}/${st.rooms.length}</dd></div>
       </dl>
       ${won && st.overtime ? '<p class="soft small center">Mit Verlängerung geschafft – nächstes Mal knackt ihr die Zeit!</p>' : ''}
+      ${solo ? `<div class="res-cpu ${won ? 'team' : 'teamFail'}">${mascot(rv.kind, MOOD[won ? 'team' : 'teamFail'], 'res-cpu-m' + glassesCls())}<p class="res-say">${esc(say(rv.kind, won ? 'team' : 'teamFail', p))}</p></div>` : ''}
       <div class="es-end-acts">
         <button class="btn primary big block" type="button" data-a="again">${icon('refresh')}<span>Nochmal – neue Rätsel</span></button>
         <button class="btn block" type="button" data-a="other">${icon('sparkle')}<span>Andere Geschichte</span></button>
@@ -630,7 +650,7 @@ export function play(root, sid) {
       const a = e.target.closest('[data-a]')?.dataset.a;
       if (a === 'again') {
         sfx.pop();
-        const id = createSession('escape', 'remote', { theme: th.id, diff: st.diff, seed: uid(8), first: other(st.first) });
+        const id = createSession('escape', 'remote', { theme: th.id, diff: st.diff, seed: uid(8), first: solo ? p : other(st.first) });
         nav('#/spiel/' + id, { replace: true });
       } else if (a === 'other') nav('#/neu/escape');
       else if (a === 'home') goBack('#/abenteuer');
@@ -665,7 +685,7 @@ export function play(root, sid) {
   // ---------- Fernverbindung ----------
   offs.push(on('session', ({ id }) => { if (id === sid) render(); }));
   offs.push(on('net', () => {
-    if (!view?.classList.contains('es-room')) return;
+    if (solo || !view?.classList.contains('es-room')) return;
     const n = netState();
     view.classList.toggle('alone', !(n.status === 'online' && n.partner));
   }));

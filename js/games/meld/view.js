@@ -13,7 +13,8 @@ import { nav } from '../../core/router.js';
 import { createSession, addEvent, getSession, sendFx } from '../../core/sync.js';
 import { reduce, tidy, used, MAXLEN } from './logic.js';
 import { enc } from '../secret.js';
-import { shell, partnerNote, resultCard, finale, markCelebrated, onReactions, reactionBar } from '../common.js';
+import { shell, partnerNote, resultCard, finale, markCelebrated, onReactions, reactionBar, cpuRival } from '../common.js';
+import { mascot } from '../../art/mascots.js';
 
 const RULES = [
   'Auf „Los!“ sagt ihr beide gleichzeitig irgendein Wort.',
@@ -35,7 +36,8 @@ export function setup(root) {
         <span class="ml-arrow">${icon('next')}</span>
         <span class="ml-bub both">Strand</span>
       </div>
-      <p class="lead measure">${mode === 'remote'
+      <p class="lead measure">${cpuRival() ? `Du und ${cpuRival().name} schreibt heimlich je ein Wort, dann deckt die App beide auf. Ist es nicht dasselbe, sucht ihr ein Wort, das beide verbindet – ${cpuRival().name} hat dafür ein eigenes Wörter-Netz im Kopf.`
+        : mode === 'remote'
         ? 'Jeder schreibt heimlich ein Wort, dann deckt die App beide gleichzeitig auf. Ihr spielt zusammen – bis ihr dasselbe Wort habt.'
         : 'Auf „Los!“ sagt ihr beide gleichzeitig ein Wort. Ihr spielt zusammen – bis ihr dasselbe Wort sagt.'}</p>
       ${best ? `<p class="note">${icon('trophy')}<span>Euer Rekord: dasselbe Wort nach ${best} ${best === 1 ? 'Runde' : 'Runden'}.</span></p>` : ''}
@@ -73,6 +75,9 @@ export function play(root, sid) {
   const p = me.get();
   const { body, mode, cleanup: shellOff } = shell({ root, game: 'meld', sid, rules: RULES });
   const remote = mode === 'remote';
+  const rv = cpuRival();
+  // Partner-Zeichen: gegen den Computer das Maskottchen statt der Herzhälfte
+  const pIcon = (x) => (rv && x === rv.slot ? mascot(rv.kind, 'idle', 'ml-cpu-m') : miniHalf(x));
   const compute = () => { const s = getSession(sid); return reduce(s.meta, s.evs); };
   let st = compute();
   let stage = 'idle';      // Nebeneinander: idle → (Countdown) → entry
@@ -250,7 +255,7 @@ export function play(root, sid) {
       wrap.insertAdjacentHTML('beforeend', `<div class="ml-sent panel"><span class="ml-sealed ${p}">${icon('lock')}<b>${esc(st.cur[p])}</b></span><span class="soft">Abgegeben – das sieht ${esc(nameOf(q))} erst beim Aufdecken.</span></div>`);
     }
     const typing = Date.now() - partnerTyping < 3500;
-    wrap.insertAdjacentHTML('beforeend', `<p class="ml-partner ${st.cur[q] ? 'ready' : ''}">${miniHalf(q)}<span>${st.cur[q] ? `${esc(nameOf(q))} hat ein Wort ${icon('check')}` : typing ? `${esc(nameOf(q))} schreibt …` : `${esc(nameOf(q))} überlegt noch`}</span></p>`);
+    wrap.insertAdjacentHTML('beforeend', `<p class="ml-partner ${st.cur[q] ? 'ready' : ''}">${pIcon(q)}<span>${st.cur[q] ? `${esc(nameOf(q))} hat ein Wort ${icon('check')}` : typing ? `${esc(nameOf(q))} schreibt …` : `${esc(nameOf(q))} überlegt noch`}</span></p>`);
     const tools = h('div', { class: 'row center' });
     tools.append(giveupBtn());
     wrap.append(tools, reactionBar(sid));
@@ -340,7 +345,7 @@ export function play(root, sid) {
     if (!el) return;
     const typing = Date.now() - partnerTyping < 3500;
     el.classList.toggle('ready', !!st.cur[q]);
-    el.innerHTML = `${miniHalf(q)}<span>${st.cur[q] ? `${esc(nameOf(q))} hat ein Wort ${icon('check')}` : typing ? `${esc(nameOf(q))} schreibt …` : `${esc(nameOf(q))} überlegt noch`}</span>`;
+    el.innerHTML = `${pIcon(q)}<span>${st.cur[q] ? `${esc(nameOf(q))} hat ein Wort ${icon('check')}` : typing ? `${esc(nameOf(q))} schreibt …` : `${esc(nameOf(q))} überlegt noch`}</span>`;
   }
   offs.push(onReactions(sid, (d) => {
     if (d.kind === 'typing') { partnerTyping = Date.now(); paintPartner(); setTimeout(paintPartner, 3700); }

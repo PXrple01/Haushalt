@@ -1,6 +1,6 @@
 // Zwei simulierte Handys spielen Krimi Fall 2 „Seid ihr alle da?“ komplett über die Oberfläche (die Drehorgel per Ereignis).
 // Aufruf: node tests/fern-krimi2.mjs [bilder-ordner]   (Umgebung: RUHIG=1, BREITE/HOEHE)
-import { chromium, openPage, noHScroll } from './helpers.mjs';
+import { chromium, openPage, noHScroll, pickWho } from './helpers.mjs';
 import { mkdirSync } from 'node:fs';
 const OUT = process.argv[2] || 'test-bilder';
 mkdirSync(OUT, { recursive: true });
@@ -31,7 +31,7 @@ const emit = async (pg, ty, d) => pg.evaluate(async ([ty, d]) => {
 const closeSheets = async (pg) => { for (let i = 0; i < 3; i++) { if (await pg.locator('.sheet-wrap').count()) { await pg.keyboard.press('Escape'); await pg.waitForTimeout(300); } } };
 const next = async () => { for (const pg of [a, b]) { await closeSheets(pg); await pg.locator('.k2-stagebox [data-a="next"]').last().click(); await pg.waitForTimeout(300); } await W(2600); };
 
-await a.click('.wer-name.jos'); await b.click('.wer-name.joh'); await W(2200);
+await pickWho(a, 'jos'); await pickWho(b, 'joh'); await W(2200);
 await a.click('[data-a="adventures"]'); await W(1300);
 await a.click('[data-game="krimi"]'); await W(1200);
 await a.click('.kr-casebtn[data-case="puppe"]'); await W(700);

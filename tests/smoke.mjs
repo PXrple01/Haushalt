@@ -1,6 +1,6 @@
 // Rundgang durch alle Bildschirme: beide Themes, mehrere Breiten, optional „Bewegung reduzieren“.
 // Prüft: keine Fehler in der Konsole, kein seitliches Scrollen. Aufruf: node tests/smoke.mjs [ordner-für-screenshots]
-import { chromium, openPage, noHScroll } from './helpers.mjs';
+import { chromium, openPage, noHScroll, pickWho } from './helpers.mjs';
 
 const OUT = process.argv[2] || '';
 const browser = await chromium.launch();
@@ -21,7 +21,7 @@ async function tour({ p, w, h, reduced = false }) {
   const { page, errors, ctx } = await openPage(browser, { w, h, reduced, store: { me: p }, wait: reduced ? 300 : 3200 });
   const W = (ms) => page.waitForTimeout(reduced ? Math.min(ms, 250) : ms);
   await check(page, errors, `${tag}-wer`);
-  await page.click(`.wer-name.${p}`); await W(1800);
+  await pickWho(page, p); await W(1800);
   await check(page, errors, `${tag}-lobby`);
   await page.click('[data-a="settings"]'); await W(700);
   await check(page, errors, `${tag}-einstellungen`);
@@ -63,8 +63,8 @@ async function tour({ p, w, h, reduced = false }) {
   await page.click('.handoff .btn'); await W(800);
   await check(page, errors, `${tag}-nu-brett`);
   await page.click('[data-a="back"]'); await W(900);
-  // Pantomime, Kritzelspiel, Herzchen versenken: Einstellungen
-  for (const g of ['mime', 'draw', 'ships']) {
+  // Pantomime, Kritzelspiel, Herzchen versenken, Himmelhüpfer: Einstellungen
+  for (const g of ['mime', 'draw', 'ships', 'jump']) {
     await page.click(`[data-game="${g}"]`); await W(1000);
     await check(page, errors, `${tag}-${g}-setup`);
     await page.click('[data-a="back"]'); await W(900);

@@ -35,3 +35,10 @@ export async function openPage(browser, o = {}) {
 export async function noHScroll(page) {
   return page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 }
+
+// „Wer spielt?“: Hälfte antippen, dann „Zu zweit“ (Standard) oder „Allein“
+export async function pickWho(page, p, play = 'duo') {
+  await page.click(`.wer-name.${p}`);
+  await page.waitForSelector(`.wp-opt[data-play="${play}"]`, { timeout: 4000 });
+  await page.click(`.wp-opt[data-play="${play}"]`);
+}

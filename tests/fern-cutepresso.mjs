@@ -1,6 +1,6 @@
 // Zwei simulierte Handys (?net=local) spielen Cutepresso im Fern-Modus, danach eine Runde Nebeneinander.
 // Aufruf: node tests/fern-cutepresso.mjs [bilder-ordner]
-import { chromium, openPage } from './helpers.mjs';
+import { chromium, openPage, pickWho } from './helpers.mjs';
 import { mkdirSync } from 'node:fs';
 const OUT = process.argv[2] || 'test-bilder';
 mkdirSync(OUT, { recursive: true });
@@ -9,7 +9,7 @@ const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, ha
 const prefs = { mode: 'remote', code: 'testraum-cp' };
 const A = await openPage(browser, { context: ctx, ns: 'a', query: 'net=local', store: { me: 'jos', prefs } });
 const B = await openPage(browser, { context: ctx, ns: 'b', query: 'net=local', store: { me: 'joh', prefs } });
-await A.page.click('.wer-name.jos'); await B.page.click('.wer-name.joh');
+await pickWho(A.page, 'jos'); await pickWho(B.page, 'joh');
 await A.page.waitForTimeout(2500);
 await A.page.screenshot({ path: `${OUT}/cp-A-lobby.png` });
 
@@ -68,7 +68,7 @@ console.log('ERR A', JSON.stringify(A.errors), 'ERR B', JSON.stringify(B.errors)
 
 // ---------- Nebeneinander, Redewendung des Tages ----------
 const C = await openPage(browser, { ns: 'c', store: { me: 'jos', prefs: { mode: 'couch' } } });
-await C.page.click('.wer-name.jos'); await C.page.waitForTimeout(1800);
+await pickWho(C.page, 'jos'); await C.page.waitForTimeout(1800);
 await C.page.click('[data-game="cutepresso"]'); await C.page.waitForTimeout(600);
 await C.page.click('.rcard[data-value="tag"]');
 await C.page.click('.who-seg .seg-opt[data-value="joh"]');

@@ -1,7 +1,7 @@
 // Escape-Abenteuer – die Rätsel-Oberflächen. Jede Art hat zwei Ansichten:
 // „Hände“ (bedienen: Schloss, Fäden, Labyrinth, Kristalle, Kessel, Tresor, Aufstellung) und „Wissen“ (Buch, Karte, Regeln).
 // mountPuzzle(c) → { update(rs, last, fresh), destroy() }
-//   c = { el, kind, spec, skin, role: 'hands'|'book', rs, act(payload), partner, r, th }
+//   c = { el, kind, spec, skin, role: 'hands'|'book', rs, act(payload), partner, r, th, solo? }  (solo: allein mit Oscar)
 import { h, esc, centerOf } from '../../core/dom.js';
 import { icon } from '../../art/icons.js';
 import { symbol, symName, colName, COLORS } from './symbols.js';
@@ -356,7 +356,7 @@ function echoHands(c) {
     }
     if (my !== playing) return;
     box.classList.remove('playing');
-    status.textContent = `${seq.length} Lichter. Sag ${c.partner} die Farben an!`;
+    status.textContent = c.solo ? `${seq.length} Lichter. Merk dir die Farben – Oscars Buch übersetzt sie.` : `${seq.length} Lichter. Sag ${c.partner} die Farben an!`;
   }
   function drawSlots(state = '') {
     slots.forEach((s, i) => {
@@ -687,4 +687,18 @@ export function roleLine(kind, role, skin, partner) {
     lineup: ['Streich weg, wer nicht passt, und tipp die richtige Figur an.', 'Lies die Hinweise vor, bis nur noch eine Figur übrig ist.'],
   };
   return L[kind][role === 'hands' ? 0 : 1];
+}
+
+// Allein mit Oscar: Du bist immer an den Händen, sein Buch liegt offen darunter
+export function soloLine(kind, skin) {
+  const L = {
+    lock: `Schau, welche Farben die ${skin.gems} haben, und such in Oscars Buch die passenden Symbole.`,
+    wires: `Zähl die ${skin.threads}, lies die ${skin.plate} – Oscars Buch sagt, welcher durchgeschnitten wird.`,
+    maze: `Oscars Karte zeigt den Weg ${skin.goalTo}. Lauf ihn im ${skin.fog} nach.`,
+    echo: `Merk dir die Farben der ${skin.lights} und übersetze sie mit Oscars Buch in Symbole.`,
+    potion: `Schau die Farbe im ${skin.pot} an – Oscars Buch sagt, was als Nächstes hinein muss.`,
+    safe: 'Zähl die Dinge im Raum und rechne mit Oscars Buch die Ziffern aus.',
+    lineup: 'Lies die Hinweise in Oscars Buch und streich weg, wer nicht passt.',
+  };
+  return L[kind] || '';
 }

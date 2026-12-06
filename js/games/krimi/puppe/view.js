@@ -26,8 +26,9 @@ const liters = (l) => `${(Math.round(l * 100) / 100).toLocaleString('de-AT', { m
 const LIMBS = ['lh', 'rh', 'lf', 'rf'];
 const PNAME = { brandl: 'Rudolf Brandl', haslinger: 'Erwin Haslinger', gerda: 'Gerda Pfeiffer', anton: 'Anton Weißhaupt (der Vater)', marianne: 'Marianne Weißhaupt (die Mutter)', tobias: 'Tobias Weißhaupt (10, der Sohn)' };
 
-export function play2(root, sid) {
-  const p = me.get();
+export function play2(root, sid, as) {
+  const p = as || me.get(); // allein: as = Oscar, wenn du gerade für ihn spielst
+  const send = (ty, d) => addEvent(sid, ty, d, { by: p });
   const q = other(p);
   const { el, body, cleanup: shellOff } = shell({ root, game: 'krimi', sid, rules: RULES2 });
   el.classList.add('kr-play', 'k2-play');
@@ -101,7 +102,7 @@ export function play2(root, sid) {
     view.querySelector('.k2-ja-btn').addEventListener('click', () => {
       typer?.finish();
       sfx.pop(); haptic([20, 30, 20]);
-      addEvent(sid, 'ready', {});
+      send('ready', {});
     });
     const story = view.querySelector('.k2-story');
     typer = typewriter([...story.querySelectorAll('.kr-para')]);
@@ -201,14 +202,14 @@ export function play2(root, sid) {
     const now = Date.now();
     const t = view?.querySelector('.k2-time');
     if (t) t.textContent = st.timeUp ? '0:00' : mmss(remaining(st, now));
-    if (timeUpNow(st, now) && !sent.has('timeup' + st.limit)) { sent.add('timeup' + st.limit); addEvent(sid, 'timeup', {}); }
+    if (timeUpNow(st, now) && !sent.has('timeup' + st.limit)) { sent.add('timeup' + st.limit); send('timeup', {}); }
     const sc = SCENES[st.scene];
     if (sc.kind === 'puzzle' && sc.id === 'marionette' && st.sub === 'play' && !st.timeUp) {
       const dl = st.ps[st.scene].deadline;
-      if (dl && now >= dl && !sent.has('nails' + dl)) { sent.add('nails' + dl); addEvent(sid, 'act', { s: st.scene, k: 'nails' }); }
+      if (dl && now >= dl && !sent.has('nails' + dl)) { sent.add('nails' + dl); send('act', { s: st.scene, k: 'nails' }); }
     }
-    if (sc.kind === 'faden' && st.sub === 'vote' && now >= st.voteT + FADEN_MS && !sent.has('vt' + st.scene)) { sent.add('vt' + st.scene); addEvent(sid, 'votetimeout', { s: st.scene }); }
-    if (sc.kind === 'finale' && st.fin.step === 'pull' && now >= st.fin.pullT + PULL_MS && !sent.has('pf')) { sent.add('pf'); addEvent(sid, 'pullfail', {}); }
+    if (sc.kind === 'faden' && st.sub === 'vote' && now >= st.voteT + FADEN_MS && !sent.has('vt' + st.scene)) { sent.add('vt' + st.scene); send('votetimeout', { s: st.scene }); }
+    if (sc.kind === 'finale' && st.fin.step === 'pull' && now >= st.fin.pullT + PULL_MS && !sent.has('pf')) { sent.add('pf'); send('pullfail', {}); }
     scene?.tick?.(now);
   }
 
@@ -268,7 +269,7 @@ export function play2(root, sid) {
       const d = e.target.closest('[data-doc]');
       if (d) { openDoc(d.dataset.doc); return; }
       const b = e.target.closest('[data-a="next"]');
-      if (b) { b.disabled = true; sfx.pop(); addEvent(sid, 'next', { s: st.scene }); }
+      if (b) { b.disabled = true; sfx.pop(); send('next', { s: st.scene }); }
     });
   }
   function waitLine(box) {
@@ -322,7 +323,7 @@ export function play2(root, sid) {
       destroy: () => inner.destroy?.(),
     };
   }
-  const act = (d) => addEvent(sid, 'act', { s: st.scene, ...d });
+  const act = (d) => send('act', { s: st.scene, ...d });
   const locked = () => st.sub !== 'play' || st.timeUp;
 
   // ---------- 1) Marionette ----------
@@ -549,7 +550,7 @@ export function play2(root, sid) {
         hist.push(acc); acc = 0;
         if (hist.length > 5) hist.shift();
         tempo = hist.reduce((a, b) => a + b, 0) / (Math.PI * 2) / (hist.length * .2);
-        if (!locked()) sendFx({ kind: 'k2crank', sid, v: Math.round(tempo * 100) / 100 });
+        if (!locked() && !getSession(sid)?.meta.cpu) sendFx({ kind: 'k2crank', sid, v: Math.round(tempo * 100) / 100 });
       }, 200);
       let sec = 0;
       const iv2 = setInterval(() => {
@@ -635,7 +636,7 @@ export function play2(root, sid) {
       const b = e.target.closest('[data-v]');
       if (!b || st.sub !== 'vote') return;
       sfx.tap(); haptic(10);
-      addEvent(sid, 'vote', { s: st.scene, v: b.dataset.v });
+      send('vote', { s: st.scene, v: b.dataset.v });
     });
     let shown = false;
     const res = box.querySelector('.k2-fres');
@@ -678,7 +679,7 @@ export function play2(root, sid) {
       const b = e.target.closest('[data-v]');
       if (!b || st.timeUp) return;
       sfx.tap(); haptic(8);
-      addEvent(sid, 'pick', { q: st.trib.q, v: b.dataset.v });
+      send('pick', { q: st.trib.q, v: b.dataset.v });
     });
     const update = () => {
       const qq = TRIBUNAL.questions[st.trib.q];
@@ -736,7 +737,7 @@ export function play2(root, sid) {
           const b = e.target.closest('[data-v]');
           if (!b) return;
           sfx.tap();
-          addEvent(sid, 'vote', { s: st.scene, v: b.dataset.v });
+          send('vote', { s: st.scene, v: b.dataset.v });
         });
       } else if (step === 'read') {
         box.innerHTML = `<div class="k2-tobias">${portrait('tobias')}</div>
@@ -751,7 +752,7 @@ export function play2(root, sid) {
           <button class="k2-holdbtn" type="button" aria-label="Gedrückt halten"><span>Gedrückt halten</span><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44"/></svg></button>
           <p class="k2-vstate" data-slot="hold"></p>`;
         const hb = box.querySelector('.k2-holdbtn');
-        const set_ = (on_) => { if (holdOn === on_) return; holdOn = on_; hb.classList.toggle('on', on_); haptic(on_ ? 20 : 8); addEvent(sid, 'hold', { on: on_ }); };
+        const set_ = (on_) => { if (holdOn === on_) return; holdOn = on_; hb.classList.toggle('on', on_); haptic(on_ ? 20 : 8); send('hold', { on: on_ }); };
         hb.addEventListener('pointerdown', (e) => { e.preventDefault(); hb.setPointerCapture?.(e.pointerId); set_(true); });
         hb.addEventListener('pointerup', () => set_(false));
         hb.addEventListener('pointercancel', () => set_(false));
@@ -772,7 +773,7 @@ export function play2(root, sid) {
         if (Math.abs(e.clientX - g.x) > g.w * .2) return;
         const pr = Math.min(1, Math.max(prog, (e.clientY - g.top) / (g.bot - g.top)));
         if (pr > prog + .04) { prog = pr; wrap.innerHTML = seamChest(prog); sfx.crack(); haptic(6); }
-        if (prog >= .97 && !sent.has('seam')) { sent.add('seam'); addEvent(sid, 'seam', {}); }
+        if (prog >= .97 && !sent.has('seam')) { sent.add('seam'); send('seam', {}); }
       });
       wrap.addEventListener('pointerup', () => { y0 = null; });
     };
@@ -803,7 +804,7 @@ export function play2(root, sid) {
         const ring = box.querySelector('.k2-holdbtn circle');
         const pr = bothSince ? Math.min(1, (now - bothSince) / 3000) : 0;
         if (ring) ring.style.strokeDashoffset = String(277 * (1 - pr));
-        if (pr >= 1 && !okSent) { okSent = true; addEvent(sid, 'pullok', {}); }
+        if (pr >= 1 && !okSent) { okSent = true; send('pullok', {}); }
       },
     };
   }
@@ -868,7 +869,7 @@ export function play2(root, sid) {
     if (used >= 2) { toast('Mehr Tipps gibt es hier nicht.', { icon: 'info' }); return; }
     const ok = await confirmBox({ title: 'Ein Tipp vom Kasperl?', text: `»Ein Tipp? Das kostet einen halben Liter, {K}!« (${used}/2 Tipps in dieser Szene)`.replace('{K}', anrede(p)), ok: 'Blut geben' });
     if (!ok || !alive || SCENES[st.scene] !== sc) return;
-    addEvent(sid, 'hint', { s: st.scene, n: used + 1 });
+    send('hint', { s: st.scene, n: used + 1 });
   }
   function showHint(f) {
     const sc = SCENES[f.s];
@@ -885,7 +886,7 @@ export function play2(root, sid) {
     const ok = await confirmBox({ title: `${nameOf(q)} Blut spenden?`, text: `Du gibst 0,5 L ab (du hast ${liters(st.blood[p])}, ${nameOf(q)} hat ${liters(st.blood[q])}). Das kostet 30 Sekunden.`, ok: 'Spenden' });
     if (!ok || !alive) return;
     sfx.heart();
-    addEvent(sid, 'donate', {});
+    send('donate', {});
   }
   function timeUpOffer() {
     if (document.querySelector('.k2-timeup') || st.phase !== 'play') return;
@@ -898,8 +899,8 @@ export function play2(root, sid) {
     sfx.thunder();
     ov.addEventListener('click', (e) => {
       const a = e.target.closest('[data-a]')?.dataset.a;
-      if (a === 'more') { ov.remove(); addEvent(sid, 'overtime', {}); }
-      if (a === 'give') { ov.remove(); addEvent(sid, 'giveup', {}); }
+      if (a === 'more') { ov.remove(); send('overtime', {}); }
+      if (a === 'give') { ov.remove(); send('giveup', {}); }
     });
   }
 

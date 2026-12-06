@@ -5,6 +5,7 @@ import { get, set, emit, on, me } from './store.js';
 import { uid } from './util.js';
 import { send, onMsg } from './net.js';
 import { mergeRecords, statsPayload } from './stats.js';
+import { isSolo, CPU_GAMES, rival, cpuLevel } from './solo.js';
 
 const KEY = 'sessions';
 let db = get(KEY, {}) || {};
@@ -26,7 +27,7 @@ function save() {
 }
 
 const PIDS = ['jos', 'joh'];
-const GAMES = ['hangman', 'whoami', 'number', 'mime', 'draw', 'ships', 'escape', 'krimi', 'cutepresso', 'blind', 'meld', 'wave', 'ttt'];
+const GAMES = ['hangman', 'whoami', 'number', 'mime', 'draw', 'ships', 'escape', 'krimi', 'cutepresso', 'blind', 'meld', 'wave', 'ttt', 'jump'];
 function validEvent(e) {
   return e && typeof e.id === 'string' && e.id.length <= 24 && Number.isFinite(e.n) && PIDS.includes(e.by)
     && typeof e.ty === 'string' && e.ty.length <= 24 && e.d && typeof e.d === 'object' && JSON.stringify(e.d).length < 4000;
@@ -41,26 +42,30 @@ export function allSessions() {
   return Object.values(db).sort((a, b) => (b.updated || 0) - (a.updated || 0));
 }
 
-// Neue Partie anlegen; das erste Ereignis „setup“ enthält die Einstellungen
-export function createSession(game, mode, setup = {}) {
+// Neue Partie anlegen; das erste Ereignis „setup“ enthält die Einstellungen.
+// Allein gespielt (isSolo) wird daraus eine Partie gegen den Computer: „Weit weg“, aber nur auf diesem Handy
+// (meta.cpu = Platz des Computers, meta.lvl = Stufe). o.noCpu: trotzdem ohne Computer (z. B. Blind-Rangliste „Nur ich“).
+export function createSession(game, mode, setup = {}, o = {}) {
   const id = uid(10);
   const meta = { id, game, mode, by: me.get(), created: Date.now() };
+  if (!o.noCpu && isSolo() && CPU_GAMES.includes(game)) Object.assign(meta, { mode: 'remote', cpu: rival().slot, lvl: cpuLevel(), rk: rival().kind });
   db[id] = { meta, evs: [], updated: Date.now() };
   addEvent(id, 'setup', setup);
   return id;
 }
 
-// Eigenes Ereignis hinzufügen (und im Fern-Modus sofort verschicken)
-export function addEvent(id, ty, d = {}) {
+// Eigenes Ereignis hinzufügen (und im Fern-Modus sofort verschicken). o.by: Zug des Computers (nur in Computer-Partien)
+export function addEvent(id, ty, d = {}, o = {}) {
   const s = db[id];
   if (!s) return null;
-  const ev = { id: uid(10), n: ++clock, by: me.get(), t: Date.now(), ty, d };
+  const by = o.by && s.meta.cpu === o.by ? o.by : me.get();
+  const ev = { id: uid(10), n: ++clock, by, t: Date.now(), ty, d };
   s.evs.push(ev);
   s.evs.sort(cmp);
   s.updated = Date.now();
   save();
-  if (s.meta.mode === 'remote') send('ev', { meta: s.meta, evs: [ev] });
-  emit('session', { id, ev, local: true });
+  if (s.meta.mode === 'remote' && !s.meta.cpu) send('ev', { meta: s.meta, evs: [ev] });
+  emit('session', { id, ev, local: true, cpu: by !== me.get() });
   return ev;
 }
 
@@ -90,7 +95,7 @@ export function merge(meta, evs) {
 }
 
 // ---------- Abgleich über das Netz ----------
-const recentRemote = () => Object.values(db).filter((s) => s.meta.mode === 'remote' && Date.now() - (s.updated || 0) < 3 * 864e5);
+const recentRemote = () => Object.values(db).filter((s) => s.meta.mode === 'remote' && !s.meta.cpu && Date.now() - (s.updated || 0) < 3 * 864e5);
 
 function hello(reply = false) {
   const s = {};

@@ -12,7 +12,7 @@ import { sfx, haptic } from '../../core/sound.js';
 import { nav } from '../../core/router.js';
 import { createSession, addEvent, getSession } from '../../core/sync.js';
 import { reduce, legal, LINES } from './logic.js';
-import { shell, partnerNote, whoSeg, resolveWho, turnBanner, resultCard, finale, markCelebrated, reactionBar, onReactions } from '../common.js';
+import { shell, partnerNote, whoSeg, resolveWho, turnBanner, resultCard, finale, markCelebrated, reactionBar, onReactions, cpuRival } from '../common.js';
 
 const RULES = [
   'Neun kleine Tic-Tac-Toe-Felder bilden ein großes. Eure Zeichen sind eure Herzhälften.',
@@ -38,7 +38,7 @@ export function setup(root) {
   body.innerHTML = `
     <div class="setup stack">
       <div class="tt-hero" aria-hidden="true">${hero}</div>
-      <p class="lead measure">${mode === 'remote'
+      <p class="lead measure">${cpuRival() ? `Tic-Tac-Toe, nur größer: Jeder Zug bestimmt, wo der andere weiterspielen muss. ${cpuRival().name} zieht nach dir, du siehst jeden Zug.` : mode === 'remote'
         ? 'Tic-Tac-Toe, nur größer: Jeder Zug bestimmt, wo der andere weiterspielen muss. Ihr zieht abwechselnd am eigenen Handy.'
         : 'Tic-Tac-Toe, nur größer: Jeder Zug bestimmt, wo der andere weiterspielen muss. Ihr zieht abwechselnd auf einem Handy.'}</p>
       <section class="setup-sec stack"><h2 class="setup-h">Wer fängt an?</h2><div data-slot="first"></div></section>

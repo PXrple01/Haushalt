@@ -13,7 +13,7 @@ import { nav } from '../../core/router.js';
 import { createSession, addEvent, getSession, sendFx } from '../../core/sync.js';
 import { reduce, rating, pairText, REROLLS, ROUNDS } from './logic.js';
 import { dial } from './dial.js';
-import { shell, partnerNote, whoSeg, resolveWho, radioCards, resultCard, finale, markCelebrated, waitCard, reactionBar, onReactions } from '../common.js';
+import { shell, partnerNote, whoSeg, resolveWho, radioCards, resultCard, finale, markCelebrated, waitCard, reactionBar, onReactions, cpuRival } from '../common.js';
 
 const RULES = [
   'Jede Runde ist einer von euch Hellseher: Nur er sieht, wo auf der Skala zwischen zwei Gegensätzen das Ziel liegt.',
@@ -32,7 +32,8 @@ export function setup(root) {
   body.innerHTML = `
     <div class="setup stack">
       <div class="wv-hero" aria-hidden="true" data-slot="hero"></div>
-      <p class="lead measure">${mode === 'remote'
+      <p class="lead measure">${cpuRival() ? `Du und ${cpuRival().name} spielt zusammen: Einer sieht das Ziel und gibt einen Hinweis, der andere stellt den Zeiger ein. ${cpuRival().name} gibt Pfoten-Hinweise wie „ziemlich heiß“ – und versteht deine Hinweise, wenn du die Seiten-Wörter benutzt.`
+        : mode === 'remote'
         ? 'Einer sieht das Ziel und schreibt einen Hinweis, der andere stellt den Zeiger ein. Ihr spielt zusammen.'
         : 'Einer sieht heimlich das Ziel und sagt einen Hinweis, der andere stellt den Zeiger ein. Ihr spielt zusammen.'}</p>
       <section class="setup-sec stack"><h2 class="setup-h">Wie viele Runden?</h2><div data-slot="rounds"></div></section>
@@ -66,6 +67,7 @@ export function play(root, sid) {
   const p = me.get();
   const { body, mode, cleanup: shellOff } = shell({ root, game: 'wave', sid, rules: RULES });
   const remote = mode === 'remote';
+  const cpu = !!getSession(sid)?.meta.cpu;
   const compute = () => { const s = getSession(sid); return reduce(s.meta, s.evs); };
   let st = compute();
   let reveal = null;        // Ergebnis der letzten Runde, bis „Weiter“ getippt wird
@@ -131,7 +133,7 @@ export function play(root, sid) {
       D.needle(partnerNeedle ?? 50, { color: st.guesser, smooth: true });
       headEl.innerHTML = roleLine(st.guesser, `${esc(nameOf(st.guesser))} stellt den Zeiger`);
       mainEl.replaceChildren(h('div', { class: 'stack', style: { '--gap': '12px' } }));
-      mainEl.firstChild.innerHTML = `${clueHTML(st.clue, st.psychic)}<p class="soft center">Du siehst live, wo ${esc(nameOf(st.guesser))} den Zeiger hinschiebt.</p>`;
+      mainEl.firstChild.innerHTML = `${clueHTML(st.clue, st.psychic)}<p class="soft center">${cpu ? `${esc(nameOf(st.guesser))} grübelt, wo dein Hinweis hingehört …` : `Du siehst live, wo ${esc(nameOf(st.guesser))} den Zeiger hinschiebt.`}</p>`;
       mainEl.firstChild.append(reactionBar(sid));
     }
   }
@@ -142,7 +144,9 @@ export function play(root, sid) {
     const left = REROLLS - st.rerolls;
     if (remote) {
       wrap.innerHTML = `<form class="wv-form row" autocomplete="off"><input class="field grow" maxlength="60" placeholder="Dein Hinweis …" aria-label="Dein Hinweis" enterkeyhint="send"><button class="btn primary square" type="submit" aria-label="Hinweis senden">${icon('send')}</button></form>
-        <p class="hint">Ein Wort oder eine Sache, die genau dort zwischen „${esc(l)}“ und „${esc(r)}“ liegt.</p>`;
+        <p class="hint">${cpu
+          ? `${esc(nameOf(st.guesser))} ist ein Kater: Er versteht „${esc(l)}“ und „${esc(r)}“ (auch mit „nicht“), dazu „sehr“, „ziemlich“, „eher“, „Mitte“ und Zahlen von 0 bis 100. Bei allem anderen rät er nach Bauchgefühl.`
+          : `Ein Wort oder eine Sache, die genau dort zwischen „${esc(l)}“ und „${esc(r)}“ liegt.`}</p>`;
       const f = wrap.querySelector('form');
       f.addEventListener('submit', (e) => {
         e.preventDefault();

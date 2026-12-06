@@ -70,7 +70,7 @@ export function reduce(meta, evs) {
       }
       case 'act': {
         if (st.phase !== 'room' || d.r !== st.room) break;
-        if (remote && e.by !== handsOf(st)) break;
+        if (remote && !meta.cpu && e.by !== handsOf(st)) break; // allein (mit Oscar) bedienst du immer selbst
         const rm = st.rooms[st.room];
         const res = PUZZLES[rm.kind].apply(rm.spec, st.rs[st.room], d);
         st.rs[st.room] = res.state;

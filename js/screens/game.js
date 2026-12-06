@@ -5,6 +5,8 @@ import { getSession } from '../core/sync.js';
 import { VIEW } from '../games/registry.js';
 import { goBack } from '../core/router.js';
 import { setWhere } from '../core/net.js';
+import { cpuNames, rivalOf } from '../core/solo.js';
+import { watch, unwatch } from '../cpu/bot.js';
 
 export async function mount(root, id) {
   const s = getSession(id);
@@ -17,8 +19,11 @@ export async function mount(root, id) {
     root.append(box);
     return null;
   }
-  setWhere(`spiel:${id}:${s.meta.game}`);
+  const cpu = s.meta.cpu || null;
+  setWhere(cpu ? 'lobby' : `spiel:${id}:${s.meta.game}`);
+  cpuNames(!!cpu, cpu || undefined, rivalOf(s)?.kind); // gegen den Computer heißt der andere Platz Oscar bzw. Kiki
   const m = await VIEW[s.meta.game]();
   const cleanup = m.play(root, id);
-  return () => { setWhere('lobby'); cleanup?.(); };
+  if (cpu) watch(id);
+  return () => { if (cpu) { unwatch(id); cpuNames(false); } setWhere('lobby'); cleanup?.(); };
 }

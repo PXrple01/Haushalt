@@ -383,7 +383,7 @@ export function playTopic(root, sid) {
     const sets = topicSets(T, st.slots, st.rounds, seed, st.kind);
     if (st.kind === 'score') sets.forEach((x) => { x.top = 'Beste Wertung'; x.bot = 'Schwächste Wertung'; });
     const id = solo
-      ? createSession('blind', 'couch', { topic: T.id, kind: st.kind, slots: st.slots, rounds: st.rounds, first: solo, seed, sets, solo })
+      ? createSession('blind', 'couch', { topic: T.id, kind: st.kind, slots: st.slots, rounds: st.rounds, first: solo, seed, sets, solo }, { noCpu: true })
       : createSession('blind', mode, { topic: T.id, kind: st.kind, slots: st.slots, rounds: st.rounds, first: other(st.first), seed, sets });
     nav('#/spiel/' + id, { replace: true });
   }

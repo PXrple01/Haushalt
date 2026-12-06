@@ -1,12 +1,12 @@
 // Ein Handy (Nebeneinander): „Wer bin ich?“ und „Zahl erraten“ komplett. Aufruf: node tests/couch-werbinich-zahl.mjs [bilder-ordner]
-import { chromium, openPage, noHScroll } from './helpers.mjs';
+import { chromium, openPage, noHScroll, pickWho } from './helpers.mjs';
 import { mkdirSync } from 'node:fs';
 const OUT = process.argv[2] || 'test-bilder'; // Screenshots landen hier
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const { page, errors } = await openPage(browser, { store: { me: 'jos' } });
 const W = (ms) => page.waitForTimeout(ms);
-await page.click('.wer-name.jos'); await W(1800);
+await pickWho(page, 'jos'); await W(1800);
 // ---------- Wer bin ich? ----------
 await page.click('[data-game="whoami"]'); await W(700);
 await page.screenshot({ path: `${OUT}/f3-wa-setup.png` });

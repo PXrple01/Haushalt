@@ -671,3 +671,25 @@ html[data-motion="reduced"] .es-tcard, html[data-motion="reduced"] .pz, html[dat
   .lk-win { width: 58px; }
   .lk-arr { width: 48px; }
 }
+
+/* ---------------- Allein mit Oscar: Er hält dir das Buch ---------------- */
+.es-how-ic .masc, .es-rl-ic .masc { width: 40px; height: 40px; }
+.es-rl.book .es-rl-ic:has(.masc) { background: var(--es-card-2, var(--surface-3)); }
+.es-solobook { position: relative; display: flex; flex-direction: column; gap: 0; }
+.es-sb-head { position: relative; z-index: 1; display: flex; align-items: flex-end; gap: 8px; padding: 0 8px; margin-bottom: -14px; }
+.es-sb-head .masc { width: 64px; height: 64px; flex: none; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .2)); animation: es-peek 4.5s ease-in-out infinite; transform-origin: 50% 100%; }
+.es-sb-head > span { display: flex; flex-direction: column; padding-bottom: 18px; line-height: 1.25; }
+.es-sb-head b { font-family: var(--font-display); font-size: var(--fs-m); }
+.es-sb-head small { font-size: var(--fs-s); font-weight: 700; color: var(--es-soft); }
+@keyframes es-peek { 0%, 80%, 100% { transform: none; } 86% { transform: rotate(-6deg) translateY(-2px); } 93% { transform: rotate(4deg); } }
+/* Die Pfoten halten die Buchseite an den oberen Ecken */
+.es-sb-book { position: relative; }
+.es-sb-book::before, .es-sb-book::after { content: ""; position: absolute; top: 4px; z-index: 2; width: 26px; height: 18px; border-radius: 13px 13px 9px 9px; background: #2A2230; box-shadow: inset 0 -3px 0 rgba(255, 255, 255, .12); pointer-events: none; }
+.es-sb-book::before { left: 14px; }
+.es-sb-book::after { right: 14px; }
+.es-sb-book .bk-note { display: none; } /* „Frag … nach den Farben“ – allein liest du selbst */
+.es-cl-next.solo .masc { width: 46px; height: 46px; flex: none; }
+.es-end .res-cpu { margin: 4px auto 0; max-width: 420px; }
+@media (prefers-reduced-motion: reduce) { .es-sb-head .masc { animation: none; } }
+.es-solobook.kiki .es-sb-book::before, .es-solobook.kiki .es-sb-book::after { background: #FBE7F3; box-shadow: inset 0 -3px 0 rgba(200, 120, 170, .3); }
+.es-rd .masc.es-rd-m { grid-row: span 2; width: 34px; height: 34px; }

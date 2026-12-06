@@ -1,5 +1,5 @@
 // Zwei simulierte Handys spielen Herzchen versenken im Fern-Modus. Aufruf: node tests/fern-herzchen.mjs [bilder-ordner]
-import { chromium, openPage } from './helpers.mjs';
+import { chromium, openPage, pickWho } from './helpers.mjs';
 import { mkdirSync } from 'node:fs';
 const OUT = process.argv[2] || 'test-bilder';
 mkdirSync(OUT, { recursive: true });
@@ -9,7 +9,7 @@ const prefs = { mode: 'remote', code: 'schifftest1' };
 const A = await openPage(browser, { context: ctx, ns: 'a', query: 'net=local', store: { me: 'jos', prefs } });
 const B = await openPage(browser, { context: ctx, ns: 'b', query: 'net=local', store: { me: 'joh', prefs } });
 const a = A.page, b = B.page; const W = (ms) => a.waitForTimeout(ms);
-await a.click('.wer-name.jos'); await b.click('.wer-name.joh'); await W(2500);
+await pickWho(a, 'jos'); await pickWho(b, 'joh'); await W(2500);
 await a.click('[data-game="ships"]'); await W(700); await a.click('[data-a="start"]'); await W(900);
 await b.click('.invite .btn.primary'); await W(800);
 await a.click('[data-a="rand"]'); await a.click('.place .btn.primary'); await W(600);

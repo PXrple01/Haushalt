@@ -99,6 +99,13 @@ export const sfx = {
   thunder: () => { noise({ dur: 1.6, vol: 0.32, from: 420, to: 40 }); noise({ at: 0.08, dur: 0.4, vol: 0.2, from: 1600, to: 200 }); tone(N(31), { dur: 1.2, type: 'sine', vol: 0.35, slide: -12 }); },
   stamp: () => { noise({ dur: 0.09, vol: 0.32, from: 900, to: 200 }); tone(N(40), { dur: 0.14, type: 'triangle', vol: 0.4, slide: -20 }); },
   crack: () => { noise({ dur: 0.12, vol: 0.2, from: 3200, to: 900 }); tone(N(62), { at: 0.02, dur: 0.12, type: 'triangle', vol: 0.18, slide: -60 }); },
+  // Himmelhüpfer
+  hop: () => tone(N(67 + Math.floor(Math.random() * 3)), { dur: 0.11, type: 'sine', vol: 0.16, slide: 520 }),
+  spring: () => { tone(N(60), { dur: 0.32, type: 'triangle', vol: 0.22, slide: 1400 }); tone(N(72), { at: 0.05, dur: 0.22, type: 'sine', vol: 0.1, slide: 900 }); },
+  fish: () => { tone(N(88), { dur: 0.07, vol: 0.18 }); tone(N(95), { at: 0.06, dur: 0.1, vol: 0.16 }); },
+  meow: () => { tone(N(76), { dur: 0.42, type: 'triangle', vol: 0.2, slide: 260, attack: 0.05 }); tone(N(83), { at: 0.12, dur: 0.3, type: 'sine', vol: 0.12, slide: -380 }); },
+  suck: () => { noise({ dur: 0.9, vol: 0.2, from: 300, to: 2600 }); tone(N(55), { dur: 0.8, type: 'sawtooth', vol: 0.06, slide: 300 }); },
+  puff: () => noise({ dur: 0.18, vol: 0.12, from: 2400, to: 900 }),
 };
 
 // Vibration (nur Android-Browser; iPhone ignoriert das)

@@ -14,7 +14,8 @@ import { createSession, addEvent, getSession, sendFx } from '../../core/sync.js'
 import { reduce } from './logic.js';
 import { enc } from '../secret.js';
 import { CHAR_CATS, CHAR_LEVELS, charItems, QUICK_QUESTIONS, NOTE_CHIPS } from '../../data/characters.js';
-import { shell, partnerNote, whoSeg, resolveWho, secretPicker, turnBanner, answerRow, logView, resultCard, finale, markCelebrated, peekButton, waitCard, onReactions } from '../common.js';
+import { KB, CPU_QUESTIONS, Q_GROUPS } from './kb.js';
+import { shell, partnerNote, whoSeg, resolveWho, secretPicker, turnBanner, answerRow, logView, resultCard, finale, markCelebrated, peekButton, waitCard, onReactions, cpuRival } from '../common.js';
 
 const RULES = [
   'Jeder denkt sich für den anderen eine Figur aus – echte Person, Film-, Anime- oder Märchenfigur.',
@@ -38,7 +39,8 @@ export function setup(root) {
   body.innerHTML = `
     <div class="setup stack">
       <div class="postit-hero" aria-hidden="true"><div class="postit jos tilt-l"><span class="pi-val">Wer bin ich?</span></div><div class="postit joh tilt-r"><span class="pi-val">???</span></div></div>
-      <p class="lead measure">${mode === 'remote'
+      <p class="lead measure">${cpuRival() ? `Du suchst eine Figur für ${cpuRival().name} aus, ${cpuRival().er} eine für dich. Dann fragt ihr abwechselnd – ${cpuRival().name} antwortet ehrlich.`
+        : mode === 'remote'
         ? 'Jeder sucht auf seinem Handy eine Figur für den anderen aus. Fragen tippt ihr, Antworten gibt’s per Knopf.'
         : 'Jeder denkt sich für den anderen eine Figur aus. Dann fragt ihr laut – das Handy zählt mit.'}</p>
       <section class="setup-sec stack"><h2 class="setup-h">Wer fragt zuerst?</h2><div data-slot="first"></div></section>
@@ -59,6 +61,7 @@ export function play(root, sid) {
   const p = me.get();
   const { body, mode, cleanup: shellOff } = shell({ root, game: 'whoami', sid, rules: RULES });
   const remote = mode === 'remote';
+  const cpu = !!getSession(sid)?.meta.cpu;
   const compute = () => { const s = getSession(sid); return reduce(s.meta, s.evs); };
   let st = compute();
   let view = '';
@@ -75,9 +78,13 @@ export function play(root, sid) {
       <p class="soft">${esc(nameOf(forP))} muss später herausfinden, wer ${forP === 'jos' ? 'sie' : 'er'} ist.</p></div>`;
     const reveal = h('label', { class: 'switch' });
     reveal.innerHTML = `${icon('bulb')}<span>Kategorie als Tipp verraten</span><input type="checkbox"><span class="track"></span>`;
+    // Gegen den Computer: nur Figuren, die er kennt
+    const kbCats = [{ id: 'all', label: 'Alles' }, ...CHAR_CATS.filter((c) => KB.some((x) => x.cat === c.id))];
     const picker = secretPicker({
-      ownLabel: 'Eigene Figur', placeholder: 'z. B. Pikachu', maxLength: 40,
-      pool: { cats: CHAR_CATS, levels: CHAR_LEVELS, items: (c, l) => charItems(c, l).map((x) => ({ text: x.text, cat: x.cat })), rerollLabel: 'Andere Figur' },
+      ownLabel: 'Eigene Figur', placeholder: 'z. B. Pikachu', maxLength: 40, noOwn: cpu,
+      pool: cpu
+        ? { cats: kbCats, items: (c) => KB.filter((x) => c === 'all' || x.cat === c).map((x) => ({ text: x.name, cat: x.cat })), rerollLabel: 'Andere Figur' }
+        : { cats: CHAR_CATS, levels: CHAR_LEVELS, items: (c, l) => charItems(c, l).map((x) => ({ text: x.text, cat: x.cat })), rerollLabel: 'Andere Figur' },
       validate: (v) => (v.trim().length >= 2 ? { ok: true, msg: '' } : { ok: false, msg: 'Mindestens 2 Zeichen.' }),
       extra: reveal,
     });
@@ -213,18 +220,21 @@ export function play(root, sid) {
 
   function composer() {
     const c = h('div', { class: 'composer stack', style: { '--gap': '10px' } });
-    c.innerHTML = `<form class="row compose-row" autocomplete="off">
+    // Gegen den Computer: nur Fragen, die er versteht (sein Figuren-Wissen) – in einer Auswahl-Liste
+    c.innerHTML = cpu ? `<button class="btn primary big block" type="button" data-a="pickq">${icon('question')}<span>Frage aussuchen</span></button>
+      <p class="soft small center">${esc(nameOf(other(p)))} versteht ${CPU_QUESTIONS.length} Fragen und antwortet ehrlich.</p>` : `<form class="row compose-row" autocomplete="off">
         <input class="field grow" maxlength="160" placeholder="Stell eine Ja/Nein-Frage …" aria-label="Deine Frage" enterkeyhint="send">
         <button class="btn primary square" type="submit" aria-label="Frage senden">${icon('send')}</button></form>
-      <div class="chips scroll quick">${QUICK_QUESTIONS.map((q) => `<button class="chip" type="button" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+      <div class="chips scroll quick">${QUICK_QUESTIONS.map((q) => `<button class="chip" type="button" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>`;
+    c.insertAdjacentHTML('beforeend', `
       <button class="btn block" type="button" data-a="solve">${icon('wand')}<span>Ich weiß es – lösen</span></button>
-      <button class="btn small quiet" type="button" data-a="giveup">${icon('flag')}<span>Aufgeben</span></button>`;
+      <button class="btn small quiet" type="button" data-a="giveup">${icon('flag')}<span>Aufgeben</span></button>`);
     const input = c.querySelector('input');
     let lastTyping = 0;
-    input.addEventListener('input', () => {
+    input?.addEventListener('input', () => {
       if (Date.now() - lastTyping > 2000) { lastTyping = Date.now(); sendFx({ kind: 'typing', sid }); }
     });
-    c.querySelector('form').addEventListener('submit', (e) => {
+    c.querySelector('form')?.addEventListener('submit', (e) => {
       e.preventDefault();
       const q = input.value.trim();
       if (q.length < 3) { input.focus(); return; }
@@ -234,13 +244,32 @@ export function play(root, sid) {
       const qb = e.target.closest('[data-q]');
       if (qb) { ask(qb.dataset.q); return; }
       const a = e.target.closest('[data-a]')?.dataset.a;
-      if (a === 'solve') openSolve();
+      if (a === 'pickq') openQuestions();
+      else if (a === 'solve') openSolve();
       else if (a === 'giveup') {
         const ok = await confirmBox({ title: 'Aufgeben?', text: 'Dann zählt die Runde als verloren – außer ihr gebt beide auf.', ok: 'Aufgeben', danger: true });
         if (ok) addEvent(sid, 'giveup', {});
       }
     });
     return c;
+  }
+  // Gegen den Computer: Fragen nach Art gruppiert, schon gestellte mit Antwort
+  function openQuestions() {
+    const done = new Map(st.log.filter((e) => e.by === p && !e.solve).map((e) => [e.q, e.a]));
+    const byK = new Map(CPU_QUESTIONS.map((x) => [x.k, x.q]));
+    const A_CLS = { ja: 'good', nein: 'bad', vielleicht: 'maybe' };
+    const body = h('div', { class: 'stack q-groups', style: { '--gap': '14px' } });
+    body.innerHTML = Q_GROUPS.map((g) => `<section><h3 class="q-gt">${esc(g.t)}</h3><div class="chips">${g.ks.map((k) => {
+      const q = byK.get(k); const a = done.get(q);
+      return `<button class="chip${a ? ' used' : ''}" type="button" data-q="${esc(q)}"${a ? ' disabled' : ''}>${esc(q)}${a ? `<b class="q-a ${A_CLS[a] || ''}">${esc(A_TXT[a] || a)}</b>` : ''}</button>`;
+    }).join('')}</div></section>`).join('');
+    const sh = sheet({ title: `Frage an ${nameOf(other(p))}`, body });
+    body.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-q]');
+      if (!b || b.disabled) return;
+      sh.close(true);
+      ask(b.dataset.q);
+    });
   }
   function ask(q) { sfx.send(); haptic(8); addEvent(sid, 'ask', { q: q.endsWith('?') ? q : q + '?' }); }
 

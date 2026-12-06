@@ -12,12 +12,15 @@ import { currentTheme } from './theme.js';
 import { sfx, haptic } from './sound.js';
 import { stamp } from './fx.js';
 import { nav } from './router.js';
+import { isCpu, addSoloResult } from './solo.js';
 
 const lastTodo = new Map();
 const onScreen = (id) => location.hash === '#/spiel/' + id;
 
 function recordIfEnded(s) {
   const st = stateOf(s);
+  // Gegen den Computer: nie in die Duell-Bilanz, nur in die eigene Bilanz gegen Oscar/Kiki
+  if (isCpu(s)) { addSoloResult(s, st); return st; }
   if (st && st.phase === 'end' && !st.aborted && st.winner) {
     addRecord({ id: s.meta.id, game: s.meta.game, winner: st.winner, ts: st.endedAt || Date.now(), mode: s.meta.mode });
   } else if (st && st.phase !== 'end' && s.meta.mode === 'couch') removeRecord(s.meta.id);

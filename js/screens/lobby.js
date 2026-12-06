@@ -17,11 +17,9 @@ import { tally, records } from '../core/stats.js';
 import { GAMES, gameTitle, ADVENTURES } from '../games/info.js';
 import { openSettings } from './settings.js';
 import { resumeList } from './resume.js';
+import { isSolo, setPlay, rival, cpuLevel, CPU_LEVELS, levelInfo, soloTally, soloStats, CPU_GAMES, RIVALS } from '../core/solo.js';
+import { say, levelLine, levelHint, tailLine, zoomies, remark, schoolOf } from '../cpu/persona.js';
 
-const LINES = {
-  kiki: ['Kicher! Ich glaub an dich, {n}!', 'Psst … ich verrate nichts!', 'Regenbogen-Power! 🌈', 'Noch eine Runde? Bitte, bitte!', 'Heute gewinnst du, {n}!', 'Ich hab Glitzer im Bauch ✨'],
-  kuro: ['Miau. Bereit fürs Duell, {n}?', 'Ich hab nichts gesehen. Ehrlich.', 'Konzentration … ゴゴゴ', 'Heute ist dein Tag, {n}!', 'Noch eine Runde?', 'Nachts sind alle Katzen lila.'],
-};
 
 function greeting() {
   const hr = new Date().getHours();
@@ -39,7 +37,9 @@ export function mount(root) {
   setWhere('lobby');
   connect();
 
-  const s = h('section', { class: 'screen lobby stack' + (sessionStorage.getItem('kk-lobby-seen') ? '' : ' enter') });
+  const solo = isSolo();
+  const rv = rival(p);
+  const s = h('section', { class: 'screen lobby stack' + (solo ? ' solo' : '') + (sessionStorage.getItem('kk-lobby-seen') ? '' : ' enter') });
   sessionStorage.setItem('kk-lobby-seen', '1');
   let mk = theme === 'lila' ? 'kuro' : 'kiki';
   const num = rint(1, 100);
@@ -53,13 +53,40 @@ export function mount(root) {
       <div class="hello-text"><h1>Hallo ${nameOf(p)}!</h1><p>${greeting()}</p><button class="score-pill" type="button" data-a="score" data-slot="pill"></button></div>
       ${mascot(mk, 'idle')}
     </div>
+    ${solo ? `
+    <div class="mode-box rival-box panel" style="--i:2">
+      <div class="rv-top">
+        <span class="rv-m" data-a="rival" role="button" tabindex="0" aria-label="${esc(rv.name)} antippen">${mascot(rv.kind, 'idle', 'rv-masc' + (cpuLevel() === 'leicht' ? ' no-glasses' : ''))}</span>
+        <div class="rv-text">
+          <b class="rv-h">Du gegen ${esc(rv.name)}</b>
+          <button class="rv-score" type="button" data-a="soloscore" data-slot="solo-score"></button>
+        </div>
+        <button class="rv-swap" type="button" data-a="swaprival" aria-label="lieber ${rv.kind === 'kuro' ? 'Kiki' : 'Oscar'} als Gegner">${mascot(rv.kind === 'kuro' ? 'kiki' : 'kuro', 'happy', 'rv-mini')}<span>lieber ${rv.kind === 'kuro' ? 'Kiki' : 'Oscar'}</span></button>
+      </div>
+      <div data-slot="lvl"></div>
+      <p class="mode-hint" data-slot="lvl-hint"></p>
+      <button class="rv-duo" type="button" data-a="duo">${miniHalf(p)}${miniHalf(partner)}<span>Lieber zu zweit mit ${esc(nameOf(partner))}</span></button>
+    </div>` : `
     <div class="mode-box" style="--i:2">
       <div data-slot="seg"></div>
       <p class="mode-hint" data-slot="hint"></p>
       <div data-slot="link"></div>
-    </div>
+      <button class="rv-solo" type="button" data-a="solo">${mascot(rv.kind, 'happy', 'rv-mini')}<span>Allein gegen ${esc(rv.name)} spielen</span></button>
+    </div>`}
     <div data-slot="resume" style="--i:3"></div>
     <div class="toys" style="--i:4">
+      <button class="toy jump" type="button" data-game="jump">
+        <span class="t-text">
+          <span class="t-badge duel">${icon('trophy')}<span>Zählt fürs Duell</span></span>
+          <span class="t-title">${GAMES.jump.title}</span>
+          <span class="t-sub">${solo ? `Auch allein: ${esc(nameOf(partner))} hüpft später denselben Himmel. Wer höher kommt, holt den Punkt.` : 'Derselbe Himmel für euch beide. Wer höher hüpft, holt den Punkt.'}</span>
+        </span>
+        <span class="jpt" aria-hidden="true">
+          <i class="jpt-c a"></i><i class="jpt-c b"></i><i class="jpt-c c"></i>
+          <i class="jpt-flag ${partner}"></i>
+          <svg class="jpt-h ${p}" viewBox="${p === 'jos' ? '8 12 126 200' : '106 12 126 200'}"><path d="${p === 'jos' ? HEART.left : HEART.right}"/></svg>
+        </span>
+      </button>
         <button class="toy cute" type="button" data-game="cutepresso">
           <span class="t-text">
             <span class="t-badge" data-slot="cute-new">Neu</span>
@@ -151,11 +178,90 @@ export function mount(root) {
     options: [{ value: 'couch', label: 'Nebeneinander', icon: 'sofa' }, { value: 'remote', label: 'Weit weg', icon: 'remote' }],
     onChange: (v) => { prefs.set('mode', v); renderMode(); },
   });
-  s.querySelector('[data-slot="seg"]').append(seg);
-  const hintEl = s.querySelector('[data-slot="hint"]');
-  const linkEl = s.querySelector('[data-slot="link"]');
+  s.querySelector('[data-slot="seg"]')?.append(seg);
+  const hintEl = s.querySelector('[data-slot="hint"]') || h('p');
+  const linkEl = s.querySelector('[data-slot="link"]') || h('div');
+
+  // ---------- Allein: Gegner-Karte mit Stufe und eigener Bilanz ----------
+  const rvMasc = () => s.querySelector('.rv-masc');
+  if (solo) {
+    const lvlSeg = segmented({
+      label: 'Stufe', cls: 'big', value: cpuLevel(),
+      options: CPU_LEVELS.map((l) => ({ value: l.id, label: l.title })),
+      onChange: (v) => {
+        prefs.set('cpuLevel', v);
+        renderLevel();
+        rvMasc()?.classList.toggle('no-glasses', v === 'leicht'); // Verspielt: Brille ab
+        setMood(rvMasc(), v === 'schwer' ? 'shock' : v === 'leicht' ? 'happy' : 'cheer', 1300);
+        sayRival(levelLine(rv.kind, v, p));
+      },
+    });
+    s.querySelector('[data-slot="lvl"]').append(lvlSeg);
+  }
+  function renderLevel() {
+    const el = s.querySelector('[data-slot="lvl-hint"]');
+    if (!el) return;
+    const l = levelInfo(cpuLevel());
+    // um 23 Uhr hat Oscar Zoomies und spielt schneller
+    el.innerHTML = rv.kind === 'kuro' && zoomies()
+      ? `${icon('sparkle')}<span>Es ist 23 Uhr: Oscar hat Zoomies 💨 und spielt extra schnell.</span>`
+      : `${icon('sparkle')}<span>${esc(rv.name)} ist „${esc(l.title)}“: ${esc(levelHint(rv.kind, l.id) || l.sub)}.</span>`;
+  }
+  function renderSolo() {
+    const b = s.querySelector('[data-slot="solo-score"]');
+    if (!b) return;
+    const t = soloTally();
+    b.innerHTML = t.w + t.l + t.d
+      ? `<span>Du <b class="tnum">${t.w}</b></span><i>:</i><span><b class="tnum">${t.l}</b> ${esc(rv.name)}</span>`
+      : `<span>Noch keine Runde gegen ${esc(rv.ihn)}</span>`;
+    b.setAttribute('aria-label', `Bilanz gegen ${rv.name}: du ${t.w}, ${rv.name} ${t.l}. Alle Spiele anzeigen`);
+  }
+  // Bilanz als Zeugnis: Sternchen zeigen, wie gut der Gegner im jeweiligen Spiel gegen dich ist
+  function showSoloScore() {
+    const S = soloStats().g;
+    const stars = (v) => {
+      const n = v.w + v.l + v.d;
+      const k = n ? Math.max(1, Math.min(5, Math.round(1 + 4 * (v.l + v.d / 2) / n))) : 0;
+      return k ? `<span class="zg-stars" aria-label="${k} von 5 Sternchen">${'★'.repeat(k)}<i>${'★'.repeat(5 - k)}</i></span>` : '';
+    };
+    const rows = Object.entries(S).filter(([, v]) => v.n).map(([g, v]) => `<li><span class="zg-g">${esc(gameTitle(g))}${stars(v)}</span><b class="tnum">${v.w + v.l + v.d ? `${v.w} : ${v.l}${v.d ? ` <small>(${v.d}× gleich)</small>` : ''}` : `${v.n}× zusammen`}</b></li>`).join('');
+    const t = soloTally();
+    sheet({ title: `Zeugnis von ${rv.name}`, body: `<div class="stack zeugnis">
+      <div class="zg-head">${mascot(rv.kind, t.l > t.w ? 'cheer' : t.w > t.l ? 'sad' : 'happy', 'zg-masc' + (cpuLevel() === 'leicht' ? ' no-glasses' : ''))}<div><b>${esc(rv.full)}</b><span>${esc(schoolOf(rv.kind))}</span></div></div>
+      ${rows ? `<p class="zg-legend"><span>Spiel · Sternchen für ${esc(rv.name)}</span><span>Du : ${esc(rv.name)}</span></p><ul class="solo-rows">${rows}</ul>` : ''}
+      <p class="zg-remark"><b>Bemerkung der ${rv.kind === 'kuro' ? 'Kittengärtnerin' : 'Glitzerlehrerin'}:</b> ${esc(remark(rv.kind, t))}</p>
+      <p class="soft small">Nur auf diesem Handy. Spiele gegen ${esc(rv.ihn)} zählen nie für die Duell-Bilanz mit ${esc(nameOf(partner))}.</p></div>` });
+  }
+  // Antippen: ein Spruch; jedes siebte Mal erschrickt er vor seinem eigenen Schwanz
+  let pokes = 0;
+  function pokeRival() {
+    pokes++;
+    const m = rvMasc();
+    if (pokes % 7 === 0) {
+      setMood(m, 'shock', 1500);
+      m?.classList.remove('spin'); void m?.getBoundingClientRect(); m?.classList.add('spin');
+      sayRival(tailLine(rv.kind));
+      sfx.pop(); haptic([10, 40, 10]);
+      return;
+    }
+    setMood(m, 'cheer', 1200);
+    sayRival(say(rv.kind, 'poke', p));
+    sfx.sparkle(); haptic(8);
+  }
+  s.querySelector('.rv-m')?.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pokeRival(); } });
+  let rvBubbleT;
+  function sayRival(text) {
+    const box = s.querySelector('.rival-box');
+    if (!box) return;
+    box.querySelector('.bubble')?.remove();
+    const b = h('div', { class: 'bubble rv-bubble', role: 'status' }, text);
+    box.append(b);
+    clearTimeout(rvBubbleT);
+    rvBubbleT = setTimeout(() => b.remove(), 2600);
+  }
 
   function renderMode() {
+    if (solo) return;
     const remote = prefs.get('mode') === 'remote';
     hintEl.innerHTML = remote
       ? `${icon('remote')}<span>Jeder spielt am eigenen Handy.</span>`
@@ -164,7 +270,7 @@ export function mount(root) {
   }
 
   function renderLink() {
-    if (prefs.get('mode') !== 'remote') { linkEl.replaceChildren(); return; }
+    if (solo || prefs.get('mode') !== 'remote') { linkEl.replaceChildren(); return; }
     const code = prefs.get('code');
     const n = netState();
     const box = h('div', { class: 'panel link-card' });
@@ -241,7 +347,7 @@ export function mount(root) {
     // „Neu“, bis das Spiel einmal gestartet wurde (gemeinsame Spiele haben keine Bilanz – darum auch Partien zählen)
     const played = new Set(allSessions().map((x) => x.meta.game));
     s.querySelectorAll('[data-new]').forEach((b) => { b.hidden = played.has(b.dataset.new) || !!t.games[b.dataset.new]; });
-    if (!last) return;
+    if (!last || solo) return;
     const v = t.games[last.game] || { jos: 0, joh: 0 };
     const line = last.winner === 'draw' ? 'Zuletzt unentschieden – wer holt sich die Revanche?' : `${nameOf(last.winner)} hat zuletzt gewonnen – Revanche?`;
     const card = h('button', { class: 'toy again', type: 'button', 'data-game': last.game, 'data-feat': '' });
@@ -258,9 +364,11 @@ export function mount(root) {
 
   // ---------- Laufende Partien ----------
   const resumeEl = s.querySelector('[data-slot="resume"]');
-  const renderResume = () => resumeEl.replaceChildren(...resumeList());
+  const renderResume = () => resumeEl.replaceChildren(...resumeList({ cpu: solo, title: solo ? `Laufende Partien gegen ${rv.name}` : undefined }));
 
   renderMode();
+  renderLevel();
+  renderSolo();
   renderScore();
   renderFeat();
   renderResume();
@@ -268,7 +376,7 @@ export function mount(root) {
   // ---------- Aktionen ----------
   let masc = s.querySelector('.hello .masc');
   let bubbleT;
-  // Design gewechselt → passendes Maskottchen (Kiki ↔ Kuro)
+  // Design gewechselt → passendes Maskottchen (Kiki ↔ Oscar)
   function swapMascot(t) {
     mk = t === 'lila' ? 'kuro' : 'kiki';
     const fresh = document.createRange().createContextualFragment(mascot(mk, 'happy')).firstElementChild;
@@ -284,7 +392,7 @@ export function mount(root) {
     burst(r.left + r.width / 2, r.top + r.height * .3, { count: 16, emoji: true });
     sfx.sparkle(); haptic(10);
     s.querySelector('.hello .bubble')?.remove();
-    const b = h('div', { class: 'bubble', role: 'status' }, pick(LINES[mk]).replace('{n}', nameOf(p)));
+    const b = h('div', { class: 'bubble', role: 'status' }, say(mk, 'poke', p));
     s.querySelector('.hello').append(b);
     clearTimeout(bubbleT);
     bubbleT = setTimeout(() => b.remove(), 2600);
@@ -295,7 +403,9 @@ export function mount(root) {
     if (g) {
       if (g.classList.contains('go')) return;
       sfx.pop(); haptic(10);
-      if (prefs.get('mode') === 'remote' && !prefs.get('code')) {
+      const vsCpu = solo && CPU_GAMES.includes(g.dataset.game);
+      // Himmelhüpfer allein: ohne Code hüpft der andere später auf diesem Handy
+      if (!vsCpu && !(solo && g.dataset.game === 'jump') && prefs.get('mode') === 'remote' && !prefs.get('code')) {
         toast('Gebt zuerst euren gemeinsamen Code ein.', { icon: 'link' });
         s.querySelector('#kk-code')?.focus();
         return;
@@ -307,6 +417,10 @@ export function mount(root) {
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (a === 'adventures') openDoor(e.target.closest('[data-a]'));
     else if (a === 'score') showScore();
+    else if (a === 'soloscore') showSoloScore();
+    else if (a === 'rival') pokeRival();
+    else if (a === 'swaprival') { sfx.pop(); haptic(12); prefs.set('rivalKind', rv.kind === 'kuro' ? 'kiki' : 'kuro'); }
+    else if (a === 'solo' || a === 'duo') { sfx.pop(); haptic(12); setPlay(a); }
     else if (a === 'who') nav('#/wer', { replace: true });
     else if (a === 'settings') openSettings();
     else if (a === 'retry') reconnect();
@@ -344,10 +458,12 @@ export function mount(root) {
     on('theme', swapMascot),
     on('stats', () => { renderScore(); renderFeat(); }),
     on('session', renderResume),
+    on('soloStats', renderSolo),
     on('prefs', ({ k }) => {
       if (k === 'code' || k === 'mode') { seg.setValue(prefs.get('mode')); renderMode(); }
+      if (k === 'play' || k === 'rivalKind') nav('#/lobby', { replace: true });
       if (k === 'nicks') nav('#/lobby', { replace: true, vt: false });
     }),
   ];
-  return () => { offs.forEach((f) => f()); clearTimeout(bubbleT); };
+  return () => { offs.forEach((f) => f()); clearTimeout(bubbleT); clearTimeout(rvBubbleT); };
 }

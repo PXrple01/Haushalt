@@ -1,0 +1,147 @@
+/* =====================================================================
+   Himmelhüpfer: Start mit Wolkentreppe, Höhentafel (zwei Himmelssäulen),
+   Vollbild-Bühne mit Anzeige, Meldungen und Ergebnis.
+   Spielerfarbe: --pc (jos rosa, joh lila)
+   ===================================================================== */
+.jp-setup, .jp-play, .jp-stage, .jp-col, .jp-turn { --pc: var(--jos); }
+.jp-stage.joh, .jp-col.joh, .jp-turn.joh { --pc: var(--joh); }
+.jp-half { display: block; overflow: visible; }
+.jp-half path { fill: var(--jos); stroke: #fff; stroke-width: 10; stroke-linejoin: round; }
+.jp-half.joh path { fill: var(--joh); }
+.btn .jp-half.ic { width: 18px; height: 26px; flex: none; }
+.btn.primary .jp-half.ic path { stroke: rgba(255, 255, 255, .9); }
+
+/* ---------- Start: Wolkentreppe ---------- */
+.jp-hero { position: relative; height: 172px; margin: 4px 0 2px; border-radius: var(--r-l); overflow: hidden;
+  background: radial-gradient(circle at 82% 18%, rgba(255, 255, 255, .85) 0 7%, transparent 22%), linear-gradient(180deg, #8FCBFF 0%, #CBE6FF 55%, #FFE1F0 100%);
+  box-shadow: inset 0 -10px 0 rgba(255, 255, 255, .35); }
+:where([data-theme="lila"]) .jp-hero { background: radial-gradient(circle at 82% 18%, rgba(255, 236, 180, .9) 0 6%, transparent 18%), radial-gradient(1px 1px at 20% 30%, #fff, transparent), radial-gradient(1.5px 1.5px at 60% 15%, #fff, transparent), radial-gradient(1px 1px at 40% 60%, #fff, transparent), linear-gradient(180deg, #0B0530 0%, #241063 60%, #3A1678 100%); border: 1.5px solid var(--line-strong); }
+.jp-cl { position: absolute; width: 74px; height: 18px; border-radius: 99px; background: #fff; box-shadow: 0 4px 0 rgba(80, 120, 200, .22); }
+.jp-cl::before, .jp-cl::after { content: ""; position: absolute; bottom: 8px; border-radius: 50%; background: inherit; }
+.jp-cl::before { left: 12px; width: 26px; height: 26px; } .jp-cl::after { left: 30px; width: 32px; height: 32px; }
+.jp-cl.c1 { left: 8%; bottom: 14px; } .jp-cl.c2 { left: 46%; bottom: 56px; } .jp-cl.c3 { left: 14%; bottom: 100px; } .jp-cl.c4 { left: 66%; bottom: 126px; width: 56px; opacity: .8; }
+:where([data-theme="lila"]) .jp-cl { background: rgba(71, 229, 255, .08); border: 2px solid #47E5FF; box-shadow: 0 0 12px rgba(71, 229, 255, .55); height: 14px; }
+:where([data-theme="lila"]) .jp-cl::before, :where([data-theme="lila"]) .jp-cl::after { display: none; }
+:where([data-theme="lila"]) .jp-cl.c2 { border-color: #FF6FB5; box-shadow: 0 0 12px rgba(255, 111, 181, .6); }
+.jp-fish { position: absolute; left: calc(46% + 30px); bottom: 84px; font-size: 22px; animation: jp-bob 2.2s ease-in-out infinite; }
+.jp-flag { position: absolute; left: calc(66% + 44px); bottom: 142px; width: 3px; height: 30px; border-radius: 2px; background: rgba(40, 30, 80, .55); }
+:where([data-theme="lila"]) .jp-flag { background: rgba(255, 255, 255, .7); }
+.jp-flag i { position: absolute; left: 3px; top: 1px; width: 20px; height: 13px; border-radius: 0 3px 3px 0; background: var(--joh); transform-origin: 0 50%; animation: jp-wave 2.2s ease-in-out infinite; }
+.jp-flag.jos i { background: var(--jos); }
+.jp-hop { position: absolute; left: calc(8% + 24px); bottom: 32px; width: 28px; height: 42px; animation: jp-hero-hop 3.6s cubic-bezier(.3, .7, .4, 1) infinite; }
+.jp-hop .jp-half { width: 100%; height: 100%; }
+@keyframes jp-hero-hop {
+  0%, 100% { transform: translate(0, 0) scale(1.15, .85); }
+  14% { transform: translate(40px, -60px) scale(.92, 1.08); }
+  28% { transform: translate(92px, -42px) scale(1.15, .85); }
+  44% { transform: translate(40px, -92px) scale(.92, 1.08); }
+  58% { transform: translate(14px, -74px) scale(1.15, .85); }
+  80% { transform: translate(4px, -10px) scale(1); }
+}
+@keyframes jp-bob { 50% { transform: translateY(-6px) rotate(-8deg); } }
+@keyframes jp-wave { 50% { transform: skewY(8deg) scaleX(.86); } }
+
+.jp-how { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.jp-how li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--r-m); background: var(--surface); box-shadow: var(--shadow-s); line-height: 1.35; }
+.jp-how-ic { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--sky) 30%, var(--surface)); color: var(--ink); font-size: 20px; }
+.jp-how-ic .ic { width: 20px; height: 20px; }
+.jp-how-ic.vac { color: var(--bad); background: var(--bad-bg); }
+.jp-vac { width: 22px; height: 22px; }
+.jp-rec { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; color: var(--ink-soft); }
+.jp-rec .ic { width: 20px; height: 20px; color: var(--maybe); }
+
+/* ---------- Höhentafel ---------- */
+.jp-tower { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.jp-col { display: grid; gap: 8px; }
+.jp-sky { position: relative; height: 220px; border-radius: var(--r-l); overflow: hidden;
+  background: repeating-linear-gradient(0deg, transparent 0 43px, rgba(255, 255, 255, .5) 43px 44px), linear-gradient(0deg, #FFE1F0 0%, #CBE6FF 40%, #8FCBFF 100%);
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--pc) 30%, #fff), var(--shadow-s); }
+:where([data-theme="lila"]) .jp-sky { background: repeating-linear-gradient(0deg, transparent 0 43px, rgba(71, 229, 255, .14) 43px 44px), linear-gradient(0deg, #3A1678 0%, #1A0B45 60%, #0B0530 100%); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pc) 70%, transparent), 0 0 18px color-mix(in srgb, var(--pc) 25%, transparent); }
+.jp-mark { position: absolute; left: 0; right: 0; bottom: var(--y); display: flex; align-items: center; justify-content: center; gap: 6px; transform: translateY(50%); transition: bottom .9s cubic-bezier(.3, 1.3, .5, 1); }
+.jp-mark::before { content: ""; position: absolute; left: 10px; right: 10px; top: 50%; border-top: 2px dashed color-mix(in srgb, var(--pc) 70%, transparent); z-index: 0; }
+.jp-mark .jp-half { position: relative; z-index: 1; width: 22px; height: 34px; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .12)); }
+.jp-mark b { position: relative; z-index: 1; padding: 3px 9px; border-radius: 99px; background: var(--surface); color: var(--ink); font-size: var(--fs-s); box-shadow: var(--shadow-s); }
+.jp-col.empty .jp-mark { bottom: 12px; transform: none; opacity: .65; }
+.jp-col.empty .jp-mark::before { display: none; }
+.jp-col.win .jp-sky { box-shadow: inset 0 0 0 4px var(--pc), 0 0 0 4px color-mix(in srgb, var(--pc) 25%, transparent), var(--shadow-s); }
+.jp-col.win .jp-mark b { background: var(--pc); color: #fff; }
+.jp-name { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; }
+.jp-name svg { width: 14px; height: 20px; }
+.jp-tries { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.jp-tries li { display: flex; align-items: baseline; justify-content: center; gap: 2px; min-height: 34px; padding: 6px 2px; border-radius: var(--r-s); background: var(--surface-2); border: 1.5px dashed var(--line-strong); color: var(--ink-faint); font-size: var(--fs-s); }
+.jp-tries li.done { border-style: solid; border-color: var(--line); background: var(--surface); color: var(--ink); }
+.jp-tries li.best { border-style: solid; border-color: var(--pc); background: color-mix(in srgb, var(--pc) 16%, var(--surface)); color: var(--ink); font-weight: 800; }
+.jp-tries li.skip { opacity: .5; }
+.jp-tries small { font-size: var(--fs-xs); }
+
+.jp-acts { gap: 10px; }
+.jp-turn, .jp-goal { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 14px; border-radius: var(--r-m); background: var(--surface); box-shadow: inset 5px 0 0 var(--pc, var(--line-strong)), var(--shadow-s); line-height: 1.35; }
+.jp-turn svg { width: 16px; height: 22px; flex: none; }
+.jp-goal { --pc: var(--maybe); }
+.jp-goal .ic { width: 20px; height: 20px; flex: none; color: var(--maybe); }
+
+/* ---------- Bühne (Vollbild) ---------- */
+html.jp-open, html.jp-open body { overflow: hidden; overscroll-behavior: none; }
+.jp-stage { position: fixed; inset: 0; z-index: 900; background: #8FCBFF; color: #fff; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+:where([data-theme="lila"]) .jp-stage { background: #0B0530; }
+/* Spielfeld: immer hochkant. Auf breiten Bildschirmen eine Spalte in der Mitte, daneben Himmel mit Sternchen */
+.jp-field { position: absolute; top: 0; bottom: 0; left: 50%; width: min(100%, 62dvh); transform: translateX(-50%); }
+@media (min-aspect-ratio: 62/100) {
+  .jp-stage { background: radial-gradient(1.5px 1.5px at 12% 20%, #fff, transparent), radial-gradient(1px 1px at 85% 40%, #fff, transparent), radial-gradient(1.5px 1.5px at 20% 75%, #fff, transparent), radial-gradient(1px 1px at 90% 85%, #fff, transparent), linear-gradient(180deg, #6FB6FF, #FFD6EC); }
+  :where([data-theme="lila"]) .jp-stage { background: radial-gradient(1.5px 1.5px at 12% 20%, #fff, transparent), radial-gradient(1px 1px at 85% 40%, #fff, transparent), radial-gradient(1.5px 1.5px at 20% 75%, #fff, transparent), radial-gradient(1px 1px at 90% 85%, #fff, transparent), linear-gradient(180deg, #05030F, #22104F); }
+  .jp-field { box-shadow: 0 0 0 3px rgba(255, 255, 255, .55), 0 0 60px rgba(20, 10, 50, .35); }
+  .jp-stage .jp-hud { left: 50%; right: auto; width: min(100%, 62dvh); transform: translateX(-50%); }
+}
+.jp-canvas { display: block; width: 100%; height: 100%; }
+.jp-hud { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 12px; padding: calc(var(--safe-t) + 10px) calc(var(--safe-r) + 12px) 0 calc(var(--safe-l) + 14px); pointer-events: none; }
+.jp-height { display: flex; align-items: baseline; gap: 3px; padding: 4px 14px 6px; border-radius: 99px; background: rgba(20, 10, 50, .38); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.jp-height b { font-family: var(--font-display); font-size: 1.9rem; line-height: 1; letter-spacing: var(--display-track); min-width: 2ch; }
+.jp-height small { font-weight: 800; opacity: .85; }
+.jp-fishes { display: flex; gap: 4px; padding: 6px 10px; border-radius: 99px; background: rgba(20, 10, 50, .3); }
+.jp-fishes i { width: 18px; height: 11px; border-radius: 50% 40% 40% 50%; background: rgba(255, 255, 255, .35); position: relative; transition: background .2s, transform .2s; }
+.jp-fishes i::after { content: ""; position: absolute; right: -6px; top: 1px; border: 4.5px solid transparent; border-left: 6px solid rgba(255, 255, 255, .35); }
+.jp-fishes i.on { background: #FFB347; transform: scale(1.12); }
+.jp-fishes i.on::after { border-left-color: #FFB347; }
+.jp-stage.boost .jp-fishes i.on { animation: jp-fishy .35s ease-in-out infinite alternate; }
+@keyframes jp-fishy { to { transform: translateY(-3px) scale(1.2); } }
+.jp-pause { margin-left: auto; pointer-events: auto; }
+.jp-try { position: absolute; left: 0; right: 0; z-index: 1; top: calc(var(--safe-t) + 64px); margin: 0; text-align: center; font-weight: 800; font-size: var(--fs-s); color: #fff; text-shadow: 0 1px 4px rgba(20, 10, 50, .5); pointer-events: none; opacity: .9; }
+
+.jp-banner { position: absolute; left: 50%; top: calc(var(--safe-t) + 96px); transform: translate(-50%, -12px) scale(.9); max-width: calc(100% - 32px); padding: 10px 18px; border-radius: 99px; background: rgba(20, 10, 50, .62); color: #fff; font-weight: 800; text-align: center; opacity: 0; pointer-events: none; transition: opacity .2s, transform .25s cubic-bezier(.3, 1.5, .5, 1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jp-banner.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+.jp-banner.zone { background: rgba(255, 255, 255, .88); color: #2357C9; font-family: var(--font-display); letter-spacing: var(--display-track); }
+.jp-banner.oscar { background: #FFB347; color: #4A2A00; }
+.jp-banner.pass { background: var(--pc); color: #fff; }
+.jp-banner.rec, .jp-banner.good { background: #23885C; }
+.jp-banner.bad { background: #C9305A; }
+
+.jp-start { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; background: rgba(20, 10, 50, .18); transition: opacity .3s; }
+.jp-start.gone { opacity: 0; pointer-events: none; }
+.jp-count { margin: 0; font-family: var(--font-display); font-size: clamp(4rem, 24vw, 7rem); line-height: 1; color: #fff; text-shadow: 0 6px 0 var(--pc), 0 10px 30px rgba(20, 10, 50, .4); letter-spacing: var(--display-track); }
+.jp-count.pop { animation: jp-pop .45s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes jp-pop { from { transform: scale(.4); opacity: 0; } }
+.jp-help { margin: 0; padding: 8px 16px; border-radius: 99px; background: rgba(20, 10, 50, .45); font-weight: 700; }
+.jp-tilt { pointer-events: auto; }
+
+.jp-over { position: absolute; inset: 0; display: grid; place-items: center; padding: calc(var(--safe-t) + 16px) 16px calc(var(--safe-b) + 16px); background: rgba(20, 10, 50, .45); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); overflow: auto; }
+.jp-over[hidden] { display: none; }
+.jp-card { width: min(100%, 380px); display: grid; gap: 10px; justify-items: center; text-align: center; padding: 22px 20px 20px; border-radius: var(--r-l); background: var(--surface); color: var(--ink); box-shadow: var(--shadow-m); animation: jp-card-in .35s cubic-bezier(.3, 1.4, .5, 1); }
+.jp-card h2 { margin: 0; font-family: var(--font-display); font-size: var(--fs-2xl); letter-spacing: var(--display-track); }
+.jp-card p { margin: 0; }
+.jp-card.rec { box-shadow: 0 0 0 4px var(--pc), var(--shadow-m); }
+@keyframes jp-card-in { from { transform: translateY(24px) scale(.94); opacity: 0; } }
+.jp-res-k { font-weight: 800; color: var(--ink-soft); }
+.jp-res-h { display: flex; align-items: baseline; gap: 4px; color: var(--pc); }
+.jp-res-h b { font-family: var(--font-display); font-size: clamp(3.2rem, 16vw, 4.4rem); line-height: 1; letter-spacing: var(--display-track); }
+.jp-res-h span { font-size: var(--fs-xl); font-weight: 800; }
+.jp-res-rec, .jp-res-all { display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 99px; background: var(--good-bg); color: var(--good); font-weight: 800; }
+.jp-res-all { background: var(--maybe-bg); color: var(--maybe); }
+.jp-res-rec .ic, .jp-res-all .ic { width: 18px; height: 18px; }
+.jp-res-vs { font-weight: 700; }
+.jp-res-acts { width: 100%; display: grid; gap: 8px; margin-top: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .jp-hop, .jp-fish, .jp-flag i, .jp-count.pop, .jp-card, .jp-stage.boost .jp-fishes i.on { animation: none; }
+}
+html[data-motion="reduced"] :is(.jp-hop, .jp-fish, .jp-flag i, .jp-count.pop, .jp-card, .jp-fishes i.on) { animation: none; }
+.jp-try { width: max-content; margin-inline: auto; padding: 3px 12px; border-radius: 99px; background: rgba(20, 10, 50, .42); text-shadow: none; }

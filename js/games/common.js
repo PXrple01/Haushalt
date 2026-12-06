@@ -14,8 +14,17 @@ import { nav, goBack } from '../core/router.js';
 import { addEvent, getSession, sendFx } from '../core/sync.js';
 import { netState } from '../core/net.js';
 import { GAMES, homeOf, homeLabel } from './info.js';
+import { cpuActive, activeRival, levelInfo, cpuLevel, rivalOf } from '../core/solo.js';
+import { say, thinkLine, MOOD } from '../cpu/persona.js';
 
-export const modeOf = (sid) => (sid ? getSession(sid)?.meta.mode : prefs.get('mode')) || 'couch';
+// Allein gespielt (Computer-Gegner aktiv) sehen Einstellungen und Partien aus wie „Weit weg“: jeder sieht nur seine Seite
+export const modeOf = (sid) => (sid ? getSession(sid)?.meta.mode : cpuActive() ? 'remote' : prefs.get('mode')) || 'couch';
+// Der Computer-Gegner der offenen Partie bzw. Einstellungen (oder null)
+export const cpuRival = () => activeRival();
+const cpuOf = (sid) => (sid ? getSession(sid)?.meta.cpu : cpuActive());
+// Stufe der offenen Computer-Partie (bzw. die eingestellte, solange noch keine Partie läuft)
+const cpuLvl = () => getSession((location.hash.match(/^#\/spiel\/([^/?]+)/) || [])[1])?.meta.lvl || cpuLevel();
+export const glassesCls = () => (cpuLvl() === 'leicht' ? ' no-glasses' : '');
 
 // ---------- Rahmen ----------
 export function shell({ root, game, sid, rules = [], mode: forced, solo = false }) {
@@ -30,8 +39,18 @@ export function shell({ root, game, sid, rules = [], mode: forced, solo = false 
     <div class="g-body"></div>`;
   root.append(s);
   const sub = s.querySelector('[data-slot="sub"]');
+  const cpu = !solo && cpuOf(sid) ? cpuRival() : null;
+  const lvl = levelInfo(sid ? getSession(sid)?.meta.lvl : cpuLevel());
+  const gl = lvl.id === 'leicht' ? ' no-glasses' : ''; // Verspielt: Oscar ohne Brille
+  let thinking = false, thinkTxt = '', said = null, saidT = 0;
   const renderSub = () => {
     if (solo) { sub.innerHTML = `${miniHalf(me.get())}<span>Allein</span>`; return; }
+    if (cpu) {
+      // Er sagt gerade etwas (erschrocken, stolz …) – sonst „überlegt …“ oder Gegner und Stufe
+      if (said) { sub.innerHTML = `<span class="g-cpu">${mascot(cpu.kind, said.mood, 'g-cpu-m' + gl)}</span><span class="g-say">${esc(said.text)}</span>`; return; }
+      sub.innerHTML = `<span class="g-cpu${thinking ? ' think' : ''}">${mascot(cpu.kind, thinking ? 'idle' : 'happy', 'g-cpu-m' + gl)}</span><span>${thinking ? `${esc(thinkTxt)}<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>` : (GAMES[game].coop ? `Zusammen mit ${esc(cpu.name)}` : `Gegen ${esc(cpu.name)} · ${lvl.title}`)}</span>`;
+      return;
+    }
     if (mode !== 'remote') { sub.innerHTML = `${icon('sofa')}<span>Nebeneinander</span>`; return; }
     const n = netState();
     const on_ = n.status === 'online' && n.partner;
@@ -44,7 +63,21 @@ export function shell({ root, game, sid, rules = [], mode: forced, solo = false 
   renderSub();
   const offNet = on('net', renderSub);
   const offCode = on('prefs', ({ k }) => { if (k === 'code') renderSub(); });
-  const off = () => { offNet(); offCode(); };
+  const offCpu = on('cpu', (d) => {
+    if (!cpu || d.id !== sid) return;
+    if (d.say) {
+      said = { text: d.say, mood: d.mood || 'happy' };
+      clearTimeout(saidT);
+      saidT = setTimeout(() => { said = null; renderSub(); }, 2900);
+      renderSub();
+      return;
+    }
+    if (thinking === !!d.think) return;
+    thinking = !!d.think;
+    if (thinking) thinkTxt = thinkLine(cpu.kind, cpu.name);
+    renderSub();
+  });
+  const off = () => { offNet(); offCode(); offCpu(); clearTimeout(saidT); };
   s.querySelector('[data-a="back"]').addEventListener('click', () => { sfx.tap(); goBack(homeOf(game)); });
   s.querySelector('[data-a="menu"]').addEventListener('click', () => openMenu({ game, sid, rules }));
   return { el: s, body: s.querySelector('.g-body'), mode, cleanup: off };
@@ -95,7 +128,8 @@ export function radioCards({ label, options, value, onChange }) {
 // ---------- „Eigenes“ oder „Aus dem Pool“ ----------
 // pool: { cats: [{id,label}], items(catId, level) → [{text, cat}], levels?: [{id,label}] }
 // validate(text) → { ok, msg } · preview(text, el) optional
-export function secretPicker({ ownLabel, placeholder, pool, validate, preview, maxLength = 40, extra, poolNote }) {
+// noOwn: nur aus dem Pool (z. B. gegen den Computer, der nur Figuren aus seinem Wissen kennt)
+export function secretPicker({ ownLabel, placeholder, pool, validate, preview, maxLength = 40, extra, poolNote, noOwn = false }) {
   const box = h('div', { class: 'picker stack' });
   let tab = 'pool';
   let cat = pool.cats[0].id;
@@ -163,7 +197,7 @@ export function secretPicker({ ownLabel, placeholder, pool, validate, preview, m
     if (tab === 'own') setTimeout(() => input.focus(), 60);
     box.dispatchEvent(new Event('change'));
   }
-  box.append(tabs, poolEl, own);
+  if (noOwn) box.append(poolEl); else box.append(tabs, poolEl, own);
   if (extra) box.append(extra);
   reroll(false);
   render();
@@ -232,11 +266,20 @@ export function logView(entries, { mine, empty = 'Noch keine Fragen.' } = {}) {
 export function resultCard({ winner, title, lines = [], rematchLabel = 'Nochmal spielen', onRematch, aborted, sad = false, game = null }) {
   const el = h('div', { class: `result ${winner || ''}`, role: 'status' });
   const theme = currentTheme();
+  // Gegen den Computer sagt der Gegner am Ende noch etwas (stolz, mit Tränchen, oder als Team)
+  const cpu = aborted ? null : cpuRival();
+  let cpuSay = '';
+  if (cpu) {
+    const human = other(cpu.slot);
+    const what = winner === cpu.slot ? 'win' : winner === human ? 'lose' : winner === 'draw' ? 'draw' : sad ? 'teamFail' : 'team';
+    cpuSay = `<div class="res-cpu ${what}">${mascot(cpu.kind, MOOD[what], 'res-cpu-m' + glassesCls())}<p class="res-say">${esc(say(cpu.kind, what, human))}</p></div>`;
+  }
   el.innerHTML = `
     ${aborted || sad ? '' : `<div class="res-crown">${icon('crown')}</div>`}
     ${mascot(theme, aborted || sad ? 'sad' : 'cheer', 'res-masc')}
     <h2 class="res-title">${esc(title)}</h2>
     ${lines.map((l) => `<p class="res-line">${l}</p>`).join('')}
+    ${cpuSay}
     <div class="res-actions"></div>`;
   const acts = el.querySelector('.res-actions');
   if (onRematch) {
@@ -280,12 +323,22 @@ export const markCelebrated = (sid) => celebrated.add(sid);
 
 // ---------- Reaktionen (Weit weg) ----------
 export const REACTIONS = ['😂', '😱', '🙈', '🤔', '💖', '🔥'];
+// Gegen den Computer antwortet das Maskottchen selbst (passend zur eigenen Reaktion)
+const CPU_REPLY = {
+  kiki: { '😂': ['😂', '🙈'], '😱': ['🙈', '😂'], '🙈': ['😂', '💖'], '🤔': ['🤔', '🔥'], '💖': ['💖', '🙈'], '🔥': ['🔥', '😱'] },
+  kuro: { '😂': ['😹', '🐾'], '😱': ['🙀', '🐰'], '🙈': ['😹', '💙'], '🤔': ['🤓', '👓'], '💖': ['💙', '😻'], '🔥': ['😼', '🐟'] },
+};
 export function reactionBar(sid) {
   const bar = h('div', { class: 'reacts', role: 'group', 'aria-label': 'Reaktion schicken' });
+  const cpu = rivalOf(getSession(sid))?.kind || null;
+  let replyT = 0;
   for (const r of REACTIONS) {
     const b = h('button', { class: 'react', type: 'button', 'aria-label': `Reaktion ${r} schicken` }, r);
     b.addEventListener('click', () => {
-      sendFx({ kind: 'react', sid, e: r });
+      if (cpu) {
+        clearTimeout(replyT);
+        replyT = setTimeout(() => { if (bar.isConnected) floatEmoji(pick(CPU_REPLY[cpu][r])); }, rnd(700, 1300));
+      } else sendFx({ kind: 'react', sid, e: r });
       floatEmoji(r, b);
       haptic(8);
     });
@@ -340,12 +393,20 @@ export function peekButton({ label, reveal, warn }) {
 // ---------- Warte-Karte ----------
 export function waitCard(title, sub = '') {
   const el = h('div', { class: 'wait-card panel', role: 'status' });
-  el.innerHTML = `${mascot(currentTheme(), 'idle', 'wait-masc')}<p class="wait-title">${esc(title)}<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></p>${sub ? `<p class="soft small">${esc(sub)}</p>` : ''}`;
+  const cpu = cpuRival();
+  el.innerHTML = `${cpu ? `<span class="wait-cpu" aria-hidden="true">${mascot(cpu.kind, 'idle', 'wait-masc' + glassesCls())}<span class="wc-bubble"><i></i><i></i><i></i></span></span>` : mascot(currentTheme(), 'idle', 'wait-masc')}<p class="wait-title">${esc(title)}<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></p>${sub ? `<p class="soft small">${esc(sub)}</p>` : ''}`;
   return el;
 }
 
 // Hinweis im Fern-Modus, wenn das andere Handy gerade nicht verbunden ist
-export function partnerNote(mode) {
+// o.coop: Spiele, die man zusammen mit Oscar spielt (Abenteuer) – da gibt es keine Stufe und keinen Gegner
+export function partnerNote(mode, o = {}) {
+  const cpu = cpuRival();
+  if (cpu && o.coop) return `<p class="note cpu-note">${mascot(cpu.kind, 'happy', 'cn-m' + glassesCls())}<span><b>Zusammen mit ${esc(cpu.name)}</b><br>${esc(cpu.name)} hilft dir. Zählt nicht fürs Duell.</span></p>`;
+  if (cpu) {
+    const l = levelInfo(cpuLvl());
+    return `<p class="note cpu-note">${mascot(cpu.kind, 'happy', 'cn-m' + glassesCls())}<span><b>Gegen ${esc(cpu.name)}</b> · Stufe „${esc(l.title)}“<br>Zählt nur für deine Bilanz gegen ${esc(cpu.ihn)}, nicht fürs Duell.</span></p>`;
+  }
   if (mode !== 'remote') return '';
   const n = netState();
   if (n.status === 'online' && n.partner) return '';

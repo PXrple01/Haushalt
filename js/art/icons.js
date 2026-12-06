@@ -46,6 +46,8 @@ const P = {
   poke: '<path d="M9 11V5.6a1.6 1.6 0 0 1 3.2 0V10"/><path d="M12.2 9.5a1.6 1.6 0 0 1 3.2 0v1.2a1.6 1.6 0 0 1 3.2 0V15a6 6 0 0 1-6 6h-.4a6 6 0 0 1-4.6-2.2l-2.9-3.6a1.6 1.6 0 0 1 2.4-2.1L9 15"/>',
   home: '<path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/>',
   trash: '<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>',
+  pause: '<path d="M8.5 5v14M15.5 5v14"/>',
+  bars: '<path d="M6 20v-8M12 20V5M18 20v-5"/>',
 };
 
 export function iconSprite() {

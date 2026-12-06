@@ -1,7 +1,8 @@
 # Kicherkiste 💖💜
 
-Spiele für zwei – mit Baby-Design (Einhorn Kiki) und Lila-Design (Katze Kuro):
+Spiele für zwei – mit Baby-Design (Einhorn Kiki) und Lila-Design (Kater Oscar):
 
+- **Himmelhüpfer** – hüpf mit deiner Herzhälfte von Wolke zu Wolke in den Himmel: Garten, Wolken, Regenbogen, Sterne, Mond. Ihr hüpft beide **denselben Himmel**, jeder hat 3 Versuche, wer höher kommt, holt den Punkt. Drei Fische geben Oscar Zoomies, Staubsauger nur von oben anspringen! Die Flagge und der Geist des anderen hüpfen mit. Zählt **auch allein** fürs Duell.
 - **Krimi für zwei** – zwei Fälle, beide blutig (ab 16), beide mit zwei Handys. Fall 1 „Blutnacht im Hotel Edelweiß“: ein eingeschneites Berghotel, ein Toter im Weinkeller, acht Verdächtige. Jeder hat seine **eigene Akte**, die Uhr läuft für beide von 23 bis 6 Uhr. Durchsuchen, verhören, Beweise vorhalten, funken, rote Fäden ziehen – und am Ende **gemeinsam** die Anklage unterschreiben. Lang, schwer und blutig (ab 16). Fall 2 „Seid ihr alle da?“: ein Escape-Krimi im ausgebrannten Wiener Puppentheater – ein mörderischer Kasperl, fünf neue Zwei-Handy-Rätsel, Blut statt Leben, Entscheidungen über Leben und Tod, mehrere Enden (ca. 45–60 Minuten).
 - **Escape-Abenteuer** – zusammen statt gegeneinander: 7 Geschichten (z. B. „Flucht aus dem Regenbogenschloss“), je 4 Räume. Einer ist an den **Händen**, der andere hat das **Wissen** – nur wer redet, kommt raus. Braucht zwei Handys.
 - **Cutepresso** – erratet eine deutsche Redewendung in 6 Versuchen (grün = richtig, gelb = im Wort, lila = in einem anderen Wort). Runden-Duell oder Redewendung des Tages, 335 Redewendungen mit Bedeutung, süßes Maskottchen mit Sprüchen.
@@ -30,7 +31,8 @@ Danach startet die Kicherkiste wie eine App – im Modus „Nebeneinander“ sog
    - **Weit weg:** jeder spielt am eigenen Handy, live verbunden. Beim ersten Mal auf **beiden** Handys denselben Code eingeben (z. B. ein Wort, das nur ihr kennt).
 3. Spiel antippen, loslegen. Die **Duell-Bilanz** zählt mit, wer wie oft gewonnen hat: Am Handy steht sie unter der Begrüßung (antippen zeigt alle Spiele), am Computer links.
 4. **Blind-Rangliste mit Soulwatch:** Thema „Eure Soulwatch“ wählen. Ist Soulwatch auf diesem Handy in der Cloud angemeldet, geht es sofort; sonst einmal den Haushalts-Code aus Soulwatch eingeben (er bleibt nur auf dem Handy).
-5. **Abenteuer:** Escape-Abenteuer und Krimi für zwei wohnen hinter der Tür am Ende der Lobby (am Computer links) – getrennt von den schnellen Minispielen.
+5. **Allein spielen:** Nach „Wer spielt?“ **Allein** wählen. Dann spielt Kater **Oscar** mit – bei jedem Spiel, in drei Stufen (Verspielt, Clever, Profi), mit Sprüchen wie auf eurer Beziehungsseite. Lieber Kiki? In der Lobby umstellen. Spiele gegen Oscar haben eine eigene Bilanz und zählen **nicht** fürs Duell – nur der Himmelhüpfer zählt immer.
+6. **Abenteuer:** Escape-Abenteuer und Krimi für zwei wohnen hinter der Tür am Ende der Lobby (am Computer links) – getrennt von den schnellen Minispielen.
 
 ## Escape-Abenteuer in Kürze
 - Auf beiden Handys denselben Code eingeben (Weit weg), in der Lobby die Tür **Abenteuer** öffnen, dann eine Geschichte antippen und **Abenteuer starten**. Das andere Handy bekommt eine Einladung.

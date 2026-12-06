@@ -17,7 +17,7 @@ import { GROUPS, TOPICS, topicById, topicSets, deal } from './topics.js';
 import { loadSoulwatch, ownCode, forgetCode } from './soulwatch.js';
 import { playTopic } from './topic-view.js';
 import { soloRecord, recLine } from './record.js';
-import { shell, partnerNote, whoSeg, resolveWho, radioCards, resultCard, finale, markCelebrated, waitCard } from '../common.js';
+import { shell, partnerNote, whoSeg, resolveWho, radioCards, resultCard, finale, markCelebrated, waitCard, cpuRival } from '../common.js';
 
 const RULES = [
   'Zahlen 1–100: Zahlen kommen eine nach der anderen – blind, keiner weiß, was als Nächstes kommt.',
@@ -146,6 +146,7 @@ export function setup(root) {
     if (t.id === 'zahlen') {
       box.innerHTML = `<p class="lead measure">${solo
         ? 'Zahlen von 1 bis 100, eine nach der anderen. Wie viele bringst du unter, bevor eine nirgends mehr passt?'
+        : cpuRival() ? `Zahlen von 1 bis 100: Du und ${cpuRival().name} bekommt dieselben Zahlen und sortiert gleichzeitig. Wer bringt mehr unter?`
         : mode === 'remote'
         ? 'Zahlen von 1 bis 100: Ihr bekommt dieselben Zahlen und sortiert jeder auf seinem Handy. Wer bringt mehr unter?'
         : 'Zahlen von 1 bis 100: Ihr legt abwechselnd dieselbe Zahl auf eure eigene Leiter. Wer bringt mehr unter?'}</p>`;
@@ -261,7 +262,7 @@ export function setup(root) {
 
   $('[data-slot="who"]').append(segmented({
     label: 'Wer spielt?', value: solo ? 'solo' : 'duo', cls: 'who-seg',
-    options: [{ value: 'duo', label: 'Zu zweit' }, { value: 'solo', label: 'Allein' }],
+    options: cpuRival() ? [{ value: 'duo', label: `Gegen ${cpuRival().name}` }, { value: 'solo', label: 'Nur ich' }] : [{ value: 'duo', label: 'Zu zweit' }, { value: 'solo', label: 'Allein' }],
     onChange: (v) => { solo = v === 'solo'; paintWho(); detail(); },
   }));
   function paintWho() {
@@ -293,14 +294,15 @@ export function setup(root) {
     const m = solo ? 'couch' : mode;
     const one = solo ? { solo: p } : {};
     let id;
-    if (t.id === 'zahlen') id = createSession('blind', m, { slots, rounds, seed, first: solo ? p : who, ...one });
+    const noCpu = { noCpu: solo }; // „Nur ich“ spielt ohne Computer
+    if (t.id === 'zahlen') id = createSession('blind', m, { slots, rounds, seed, first: solo ? p : who, ...one }, noCpu);
     else {
       const k = kinds().includes(kind) ? kind : 'taste';
       const sets = t.sw
         ? deal(swPool(), slots, rounds, seed, k === 'score').map((items) => ({ name: t.name, top: 'Am liebsten', bot: 'Am wenigsten', items }))
         : topicSets(t, slots, rounds, seed, k);
       if (k === 'score') sets.forEach((x) => { x.top = 'Beste Wertung'; x.bot = 'Schwächste Wertung'; });
-      id = createSession('blind', m, { topic: t.id, kind: k, slots, rounds, first: solo ? p : who, seed, sets, ...one });
+      id = createSession('blind', m, { topic: t.id, kind: k, slots, rounds, first: solo ? p : who, seed, sets, ...one }, noCpu);
     }
     nav('#/spiel/' + id, { replace: true });
   });
@@ -491,7 +493,7 @@ export function play(root, sid) {
       winner: solo, title, aborted: st.aborted, game: 'blind',
       lines: st.aborted ? ['Du hast die Partie beendet.']
         : [`Du hast <b>${P.total}</b> <span class="soft">von ${max}</span> Zahlen einsortiert.`, per, recLine(rec, (v) => `${v} von ${max}`)].filter(Boolean),
-      onRematch: () => { const id = createSession('blind', 'couch', { slots: st.slots, rounds: st.rounds, seed: uid(8), first: solo, solo }); nav('#/spiel/' + id, { replace: true }); },
+      onRematch: () => { const id = createSession('blind', 'couch', { slots: st.slots, rounds: st.rounds, seed: uid(8), first: solo, solo }, { noCpu: true }); nav('#/spiel/' + id, { replace: true }); },
     });
     box.append(card);
   }

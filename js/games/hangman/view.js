@@ -11,7 +11,7 @@ import { nav } from '../../core/router.js';
 import { createSession, addEvent, getSession } from '../../core/sync.js';
 import { reduce, LEVELS, PARTS, partsShown, isLetter, enc } from './logic.js';
 import { WORD_CATS, WORD_LEVELS, wordItems } from '../../data/words.js';
-import { shell, partnerNote, whoSeg, radioCards, secretPicker, resultCard, finale, markCelebrated, reactionBar, onReactions, peekButton, waitCard } from '../common.js';
+import { shell, partnerNote, whoSeg, radioCards, secretPicker, resultCard, finale, markCelebrated, reactionBar, onReactions, peekButton, waitCard, cpuRival } from '../common.js';
 
 const RULES = [
   'Eine Person versteckt ein Wort, die andere rät Buchstabe für Buchstabe.',
@@ -76,7 +76,8 @@ export function setup(root) {
   const whoHint = body.querySelector('[data-slot="who-hint"]');
   const renderHint = () => {
     const g = other(setter);
-    whoHint.textContent = mode === 'remote'
+    const cpu = cpuRival();
+    whoHint.textContent = cpu ? (setter === p ? `Du versteckst ein Wort, ${cpu.name} rät Buchstabe für Buchstabe.` : `${cpu.name} versteckt ein Wort aus dem Pool, du rätst.`) : mode === 'remote'
       ? (setter === p ? `Du versteckst das Wort auf deinem Handy, ${nameOf(g)} rät auf ${g === 'jos' ? 'ihrem' : 'seinem'}.` : `${nameOf(setter)} versteckt das Wort, du rätst.`)
       : `${nameOf(g)} rät – bis dahin nicht hinschauen!`;
   };

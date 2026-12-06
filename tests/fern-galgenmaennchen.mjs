@@ -1,5 +1,5 @@
 // Zwei simulierte Handys (?net=local) spielen Galgenmännchen im Fern-Modus. Aufruf: node tests/fern-galgenmaennchen.mjs [bilder-ordner]
-import { chromium, openPage } from './helpers.mjs';
+import { chromium, openPage, pickWho } from './helpers.mjs';
 import { mkdirSync } from 'node:fs';
 const OUT = process.argv[2] || 'test-bilder'; // Screenshots landen hier
 mkdirSync(OUT, { recursive: true });
@@ -8,7 +8,7 @@ const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, ha
 const prefs = { mode: 'remote', code: 'testraum42' };
 const A = await openPage(browser, { context: ctx, ns: 'a', query: 'net=local', store: { me: 'jos', prefs } });
 const B = await openPage(browser, { context: ctx, ns: 'b', query: 'net=local', store: { me: 'joh', prefs } });
-await A.page.click('.wer-name.jos'); await B.page.click('.wer-name.joh');
+await pickWho(A.page, 'jos'); await pickWho(B.page, 'joh');
 await A.page.waitForTimeout(2500);
 await A.page.screenshot({ path: `${OUT}/r1-A-lobby.png` });
 await B.page.screenshot({ path: `${OUT}/r1-B-lobby.png` });

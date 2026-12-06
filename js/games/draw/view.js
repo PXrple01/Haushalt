@@ -13,7 +13,7 @@ import { reduce } from './logic.js';
 import { actorOf } from '../rounds.js';
 import { enc } from '../secret.js';
 import { pickTerm } from '../../data/terms.js';
-import { shell, resultCard, finale, markCelebrated, peekButton, waitCard } from '../common.js';
+import { shell, resultCard, finale, markCelebrated, peekButton, waitCard, cpuRival } from '../common.js';
 import { roundsSetup, scoreBar, ringTimer, countdown, transition, roundResultCard, flyStars } from '../rounds-ui.js';
 import { sketchCanvas, INKS, SIZES, thumb } from './canvas.js';
 
@@ -73,7 +73,7 @@ function showArt(a) {
 export function setup(root) {
   const { cleanup } = roundsSetup({
     root, game: 'draw', rules: RULES, hero: HERO,
-    intro: 'Einer kritzelt, der andere rät. Keine Buchstaben malen – nur Bilder!',
+    intro: cpuRival() ? `Abwechselnd kritzelt einer, der andere rät. ${cpuRival().name} malt Strich für Strich (im Katzengarten hat er viel geübt) – und rät bei deinen Bildern mit Katzen-Intuition: Je mehr du malst, desto eher kommt er drauf.` : 'Einer kritzelt, der andere rät. Keine Buchstaben malen – nur Bilder!',
   });
   const btn = h('button', { class: 'btn block', type: 'button' });
   btn.innerHTML = `${icon('palette')}<span>Kunstbuch ansehen</span>`;
@@ -111,6 +111,7 @@ export function play(root, sid) {
   const offs = [];
   let alive = true; // nach dem Verlassen keine Übergaben/Ereignisse mehr aus wartendem Code
   const iAct = (r = st.r) => !remote || actorOf(st, r) === p;
+  const cpu = !!getSession(sid)?.meta.cpu;
 
   function setView(v, node) {
     view = v;
@@ -237,7 +238,8 @@ export function play(root, sid) {
         if (ok && st.rounds[st.r]?.status === 'live') addEvent(sid, 'miss', { r: st.r });
       });
       row.append(skip);
-      box.append(got, row);
+      // Gegen den Computer: Er tippt selbst – richtig geraten beendet die Runde von allein
+      if (cpu) box.append(row); else box.append(got, row);
     } else {
       // Weit weg: raten
       let lastLvl = -1;

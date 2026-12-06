@@ -1,6 +1,6 @@
 // Zwei simulierte Handys spielen ein Escape-Abenteuer komplett durch – alle Rätsel werden über die Oberfläche gelöst.
 // Aufruf: node tests/fern-escape.mjs [bilder-ordner] [geschichte] [stufe]
-import { chromium, openPage, noHScroll } from './helpers.mjs';
+import { chromium, openPage, noHScroll, pickWho } from './helpers.mjs';
 import { mkdirSync } from 'node:fs';
 const OUT = process.argv[2] || 'test-bilder';
 const THEME = process.argv[3] || 'schloss';
@@ -14,7 +14,7 @@ const B = await openPage(browser, { context: ctx, ns: 'b', query: 'net=local', s
 const a = A.page, b = B.page; const W = (ms) => a.waitForTimeout(ms);
 const pageOf = { jos: a, joh: b };
 const nsOf = { jos: 'a', joh: 'b' };
-await a.click('.wer-name.jos'); await b.click('.wer-name.joh'); await W(2200);
+await pickWho(a, 'jos'); await pickWho(b, 'joh'); await W(2200);
 await a.click('[data-a="adventures"]'); await W(1300);
 await a.click('[data-game="escape"]'); await W(1200);
 await a.click(`.es-tcard[data-theme="${THEME}"]`); await W(700);

@@ -2,6 +2,7 @@
 // Verhöre, gemeinsame Anklageschrift, Ereignisse der Nacht, Auflösung mit Rekonstruktion.
 import { h, esc } from '../../core/dom.js';
 import { miniHalf } from '../../art/heart.js';
+import { icon } from '../../art/icons.js';
 import { me, prefs, get, set, on } from '../../core/store.js';
 import { nameOf, other, sleep } from '../../core/util.js';
 import { sheet, toast, confirmBox, announce } from '../../core/ui.js';
@@ -11,7 +12,9 @@ import { sfx, haptic } from '../../core/sound.js';
 import { nav, goBack } from '../../core/router.js';
 import { netState } from '../../core/net.js';
 import { createSession, addEvent, getSession } from '../../core/sync.js';
-import { shell, whoSeg, resolveWho, radioCards, partnerNote } from '../common.js';
+import { shell, whoSeg, resolveWho, radioCards, partnerNote, cpuRival, glassesCls } from '../common.js';
+import { mascot } from '../../art/mascots.js';
+import { isSolo } from '../../core/solo.js';
 import {
   CASE, reduce, fmtClock, has, test, canEnter, moveCost, spotInfo, variantOf, topicsFor, showEntry, visibleQuestions,
   pinsLeft, hintsLeft, pendingRadio, formComplete, costFor, COST, placeOf, alive, personOf, roomOf, spotOf, titleOf, roleOf,
@@ -44,8 +47,9 @@ const KIND_ORDER = ['spur', 'dok', 'aussage', 'funk', 'erk', 'fp', 'ding'];
 // Buchstaben einzeln (für Titel-Animation)
 const letters = (text) => esc(text).split(' ').map((w, wi) => `<span class="w">${[...w].map((ch, i) => `<span class="l" style="--i:${wi * 4 + i}">${ch}</span>`).join('')}</span>`).join(' ');
 
-function codeLink(linkEl) {
+function codeLink(linkEl, solo) {
   const render = () => {
+    if (solo) { linkEl.innerHTML = partnerNote('remote', { coop: true }); return; }
     const code = prefs.get('code');
     if (!code) {
       linkEl.innerHTML = `<div class="panel link-card kr-link">
@@ -77,7 +81,9 @@ function codeLink(linkEl) {
 export function setup(root) {
   const { el, body, cleanup } = shell({ root, game: 'krimi', rules: C.rules, mode: 'remote' });
   el.classList.add('kr-setup-screen');
-  if (prefs.get('code') && prefs.get('mode') !== 'remote') prefs.set('mode', 'remote');
+  const solo = isSolo(); // allein: du steuerst beide Ermittler – dich und Oscar
+  const rv = solo ? cpuRival() : null;
+  if (!solo && prefs.get('code') && prefs.get('mode') !== 'remote') prefs.set('mode', 'remote');
   let cas = get('krimiCase', 'edelweiss') === 'puppe' ? 'puppe' : 'edelweiss';
   let diff = 'normal';
   let who = me.get();
@@ -109,7 +115,8 @@ export function setup(root) {
   };
   body.innerHTML = `
     <div class="kr-setup stack">
-      <h2 class="kr-pickh">${letters('Wählt euren Fall')}</h2>
+      <h2 class="kr-pickh">${letters(solo ? 'Wähl deinen Fall' : 'Wählt euren Fall')}</h2>
+      ${solo ? `<p class="kr-solo-how">${mascot(rv.kind, 'happy', 'kr-sh-m' + glassesCls())}<span><b>Zwei Ermittler, ein Kopf.</b> Du steuerst dich <i>und</i> ${esc(rv.name)}. Oben wechselst du zwischen euren Akten. Wo ihr euch einig sein müsst, zieht ${esc(rv.name)} einfach mit.</span></p>` : ''}
       <div class="kr-cases" role="radiogroup" aria-label="Fall">${['edelweiss', 'puppe'].map((id, i) => `
         <button class="kr-case kr-casebtn${id === 'puppe' ? ' k2-casecard' : ''}" type="button" role="radio" data-case="${id}" style="--i:${i}">
           <span class="kr-case-art">${CASES[id].art()}<span class="kr-case-shade"></span>
@@ -154,15 +161,15 @@ export function setup(root) {
   });
   renderDetail();
   const linkEl = body.querySelector('[data-slot="link"]');
-  const renderLink = codeLink(linkEl);
+  const renderLink = codeLink(linkEl, solo);
   const offNet = on('net', () => { if (prefs.get('code')) renderLink(); });
   body.querySelector('.kr-start').addEventListener('click', () => {
-    if (!prefs.get('code')) {
+    if (!solo && !prefs.get('code')) {
       toast('Gebt zuerst euren gemeinsamen Code ein.', { icon: 'link' });
       linkEl.querySelector('#kr-code')?.focus();
       return;
     }
-    if (prefs.get('mode') !== 'remote') prefs.set('mode', 'remote');
+    if (!solo && prefs.get('mode') !== 'remote') prefs.set('mode', 'remote');
     sfx.thunder(); haptic([20, 40, 60]);
     const id = cas === 'puppe'
       ? createSession('krimi', 'remote', { case: 'puppe', diff, first: resolveWho(who), seed: Math.random().toString(36).slice(2, 10) })
@@ -176,10 +183,63 @@ export function setup(root) {
 // Spiel
 // =====================================================================
 export function play(root, sid) {
-  const s0 = getSession(sid)?.evs.find((e) => e.ty === 'setup');
-  if (s0?.d?.case === 'puppe') return play2(root, sid);
-  const p = me.get();
+  const s = getSession(sid);
+  const s0 = s?.evs.find((e) => e.ty === 'setup');
+  const run = (as) => (s0?.d?.case === 'puppe' ? play2 : play1)(root, sid, as);
+  return s?.meta.cpu ? soloSwitch(root, sid, run) : run();
+}
+
+// Allein: Du steuerst beide Ermittler. Ein Knopf oben wechselt zwischen deiner Akte und der von Oscar –
+// dann siehst du alles aus seiner Sicht und handelst für ihn (seine Pfoten können nämlich nicht tippen).
+function soloSwitch(root, sid, run) {
+  const human = me.get();
+  const cpu = getSession(sid).meta.cpu;
+  const rv = cpuRival();
+  const KEY = 'kr-as-' + sid;
+  let as = sessionStorage.getItem(KEY) === cpu ? cpu : human;
+  let off = null;
+  const chip = h('button', { class: 'kr-swap', type: 'button' });
+  const paint = () => {
+    const mine = as === human;
+    chip.classList.toggle('cpu', !mine);
+    chip.setAttribute('aria-label', mine ? `Zu ${rv.name}s Akte wechseln` : 'Zurück zu deiner Akte');
+    chip.innerHTML = mine
+      ? `${mascot(rv.kind, 'happy', 'kr-sw-m' + glassesCls())}<b>${esc(rv.name)}</b>${icon('swap')}`
+      : `${mascot(rv.kind, 'cheer', 'kr-sw-m' + glassesCls())}<span class="kr-sw-t"><small>Du steuerst ${esc(rv.name)}</small><b>Zurück zu dir</b></span>${icon('swap')}`;
+  };
+  const mount = () => {
+    try { off?.(); } catch (e) { console.error(e); }
+    root.replaceChildren();
+    document.body.classList.toggle('kr-as-cpu', as === cpu);
+    off = run(as === human ? undefined : as);
+    paint();
+    document.body.append(chip);
+  };
+  chip.addEventListener('click', () => {
+    const s = getSession(sid);
+    if (!s || reduce(s.meta, s.evs).phase === 'end') return;
+    as = as === human ? cpu : human;
+    sessionStorage.setItem(KEY, as);
+    sfx.whoosh(); haptic(12);
+    mount();
+    window.scrollTo(0, 0);
+    announce(as === cpu ? `Du steuerst jetzt ${rv.name}.` : 'Du bist wieder du selbst.');
+  });
+  mount();
+  // Am Ende gibt es nichts mehr zu wechseln
+  const offS = on('session', ({ id }) => {
+    if (id !== sid) return;
+    const s = getSession(sid);
+    chip.hidden = !s || reduce(s.meta, s.evs).phase === 'end';
+  });
+  chip.hidden = reduce(getSession(sid).meta, getSession(sid).evs).phase === 'end';
+  return () => { offS(); chip.remove(); document.body.classList.remove('kr-as-cpu'); try { off?.(); } catch (e) { console.error(e); } };
+}
+
+function play1(root, sid, as) {
+  const p = as || me.get();
   const q = other(p);
+  const send = (ty, d) => addEvent(sid, ty, d, { by: p }); // allein: auch für Oscar
   const { el, body, cleanup: shellOff } = shell({ root, game: 'krimi', sid, rules: C.rules });
   el.classList.add('kr-play');
   const back = h('div', { class: 'kr-backdrop', 'aria-hidden': 'true' });
@@ -187,7 +247,7 @@ export function play(root, sid) {
   el.prepend(back);
   const compute = () => { const s = getSession(sid); return reduce(s.meta, s.evs); };
   let st = compute();
-  const LKEY = 'kr_' + sid;
+  const LKEY = 'kr_' + sid + (as ? '_' + as : '');
   const stored = get(LKEY, null);
   const local = Object.assign({ tab: 'map', floor: null, sel: null, kind: 'all', seen: {}, talkSeen: {} }, stored || {});
   if (!stored) for (const id of st.order[p]) local.seen[id] = 1;
@@ -251,7 +311,7 @@ export function play(root, sid) {
     view.querySelector('.kr-go').addEventListener('click', () => {
       sfx.pop(); haptic(15);
       typer?.finish();
-      addEvent(sid, 'ready', {});
+      send('ready', {});
     });
     const story = view.querySelector('.kr-story');
     typer = typewriter([...story.querySelectorAll('.kr-para')]);
@@ -421,21 +481,21 @@ export function play(root, sid) {
     const act = a.dataset.a;
     if (act === 'floor') { local.floor = a.dataset.floor; local.sel = null; saveLocal(); sfx.tap(); renderPlay(); return; }
     if (act === 'go') { goTo(a.dataset.room); return; }
-    if (act === 'spot') { a.disabled = true; sfx.tap(); haptic(8); addEvent(sid, 'search', { room: st.pos[p], spot: a.dataset.spot }); return; }
+    if (act === 'spot') { a.disabled = true; sfx.tap(); haptic(8); send('search', { room: st.pos[p], spot: a.dataset.spot }); return; }
     if (act === 'totalk') { switchTab('talk'); return; }
     if (act === 'emil') { switchTab('talk'); startTalk('emil'); return; }
     if (act === 'clue') { openClue(a.dataset.clue); return; }
     if (act === 'kind') { local.kind = a.dataset.kind; saveLocal(); sfx.tap(); renderPlay(); return; }
     if (act === 'sus') { startTalk(a.dataset.who); return; }
-    if (act === 'topic') { a.disabled = true; sfx.tap(); addEvent(sid, 'ask', { who: st.with[p], topic: a.dataset.topic }); return; }
+    if (act === 'topic') { a.disabled = true; sfx.tap(); send('ask', { who: st.with[p], topic: a.dataset.topic }); return; }
     if (act === 'show') { openShowPicker(st.with[p]); return; }
-    if (act === 'prints') { a.disabled = true; sfx.click(); addEvent(sid, 'prints', { who: st.with[p] }); return; }
-    if (act === 'leave') { sfx.door(); addEvent(sid, 'leave', {}); return; }
+    if (act === 'prints') { a.disabled = true; sfx.click(); send('prints', { who: st.with[p] }); return; }
+    if (act === 'leave') { sfx.door(); send('leave', {}); return; }
     if (act === 'addpin') { openPinPicker(); return; }
     if (act === 'cancel-thread') { threadFrom = null; renderPlay(); return; }
     if (act === 'opt') { pickOpt(a); return; }
     if (act === 'sign') { sign(); return; }
-    if (act === 'unsign') { sfx.tap(); addEvent(sid, 'unsign', {}); return; }
+    if (act === 'unsign') { sfx.tap(); send('unsign', {}); return; }
     if (act === 'tab') { switchTab(a.dataset.tab); return; }
   }
   function selectRoom(id) {
@@ -454,7 +514,7 @@ export function play(root, sid) {
     local.sel = room;
     local.floor = floorOf(room);
     saveLocal();
-    addEvent(sid, 'go', { room });
+    send('go', { room });
   }
 
   // =====================================================================
@@ -605,10 +665,10 @@ export function play(root, sid) {
       if (!x) return;
       if (x === 'pin') { pinClue(id); sh.close(); return; }
       if (x === 'reply') { openClue(c.r); return; }
-      if (x === 'radio') { sfx.static(); haptic(10); addEvent(sid, 'radio', { clue: id }); return; }
-      if (x === 'cipher') { tool = openCipher({ solved: has(st, p, 'tagebuch_klar'), onSolve: (key) => addEvent(sid, 'cipher', { key }) }); return; }
-      if (x === 'safe') { tool = openSafe({ here: st.pos[p] === C.safe.room, onTry: (code) => addEvent(sid, 'safe', { code }) }); return; }
-      if (x === 'rub') { tool = openRub({ solved: has(st, p, 'erpressung'), onDone: () => addEvent(sid, 'rub', {}) }); return; }
+      if (x === 'radio') { sfx.static(); haptic(10); send('radio', { clue: id }); return; }
+      if (x === 'cipher') { tool = openCipher({ solved: has(st, p, 'tagebuch_klar'), onSolve: (key) => send('cipher', { key }) }); return; }
+      if (x === 'safe') { tool = openSafe({ here: st.pos[p] === C.safe.room, onTry: (code) => send('safe', { code }) }); return; }
+      if (x === 'rub') { tool = openRub({ solved: has(st, p, 'erpressung'), onDone: () => send('rub', {}) }); return; }
       if (x === 'fp') { openFpTool(); return; }
       if (x === 'chess') { tool = openChess(); }
     });
@@ -621,7 +681,7 @@ export function play(root, sid) {
   }
   function openFpTool() {
     const cards = C.order.filter((w) => has(st, p, 'fp_' + w)).map((w) => ({ who: w, name: personOf(w).name }));
-    tool = openFp({ cards, spec: (w) => personOf(w).fpc, hasSpur: has(st, p, 'wachsabdruck'), solved: has(st, p, 'fp_treffer'), onConfirm: (who) => addEvent(sid, 'fp', { who }) });
+    tool = openFp({ cards, spec: (w) => personOf(w).fpc, hasSpur: has(st, p, 'wachsabdruck'), solved: has(st, p, 'fp_treffer'), onConfirm: (who) => send('fp', { who }) });
   }
 
   // =====================================================================
@@ -642,7 +702,7 @@ export function play(root, sid) {
     if (pinsLeft(st) <= 0) { toast('Keine Nadeln mehr frei.', { icon: 'info' }); return; }
     const pos = freeSpot();
     sfx.pop(); haptic(10);
-    addEvent(sid, 'pin', { clue: id, x: pos.x, y: pos.y });
+    send('pin', { clue: id, x: pos.x, y: pos.y });
     toast(`»${C.clues[id].t}« hängt jetzt an der Tafel.`, { icon: 'check', action: { label: 'Zur Tafel', run: () => switchTab('board') } });
   }
   function renderBoard() {
@@ -718,7 +778,7 @@ export function play(root, sid) {
     drag = null;
     d.pin.classList.remove('drag');
     if (d.moved) {
-      addEvent(sid, 'pmove', { clue: d.id, x: d.nx, y: d.ny });
+      send('pmove', { clue: d.id, x: d.nx, y: d.ny });
       if (deferBoard) { deferBoard = false; renderPlay(); }
       return;
     }
@@ -726,7 +786,7 @@ export function play(root, sid) {
       const a = threadFrom;
       threadFrom = null;
       sfx.draw(); haptic(12);
-      addEvent(sid, 'thread', { a, b: d.id });
+      send('thread', { a, b: d.id });
       return;
     }
     if (threadFrom === d.id) { threadFrom = null; renderPlay(); return; }
@@ -748,8 +808,8 @@ export function play(root, sid) {
       sh.close(true);
       if (x === 'read') openClue(id);
       else if (x === 'thread') { threadFrom = id; sfx.tap(); renderPlay(); }
-      else if (x === 'cut') { for (const [a, b] of linked) addEvent(sid, 'unthread', { a, b }); sfx.tap(); }
-      else if (x === 'unpin') { sfx.whoosh(); addEvent(sid, 'unpin', { clue: id }); }
+      else if (x === 'cut') { for (const [a, b] of linked) send('unthread', { a, b }); sfx.tap(); }
+      else if (x === 'unpin') { sfx.whoosh(); send('unpin', { clue: id }); }
     });
   }
   function openPinPicker() {
@@ -775,10 +835,10 @@ export function play(root, sid) {
     if (st.pos[p] !== place) {
       const can = canEnter(st, p, place);
       if (!can.ok) { toast(can.msg, { icon: 'lock' }); return; }
-      addEvent(sid, 'go', { room: place });
+      send('go', { room: place });
     }
     sfx.door(); haptic(8);
-    addEvent(sid, 'talk', { who });
+    send('talk', { who });
   }
   function renderTalk() {
     const who = st.with[p];
@@ -879,7 +939,7 @@ export function play(root, sid) {
       if (!b || b.disabled) return;
       sh.close(true);
       sfx.stamp(); haptic(14);
-      addEvent(sid, 'show', { who, clue: b.dataset.clue });
+      send('show', { who, clue: b.dataset.clue });
     });
   }
 
@@ -930,7 +990,7 @@ export function play(root, sid) {
       v = cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v];
     } else if (st.form[qq.id] === v) return;
     sfx.tap(); haptic(6);
-    addEvent(sid, 'aset', { q: qq.id, v });
+    send('aset', { q: qq.id, v });
   }
   async function sign() {
     if (!formComplete(st)) return;
@@ -942,7 +1002,7 @@ export function play(root, sid) {
     });
     if (!ok || !alive_) return;
     sfx.stamp(); haptic([20, 30, 40]);
-    addEvent(sid, 'sign', { v: st.formV });
+    send('sign', { v: st.formV });
   }
 
   // =====================================================================
@@ -953,7 +1013,7 @@ export function play(root, sid) {
     const ok = await confirmBox({ title: 'Tipp von Inspektor Hofer?', text: `Kostet ${COST.hint} Minuten und 3 Punkte. Ihr habt noch ${hintsLeft(st)}.`, ok: 'Tipp holen' });
     if (!ok || !alive_) return;
     sfx.static();
-    addEvent(sid, 'hint', { n: st.hintsUsed + 1 });
+    send('hint', { n: st.hintsUsed + 1 });
   }
   function showHint(f) {
     const hnt = C.hints.find((x) => x.id === f.id);

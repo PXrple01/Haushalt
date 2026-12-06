@@ -111,6 +111,7 @@ export function play(root, sid) {
   const p = me.get();
   const { body, mode, cleanup: shellOff } = shell({ root, game: 'number', sid, rules: RULES });
   const remote = mode === 'remote';
+  const cpu = !!getSession(sid)?.meta.cpu;
   const compute = () => { const s = getSession(sid); return reduce(s.meta, s.evs); };
   let st = compute();
   let view = '';
@@ -289,6 +290,7 @@ export function play(root, sid) {
     chips.innerHTML = [...CARD_CATS, { id: 'zufall', label: '🎲 Überrasch mich' }].map((c) => `<button class="chip" type="button" data-cat="${c.id}" aria-pressed="${c.id === ideaCat}">${esc(c.label)}</button>`).join('');
     const draw = () => {
       let cards = ideaCat === 'alle' || ideaCat === 'zufall' ? CARDS.slice() : CARDS.filter((c) => c.cat === ideaCat);
+      if (cpu) cards = cards.filter((c) => c.test);
       if (ideaCat === 'zufall') cards = cards.filter((c) => !used.has(c.id)).sort(() => Math.random() - .5).slice(0, 6);
       list.innerHTML = cards.map((c, i) => `<button class="idea${used.has(c.id) ? ' used' : ''}" type="button" data-id="${c.id}" style="--i:${Math.min(i, 12)}"><span class="i-e" aria-hidden="true">${c.e}</span><span class="i-q">${esc(c.q)}</span>${c.test ? `<span class="i-auto" title="Streicht danach automatisch">${icon('sparkle')}</span>` : ''}</button>`).join('');
       chips.querySelectorAll('.chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cat === ideaCat)));
@@ -301,7 +303,7 @@ export function play(root, sid) {
       draw();
     });
     draw();
-    const intro = h('p', { class: 'soft small' }, `${CARDS.length} Fragen. ${remote ? 'Antippen schickt die Frage ab.' : 'Antippen, laut vorlesen, Antwort festhalten.'} Mit ✨ streicht die App danach automatisch.`);
+    const intro = h('p', { class: 'soft small' }, cpu ? `${CARDS.filter((c) => c.test).length} Fragen. Antippen schickt die Frage ab, danach streicht die App automatisch.` : `${CARDS.length} Fragen. ${remote ? 'Antippen schickt die Frage ab.' : 'Antippen, laut vorlesen, Antwort festhalten.'} Mit ✨ streicht die App danach automatisch.`);
     const body_ = h('div', { class: 'stack' }, intro, chips, list);
     const sh = sheet({ title: 'Fragen-Ideen', body: body_ });
     list.addEventListener('click', (e) => {
@@ -350,13 +352,17 @@ export function play(root, sid) {
 
   function composer() {
     const c = h('div', { class: 'composer stack', style: { '--gap': '10px' } });
-    c.innerHTML = `<form class="row compose-row" autocomplete="off">
+    // Gegen den Computer: nur Fragen von den Karten (die kann er ehrlich beantworten)
+    c.innerHTML = cpu ? `<button class="btn primary big block" type="button" data-a="ideas">${icon('bulb')}<span>Frage aussuchen</span></button>
+      <p class="soft small center">${esc(nameOf(other(p)))} versteht die Fragen von den Karten und antwortet ehrlich.</p>
+      <div class="row nu-tools"><button class="btn grow" type="button" data-a="guess">${icon('target')}<span>Zahl tippen</span></button>
+        <button class="btn grow quiet" type="button" data-a="giveup">${icon('flag')}<span>Aufgeben</span></button></div>` : `<form class="row compose-row" autocomplete="off">
         <input class="field grow" maxlength="160" placeholder="Deine Ja/Nein-Frage …" aria-label="Deine Frage" enterkeyhint="send">
         <button class="btn primary square" type="submit" aria-label="Frage senden">${icon('send')}</button></form>
       <div class="row nu-tools"><button class="btn grow" type="button" data-a="ideas">${icon('bulb')}<span>Ideen</span></button>
         <button class="btn grow" type="button" data-a="guess">${icon('target')}<span>Zahl tippen</span></button></div>
       <button class="btn small quiet" type="button" data-a="giveup">${icon('flag')}<span>Aufgeben</span></button>`;
-    const input = c.querySelector('input');
+    const input = c.querySelector('input') || h('input');
     let lastTyping = 0;
     input.addEventListener('input', () => { if (Date.now() - lastTyping > 2000) { lastTyping = Date.now(); sendFx({ kind: 'typing', sid }); } });
     c.querySelector('form').addEventListener('submit', (e) => {

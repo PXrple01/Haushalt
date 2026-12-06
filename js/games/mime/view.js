@@ -13,7 +13,8 @@ import { reduce } from './logic.js';
 import { actorOf } from '../rounds.js';
 import { enc } from '../secret.js';
 import { pickTerm } from '../../data/terms.js';
-import { shell, resultCard, finale, markCelebrated, peekButton, waitCard } from '../common.js';
+import { shell, resultCard, finale, markCelebrated, peekButton, waitCard, cpuRival } from '../common.js';
+import { cpuStage } from '../emo-ui.js';
 import { roundsSetup, scoreBar, ringTimer, countdown, transition, roundResultCard, flyStars } from '../rounds-ui.js';
 
 const RULES = [
@@ -31,7 +32,7 @@ const STAGE = `<div class="stage-hero" aria-hidden="true">
 export function setup(root) {
   const { cleanup } = roundsSetup({
     root, game: 'mime', rules: RULES, hero: STAGE,
-    intro: 'Einer stellt dar, der andere rät laut. Wer darstellt, sieht den Begriff – und dann heißt es: Bühne frei!',
+    intro: cpuRival() ? `Emoji-Pantomime: ${cpuRival().name} kann nicht reden – er spielt dir Begriffe mit Emojis und Buchstaben-Tipps vor. Bist du dran, zeigst du ihm deinen Begriff mit Emojis, und er rät.` : 'Einer stellt dar, der andere rät laut. Wer darstellt, sieht den Begriff – und dann heißt es: Bühne frei!',
   });
   return cleanup;
 }
@@ -56,6 +57,9 @@ export function play(root, sid) {
   const offs = [];
   let alive = true; // nach dem Verlassen keine Übergaben/Ereignisse mehr aus wartendem Code
   const iAct = (r = st.r) => !remote || actorOf(st, r) === p;
+  // Gegen den Computer: Emoji-Pantomime (er spielt mit Emojis vor, du zeigst ihm Emojis)
+  const cpu = !!getSession(sid)?.meta.cpu;
+  let live = null;
 
   function setView(v, node) {
     view = v;
@@ -116,11 +120,24 @@ export function play(root, sid) {
     box.innerHTML = `<div class="spot-a" aria-hidden="true"></div><div class="spot-b" aria-hidden="true"></div>`;
     timer = ringTimer();
     const info = h('p', { class: 'live-hint' });
-    info.innerHTML = remote && actor !== p
+    if (cpu) {
+      info.innerHTML = actor === p ? `Du spielst vor – <b>${esc(nameOf(other(p)))}</b> rät.` : `<b>${esc(nameOf(actor))}</b> spielt dir den Begriff mit Emojis vor. Was ist es?`;
+      live = cpuStage({ sid, st, p, actor });
+      box.append(timer, info, live.el);
+      if (actor === p) {
+        const skip = h('button', { class: 'btn small quiet', type: 'button' });
+        skip.innerHTML = `${icon('flag')}<span>Aufgeben</span>`;
+        skip.addEventListener('click', async () => {
+          const ok = await confirmBox({ title: 'Begriff aufgeben?', text: 'Dann gibt es für diese Runde keine Punkte.', ok: 'Aufgeben' });
+          if (ok && st.rounds[st.r]?.status === 'live') addEvent(sid, 'miss', { r: st.r });
+        });
+        box.append(h('div', { class: 'row center live-tools' }, skip));
+      }
+    } else info.innerHTML = remote && actor !== p
       ? `<b>${esc(nameOf(actor))}</b> stellt dar – rate laut!<br><span class="soft small">${esc(nameOf(actor))} tippt auf „Erraten!“, wenn du richtig liegst.</span>`
       : `<b>${esc(nameOf(actor))}</b> stellt dar, <b>${esc(nameOf(other(actor)))}</b> rät laut.`;
-    box.append(timer, info);
-    if (iAct()) {
+    if (!cpu) box.append(timer, info);
+    if (iAct() && !cpu) {
       const got = h('button', { class: 'btn primary big block', type: 'button' });
       got.innerHTML = `${icon('sparkle')}<span>Erraten!</span>`;
       got.addEventListener('click', () => {
@@ -204,7 +221,7 @@ export function play(root, sid) {
     const actor = actorOf(st, st.r);
     if (R?.status === 'live') { if (view !== 'live') renderLive(); return; }
     if (remote && actor !== p) {
-      if (view !== 'wait') setView('wait', waitCard(`${nameOf(actor)} sucht sich einen Begriff aus`, 'Am besten mit Videoanruf – gleich geht’s los!'));
+      if (view !== 'wait') setView('wait', waitCard(`${nameOf(actor)} sucht sich einen Begriff aus`, cpu ? 'Gleich spielt er ihn dir mit Emojis vor.' : 'Am besten mit Videoanruf – gleich geht’s los!'));
       return;
     }
     if (!remote && handed !== st.r) {
@@ -237,6 +254,7 @@ export function play(root, sid) {
     if (view === 'pick' && R && prev.rounds[st.r] && R.term !== prev.rounds[st.r].term) { renderPick(); return; }
     // Andere Seite hat gestartet → Ergebnis überspringen und zur Bühne
     if (R?.status === 'live' && view !== 'live') { pendingResult = null; renderLive(); return; }
+    if (R?.status === 'live' && view === 'live' && live) { live.refresh(st); return; }
     decide();
   }
 

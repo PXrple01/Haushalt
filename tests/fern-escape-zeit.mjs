@@ -1,6 +1,6 @@
 // Escape-Abenteuer: Zeit läuft ab (Uhr vorgestellt) → „Ohne Zeit weiterspielen“ → später Aufgeben. Plus Lobby-Liste.
 // Aufruf: node tests/fern-escape-zeit.mjs [bilder-ordner]
-import { chromium, openPage } from './helpers.mjs';
+import { chromium, openPage, pickWho } from './helpers.mjs';
 import { mkdirSync } from 'node:fs';
 const OUT = process.argv[2] || 'test-bilder';
 mkdirSync(OUT, { recursive: true });
@@ -10,7 +10,7 @@ const prefs = { mode: 'remote', code: 'escapezeit1' };
 const A = await openPage(browser, { context: ctx, ns: 'a', query: 'net=local', store: { me: 'jos', prefs } });
 const B = await openPage(browser, { context: ctx, ns: 'b', query: 'net=local', store: { me: 'joh', prefs } });
 const a = A.page, b = B.page; const W = (ms) => a.waitForTimeout(ms);
-await a.click('.wer-name.jos'); await b.click('.wer-name.joh'); await W(2200);
+await pickWho(a, 'jos'); await pickWho(b, 'joh'); await W(2200);
 await a.click('[data-a="adventures"]'); await W(1300);
 await a.click('[data-game="escape"]'); await W(1000);
 await a.click('.es-tcard[data-theme="spuk"]'); await W(600);
@@ -44,7 +44,7 @@ console.log('ERR A', JSON.stringify(A.errors), 'ERR B', JSON.stringify(B.errors)
 const C = await openPage(browser, { context: ctx, ns: 'c', query: 'net=local', store: { me: 'jos', prefs: { mode: 'remote', code: 'escapezeit2' } } });
 const D = await openPage(browser, { context: ctx, ns: 'd', query: 'net=local', store: { me: 'joh', prefs: { mode: 'remote', code: 'escapezeit2' } } });
 const c = C.page, d = D.page;
-await c.click('.wer-name.jos'); await d.click('.wer-name.joh'); await W(2200);
+await pickWho(c, 'jos'); await pickWho(d, 'joh'); await W(2200);
 await c.click('[data-a="adventures"]'); await W(1300);
 await c.click('[data-game="escape"]'); await W(1000);
 await c.click('.es-tcard[data-theme="mond"]'); await W(600);

@@ -37,7 +37,7 @@ export function openSettings() {
       <button class="btn block" type="button" data-a="who">${icon('users')}<span>Person wechseln</span></button>
       <button class="btn quiet block" type="button" data-a="reset">${icon('trash')}<span>Duell-Bilanz zurücksetzen</span></button>
     </div>
-    <p class="ver">Kicherkiste 3.7 – gemacht für ${esc(nameOf('jos'))} und ${esc(nameOf('joh'))}</p>`;
+    <p class="ver">Kicherkiste 3.8 – gemacht für ${esc(nameOf('jos'))} und ${esc(nameOf('joh'))}</p>`;
   body.querySelector('[data-slot="code"]').value = prefs.get('code') || '';
 
   const themeSeg = segmented({

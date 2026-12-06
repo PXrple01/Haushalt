@@ -1,7 +1,7 @@
 // Cutepresso-Layout auf Handygröße: Seite darf nicht scrollen, „Grüne einsetzen“ trägt grüne Buchstaben ein,
 // Gegner-Leiste klappt auf, letzte Zeile bleibt sichtbar.
 // Aufruf: node tests/cutepresso-layout.mjs [bilder-ordner]
-import { chromium, openPage } from './helpers.mjs';
+import { chromium, openPage, pickWho } from './helpers.mjs';
 import { mkdirSync } from 'node:fs';
 const OUT = process.argv[2] || 'test-bilder';
 mkdirSync(OUT, { recursive: true });
@@ -14,7 +14,7 @@ for (const vp of [{ width: 430, height: 932 }, { width: 360, height: 700 }]) {
   const prefs = { mode: 'remote', code: 'testraum-cpl-' + vp.width };
   const A = await openPage(browser, { context: ctx, ns: 'a', query: 'net=local', store: { me: 'joh', prefs } });
   const B = await openPage(browser, { context: ctx, ns: 'b', query: 'net=local', store: { me: 'jos', prefs } });
-  await A.page.click('.wer-name.joh'); await B.page.click('.wer-name.jos');
+  await pickWho(A.page, 'joh'); await pickWho(B.page, 'jos');
   await A.page.waitForTimeout(2200);
   await A.page.click('[data-game="cutepresso"]'); await A.page.waitForTimeout(600);
   await A.page.click('.rcard[data-value="tag"]');  // Redewendung des Tages, wie auf dem Screenshot

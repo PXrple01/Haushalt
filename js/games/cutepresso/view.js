@@ -12,7 +12,7 @@ import { nav } from '../../core/router.js';
 import { createSession, addEvent, getSession } from '../../core/sync.js';
 import { LINES } from '../../data/redewendungen.js';
 import { reduce, MAX, LEVELS, couchTurn, keyColors, knownGreens, dayKey, splitLike } from './logic.js';
-import { shell, partnerNote, whoSeg, resolveWho, radioCards, resultCard, finale, markCelebrated, waitCard, onReactions, reactionBar } from '../common.js';
+import { shell, partnerNote, whoSeg, resolveWho, radioCards, resultCard, finale, markCelebrated, waitCard, onReactions, reactionBar, cpuRival } from '../common.js';
 
 const RULES = [
   'Findet die geheime <b>Redewendung</b> in höchstens 6 Versuchen. Wie viele Wörter und Buchstaben sie hat, seht ihr an den Kästchen.',
@@ -58,7 +58,8 @@ export function setup(root) {
   body.innerHTML = `
     <div class="setup stack cp-setup">
       <div class="cp-hero" aria-hidden="true">${rowHTML([['H', 'A', 'L', 'S'], ['Ü', 'B', 'E', 'R'], ['K', 'O', 'P', 'F']], [['g', 'x', 'y', 'g'], ['p', 'g', 'x', 'x'], ['g', 'g', 'y', 'p']])}</div>
-      <p class="lead measure">${mode === 'remote'
+      <p class="lead measure">${cpuRival() ? `Du und ${cpuRival().name} ratet gleichzeitig dieselbe Redewendung. Wer schneller löst, holt die Runde – grün, gelb und lila helfen.`
+        : mode === 'remote'
         ? 'Ihr ratet beide dieselbe Redewendung – jeder auf seinem Handy. Grün, gelb und lila helfen euch.'
         : 'Ihr ratet nacheinander dieselbe Redewendung. Der andere schaut weg!'}</p>
       <section class="setup-sec stack"><h2 class="setup-h">Was spielen wir?</h2><div data-slot="kind"></div></section>

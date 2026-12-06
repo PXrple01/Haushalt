@@ -29,6 +29,8 @@ import { TOPICS, topicById, topicSets, deal, parseItem, SURPRISE } from '../js/g
 import { WORDS as BL_WORDS } from '../js/games/blind/words.js';
 import { MEDIA } from '../js/games/blind/media.js';
 import { watched } from '../js/games/blind/swlist.js';
+import * as JP from '../js/games/jump/logic.js';
+import { makeWorld, U, JUMP, G } from '../js/games/jump/world.js';
 
 let n = 0;
 const ev = (by, ty, d = {}) => ({ id: 'e' + (++n), n, by, t: n, ty, d });
@@ -1132,6 +1134,72 @@ test('Super-Tic-Tac-Toe: Gewinnlinie im großen Feld', () => {
   st.boards[2] = 'jos';
   assert.equal(TT.lineOf(st.boards, 'jos'), 0);
   assert.equal(TT.lineOf(['draw', 'draw', 'draw', null, null, null, null, null, null], 'jos'), null);
+});
+
+test('Himmelhüpfer: Nebeneinander – 3 Versuche je Person, der höchste zählt', () => {
+  const evs = [ev('jos', 'setup', { seed: 'abc', first: 'joh' })];
+  let st = JP.reduce(meta('jump'), evs);
+  assert.equal(st.seed, 'abc');
+  assert.equal(JP.activeOf(st), 'joh');
+  for (const h of [40, 95, 60]) evs.push(ev('jos', 'run', { p: 'joh', h, fish: 2 }));
+  st = JP.reduce(meta('jump'), evs);
+  assert.equal(st.best.joh.h, 95);
+  assert.equal(st.best.joh.n, 2);
+  assert.equal(st.done.joh, true);
+  assert.equal(JP.activeOf(st), 'jos');
+  evs.push(ev('jos', 'run', { p: 'joh', h: 500 })); // 4. Versuch zählt nicht
+  st = JP.reduce(meta('jump'), evs);
+  assert.equal(st.best.joh.h, 95);
+  evs.push(ev('jos', 'run', { p: 'jos', h: 120 }));
+  st = JP.reduce(meta('jump'), evs);
+  assert.equal(st.phase, 'play');
+  evs.push(ev('jos', 'done', { p: 'jos' }));
+  st = JP.reduce(meta('jump'), evs);
+  assert.equal(st.phase, 'end');
+  assert.equal(st.winner, 'jos');
+  assert.match(JP.endLine(st), /120 m gegen 95 m/);
+});
+
+test('Himmelhüpfer: Weit weg – nur eigene Versuche, gleich hoch = unentschieden, Unsinn wird ignoriert', () => {
+  const evs = [ev('jos', 'setup', { seed: 's1' })];
+  evs.push(ev('jos', 'run', { p: 'joh', h: 70 })); // „p“ zählt im Fern-Modus nicht: jos hüpft für sich
+  evs.push(ev('joh', 'run', { h: -5 }), ev('joh', 'run', { h: 'viel' }), ev('joh', 'run', { h: 1e9 }));
+  let st = JP.reduce(meta('jump', 'remote'), evs);
+  assert.equal(st.best.jos.h, 70);
+  assert.equal(st.runs.joh.length, 0);
+  assert.equal(JP.todo(st, 'joh'), 'Hüpfen');
+  evs.push(ev('joh', 'done', {})); // ohne Versuch nicht fertig
+  st = JP.reduce(meta('jump', 'remote'), evs);
+  assert.equal(st.done.joh, false);
+  evs.push(ev('joh', 'run', { h: 70 }), ev('joh', 'done', {}), ev('jos', 'done', {}));
+  st = JP.reduce(meta('jump', 'remote'), evs);
+  assert.equal(st.phase, 'end');
+  assert.equal(st.winner, 'draw');
+});
+
+test('Himmelhüpfer: Geist passt hin und zurück in den Text (und bleibt klein)', () => {
+  const pts = Array.from({ length: 400 }, (_, i) => [(i * 7.3) % 100, i * 1.5]);
+  const g = JP.encodeGhost(pts);
+  assert.equal(g.length, 400 * 3);
+  const back = JP.decodeGhost(g);
+  assert.equal(back.length, 400);
+  back.forEach(([x, y], i) => { assert.ok(Math.abs(x - pts[i][0]) <= 0.8, `x ${i}`); assert.ok(Math.abs(y - pts[i][1]) <= 0.25, `y ${i}`); });
+  assert.deepEqual(JP.decodeGhost('§§§'), []);
+  assert.ok(JP.encodeGhost(Array(5000).fill([50, 10])).length <= 3600); // passt ins Ereignis (< 4000 Zeichen)
+});
+
+test('Himmelhüpfer: Der Himmel ist für beide gleich und jeder Sprung schaffbar', () => {
+  const a = makeWorld('gleich'), b = makeWorld('gleich'), c = makeWorld('anders');
+  a.ensure(800 * U); b.ensure(800 * U); c.ensure(800 * U);
+  const sig = (w) => w.plats.slice(0, 300).map((p) => `${p.kind}${p.x.toFixed(2)}/${p.y.toFixed(2)}`).join(',');
+  assert.equal(sig(a), sig(b));
+  assert.notEqual(sig(a), sig(c));
+  const reach = JUMP * JUMP / (2 * G); // Sprunghöhe
+  for (let i = 0; i < 60; i++) {
+    const w = makeWorld('w' + i); w.ensure(1200 * U);
+    const ps = w.plats.filter((p) => p.kind !== 'b').sort((x, y) => x.y - y.y);
+    for (let j = 1; j < ps.length; j++) assert.ok(ps[j].y - ps[j - 1].y < reach - 6, `Lücke zu groß in w${i}`);
+  }
 });
 
 console.log(`\n${ok} Prüfungen bestanden.`);

@@ -1,13 +1,13 @@
 // Zwei simulierte Handys spielen Pantomime im Fern-Modus (3 Runden pro Person).
 // Prüft: Begriff nur beim Darsteller, Timer + Punkte bei beiden, gleiches Ergebnis. Aufruf: node tests/fern-pantomime.mjs
-import { chromium, openPage } from './helpers.mjs';
+import { chromium, openPage, pickWho } from './helpers.mjs';
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
 const prefs = { mode: 'remote', code: 'pantotest1' };
 const A = await openPage(browser, { context: ctx, ns: 'a', query: 'net=local', store: { me: 'jos', prefs } });
 const B = await openPage(browser, { context: ctx, ns: 'b', query: 'net=local', store: { me: 'joh', prefs } });
 const a = A.page, b = B.page; const W = (ms) => a.waitForTimeout(ms);
-await a.click('.wer-name.jos'); await b.click('.wer-name.joh'); await W(2200);
+await pickWho(a, 'jos'); await pickWho(b, 'joh'); await W(2200);
 await a.click('[data-game="mime"]'); await W(800);
 await a.click('[data-a="start"]'); await W(1200);
 await b.click('.invite .btn.primary'); await W(1500);

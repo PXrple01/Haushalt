@@ -1,7 +1,7 @@
 // Zwei simulierte Handys spielen „Krimi für zwei“: Start, Karte, Durchsuchen, Akte, Tafel mit Faden, Verhöre (Bluff),
 // Werkzeuge, Ereignisse der Nacht, gemeinsame Anklage, Auflösung. Macht Bildschirmfotos.
 // Aufruf: node tests/fern-krimi.mjs [bilder-ordner]   (Umgebung: RUHIG=1 für weniger Bewegung, BREITE/HOEHE)
-import { chromium, openPage, noHScroll } from './helpers.mjs';
+import { chromium, openPage, noHScroll, pickWho } from './helpers.mjs';
 import { mkdirSync } from 'node:fs';
 const OUT = process.argv[2] || 'test-bilder';
 mkdirSync(OUT, { recursive: true });
@@ -33,7 +33,7 @@ const emit = async (pg, ty, d) => pg.evaluate(async ([ty, d]) => {
 const closeSheets = async (pg) => { for (let i = 0; i < 3; i++) { if (await pg.locator('.sheet-wrap').count()) { await pg.keyboard.press('Escape'); await pg.waitForTimeout(350); } } };
 const dismissNews = async (pg) => { for (let i = 0; i < 6; i++) { const n = pg.locator('.kr-news .btn.primary'); if (await n.count()) { await n.first().click(); await pg.waitForTimeout(450); } else break; } };
 
-await a.click('.wer-name.jos'); await b.click('.wer-name.joh'); await W(2200);
+await pickWho(a, 'jos'); await pickWho(b, 'joh'); await W(2200);
 check(await a.locator('.toy.krimi').count() === 0, 'Krimi steht nicht mehr zwischen den Minispielen');
 await shot(a, '00-lobby');
 await a.click('[data-a="adventures"]'); await W(1300);

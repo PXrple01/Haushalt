@@ -488,3 +488,84 @@ html:has(.setup > [data-a="start"], .kr-setup > .kr-start) { scroll-padding-bott
 @keyframes kk-idea { from { opacity: 0; transform: translateY(8px); } }
 .idea.used { opacity: .5; }
 .idea.used .i-q::after { content: " · schon gefragt"; font-weight: 600; font-size: var(--fs-xs); color: var(--ink-faint); }
+
+/* =====================================================================
+   Allein gegen den Computer (Oscar / Kiki)
+   ===================================================================== */
+/* Kopfzeile: kleines Maskottchen, beim Überlegen wackelt es */
+.g-sub .g-cpu { display: inline-grid; place-items: center; width: 22px; height: 22px; margin: -4px 0; }
+.g-sub .g-cpu .masc { width: 26px; height: 26px; }
+.g-sub .g-cpu.think .masc { animation: kk-think 1.1s ease-in-out infinite; }
+@keyframes kk-think { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(8deg) translateY(-2px); } }
+.g-sub .dots i { width: 4px; height: 4px; }
+/* Er sagt etwas (erschrocken, stolz …): kleine Sprechblase statt der Unterzeile */
+.g-sub .g-say {
+  max-width: min(64vw, 320px); padding: 2px 10px; border-radius: 12px; background: var(--surface-2); color: var(--ink);
+  text-align: left; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  animation: kk-say-in .3s var(--ease-spring);
+}
+@keyframes kk-say-in { from { transform: scale(.6); opacity: 0; } }
+/* Am Ende: Oscar (oder Kiki) sagt noch etwas */
+.res-cpu { display: flex; align-items: center; gap: 12px; width: min(100%, 380px); margin: 2px auto 4px; text-align: left; }
+.res-cpu .res-cpu-m { width: 64px; height: 64px; flex: none; }
+.res-say {
+  position: relative; flex: 1; margin: 0; padding: 10px 14px; border-radius: 18px;
+  background: var(--surface-2); color: var(--ink); font-weight: 700; font-size: var(--fs-s); line-height: 1.4;
+}
+.res-say::before { content: ""; position: absolute; left: -6px; top: 50%; width: 14px; height: 14px; background: inherit; border-radius: 3px; transform: translateY(-50%) rotate(45deg); }
+.res-cpu.lose .res-cpu-m { animation: kk-sniff 2.4s ease-in-out 1s 2; }
+@keyframes kk-sniff { 0%, 100% { transform: none; } 40% { transform: translateY(2px) rotate(-3deg); } 60% { transform: translateY(2px) rotate(3deg); } }
+@media (prefers-reduced-motion: reduce) { .g-sub .g-say, .res-cpu.lose .res-cpu-m { animation: none; } }
+/* Warte-Karte: das Maskottchen grübelt mit Denkblase */
+.wait-cpu { position: relative; display: inline-block; }
+.wc-bubble {
+  position: absolute; top: -4px; right: -26px; display: flex; gap: 4px; align-items: center;
+  padding: 8px 10px; border-radius: 99px; background: var(--surface); box-shadow: var(--shadow-m);
+}
+.wc-bubble::before, .wc-bubble::after { content: ""; position: absolute; border-radius: 50%; background: var(--surface); }
+.wc-bubble::before { width: 12px; height: 12px; left: 4px; bottom: -10px; }
+.wc-bubble::after { width: 7px; height: 7px; left: -2px; bottom: -18px; }
+.wc-bubble i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent-ink); animation: kk-dot 1.2s ease-in-out infinite; }
+.wc-bubble i:nth-child(2) { animation-delay: .15s; }
+.wc-bubble i:nth-child(3) { animation-delay: .3s; }
+:where([data-theme="lila"]) .wc-bubble, :where([data-theme="lila"]) .wc-bubble::before, :where([data-theme="lila"]) .wc-bubble::after { background: #2A1658; }
+/* Hinweis in den Einstellungen eines Spiels */
+.note.cpu-note { align-items: center; }
+.note.cpu-note .cn-m { width: 44px; height: 44px; flex: none; margin: -6px 0; }
+/* Laufende Partien gegen den Computer */
+.r-icon .r-cpu { width: 34px; height: 34px; margin: -6px -4px; }
+
+/* Wer bin ich? gegen den Computer: Fragen-Auswahl */
+.q-groups section { display: flex; flex-direction: column; gap: 8px; }
+.q-gt { margin: 0; font-size: var(--fs-s); font-weight: 800; color: var(--ink-soft); }
+.q-groups .chip.used { opacity: .7; cursor: default; }
+.q-groups .q-a { margin-left: 6px; padding: 1px 7px; border-radius: 99px; font-size: .85em; background: var(--surface-2); }
+.q-groups .q-a.good { color: #1E7A4F; background: #D6F5E5; }
+.q-groups .q-a.bad { color: #A1264A; background: #FFE0E8; }
+.q-groups .q-a.maybe { color: #7A5A00; background: #FFF1C2; }
+.ml-partner .ml-cpu-m { width: 30px; height: 30px; margin: -6px 0; }
+/* Emoji-Pantomime gegen den Computer */
+.emo-live { width: 100%; }
+.emo-stage { display: flex; flex-direction: column; align-items: center; gap: 10px; min-height: 86px; padding: 12px; border-radius: var(--r-m); background: var(--surface); box-shadow: var(--shadow-s, 0 2px 8px rgba(0,0,0,.08)); }
+.emo-stage.mine { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+.eg-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.eg { display: inline-grid; place-items: center; animation: kk-say-in .35s var(--ease-spring); }
+.eg.emo { width: 54px; height: 54px; border-radius: 16px; background: var(--surface-2); font-size: 32px; line-height: 1; }
+.eg.cat { grid-auto-flow: column; gap: 6px; padding: 6px 12px; border-radius: 99px; background: var(--surface-2); font-weight: 800; font-size: var(--fs-s); }
+.eg.cat > span { font-size: 22px; }
+.eg-word { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.eg-ch { display: inline-grid; place-items: center; width: 22px; height: 28px; border-bottom: 3px solid var(--ink-soft); font-weight: 900; font-size: 18px; }
+.eg-ch.on { border-color: var(--primary); color: var(--primary); }
+.eg-sp { width: 12px; }
+.eg-wait { margin: 0; color: var(--ink-soft); font-weight: 700; }
+.emo-pal { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 6px; max-height: 236px; overflow-y: auto; padding: 4px; }
+.emo-key { height: 46px; border-radius: 12px; background: var(--surface); font-size: 26px; box-shadow: 0 2px 0 rgba(0,0,0,.08); }
+.emo-key:active { transform: scale(.92); }
+.emo-key:disabled { opacity: .3; }
+.emo-key:focus-visible { outline: 3px solid var(--primary); outline-offset: 1px; }
+.emo-tries { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.emo-tries li { padding: 4px 10px; border-radius: 99px; background: var(--surface-2); font-weight: 700; font-size: var(--fs-s); color: var(--ink-soft); }
+.emo-tries li span { color: #D2335C; margin-left: 4px; }
+@media (prefers-reduced-motion: reduce) { .eg { animation: none; } }
+.emo-stage, .emo-tries li { color: var(--ink); }
+.emo-live > p.soft { color: inherit; opacity: .9; }

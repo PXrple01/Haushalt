@@ -1,6 +1,6 @@
 // Ein Handy (Nebeneinander): Kritzelspiel, Pantomime und Herzchen versenken durchspielen – mit Neuladen mitten im Spiel.
 // Prüft: keine Fehler, kein Querscrollen, Spielstand nach Neuladen erhalten. Aufruf: node tests/couch-neue-spiele.mjs [bilder] [breite]
-import { chromium, openPage, noHScroll } from './helpers.mjs';
+import { chromium, openPage, noHScroll, pickWho } from './helpers.mjs';
 import { mkdirSync } from 'node:fs';
 const OUT = process.argv[2] || 'test-bilder';
 const WIDTH = +(process.argv[3] || 390);
@@ -31,7 +31,7 @@ async function reach(target) {
   throw new Error('nicht erreicht: ' + target);
 }
 
-await page.click('.wer-name.jos'); await W(1600);
+await pickWho(page, 'jos'); await W(1600);
 
 // ---------- Kritzelspiel: 2 Runden, Neuladen, Abbrechen ----------
 await page.click('[data-game="draw"]'); await W(900);

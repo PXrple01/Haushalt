@@ -1,4 +1,5 @@
-// Maskottchen: Kiki (Einhorn, Baby-Theme) und Kuro (Katze, Lila-Theme).
+// Maskottchen: Kiki (Einhorn, Baby-Theme) und Oscar Jesse (schwarzer Kater mit blauer Brille, Lila-Theme).
+// Klasse no-glasses: Oscar ohne Brille (Stufe „Verspielt“ – ohne Brille sieht er nix).
 // Stimmungen über data-mood: idle | happy | shock | sad | hide (Augen zuhalten) | cheer
 // Die Gesichtsteile sind Gruppen, CSS (screens.css) blendet je nach Stimmung um.
 
@@ -147,8 +148,14 @@ function kuro(uid) {
   <ellipse class="mo-o" cx="100" cy="125" rx="4.5" ry="6" fill="#0B0520" stroke="#D9CCFF" stroke-width="2"/>
   <path class="mo-sad" d="M92 128 Q100 120 108 128" fill="none" stroke="#D9CCFF" stroke-width="2.6" stroke-linecap="round"/>
   <g class="m-collar">
-    <path d="M66 140 Q100 156 134 140" fill="none" stroke="#FF6FB5" stroke-width="6" stroke-linecap="round"/>
-    <path d="M100 145 l3.2 6.6 7.2 1 -5.2 5 1.3 7.2 -6.5 -3.4 -6.5 3.4 1.3 -7.2 -5.2 -5 7.2 -1 z" fill="#FFD36E"/>
+    <path d="M66 140 Q100 156 134 140" fill="none" stroke="#5AA2FF" stroke-width="6.5" stroke-linecap="round"/>
+    <circle cx="100" cy="155" r="7" fill="#FFD36E" stroke="#E8B23A" stroke-width="2"/>
+    <path d="M96 157.5 h8" stroke="#B9851F" stroke-width="1.6" stroke-linecap="round"/><circle cx="100" cy="153" r="1.4" fill="#B9851F"/>
+  </g>
+  <g class="m-glasses" fill="none" stroke="#5AA2FF" stroke-width="3.6" stroke-linecap="round">
+    <circle cx="78" cy="101" r="19" fill="rgba(255,255,255,.08)"/><circle cx="122" cy="101" r="19" fill="rgba(255,255,255,.08)"/>
+    <path d="M97 98 Q100 93 103 98"/><path d="M59 97 L47 91"/><path d="M141 97 L153 91"/>
+    <path d="M67 89 L72 85" stroke="#fff" stroke-width="2.2" opacity=".75"/><path d="M111 89 L116 85" stroke="#fff" stroke-width="2.2" opacity=".75"/>
   </g>
   <g class="m-paws">
     <path d="M60 170 Q50 134 76 106" fill="none" stroke="#7C4DFF" stroke-width="24" stroke-linecap="round"/>
@@ -168,7 +175,7 @@ let n = 0;
 export function mascot(kind, mood = 'idle', cls = '') {
   const k = kind === 'baby' ? 'kiki' : kind === 'lila' ? 'kuro' : kind;
   const id = `m${++n}`;
-  const label = k === 'kiki' ? 'Kiki, das Einhorn' : 'Kuro, die Katze';
+  const label = k === 'kiki' ? 'Kiki, das Einhorn' : 'Oscar Jesse, der Kater mit Brille';
   return `<svg class="masc ${k} ${cls}" data-mood="${mood}" viewBox="0 0 200 200" role="img" aria-label="${label}">${k === 'kiki' ? kiki(id) : kuro(id)}</svg>`;
 }
 

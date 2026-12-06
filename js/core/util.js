@@ -12,7 +12,10 @@ const NICK = { jos: PLAYERS.jos.nick, joh: PLAYERS.joh.nick };
 export function setNicks(n = {}) {
   for (const p of PIDS) NICK[p] = String(n?.[p] || '').trim().slice(0, 20) || PLAYERS[p].nick;
 }
-export const nameOf = (p) => NICK[p] ?? '';
+// Gegen den Computer heißt der Platz des Partners vorübergehend wie das Maskottchen (siehe core/solo.js)
+const OVR = {};
+export function setNameOverride(p, name) { if (name) OVR[p] = name; else delete OVR[p]; }
+export const nameOf = (p) => OVR[p] ?? NICK[p] ?? '';
 export const realName = (p) => PLAYERS[p]?.name ?? '';
 
 // Zufällige ID (für Partien und Ereignisse)

@@ -41,6 +41,8 @@ const DEF = {
   code: '',           // gemeinsamer Code für Weit weg
   themeFor: { jos: 'baby', joh: 'lila' },
   nicks: { jos: 'Baby', joh: 'Johann' }, // Anzeigenamen in der App
+  play: 'duo',        // duo = zu zweit, solo = allein gegen den Computer (Oscar/Kiki)
+  cpuLevel: 'mittel', rivalKind: 'kuro', // leicht | mittel | schwer
 };
 export const prefs = {
   all() {
