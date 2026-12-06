@@ -106,7 +106,31 @@ export const sfx = {
   meow: () => { tone(N(76), { dur: 0.42, type: 'triangle', vol: 0.2, slide: 260, attack: 0.05 }); tone(N(83), { at: 0.12, dur: 0.3, type: 'sine', vol: 0.12, slide: -380 }); },
   suck: () => { noise({ dur: 0.9, vol: 0.2, from: 300, to: 2600 }); tone(N(55), { dur: 0.8, type: 'sawtooth', vol: 0.06, slide: 300 }); },
   puff: () => noise({ dur: 0.18, vol: 0.12, from: 2400, to: 900 }),
+  // Kuschelblock: weiches Plumpsen, Abräumen (je höher die Combo, desto höher der Akkord), Combo weg
+  plop: () => { tone(N(57 + Math.floor(Math.random() * 3)), { dur: 0.1, type: 'sine', vol: 0.32, slide: -60 }); noise({ dur: 0.07, vol: 0.08, from: 700, to: 250 }); },
+  clear: (lines = 1, combo = 1) => {
+    const base = Math.min(12, Math.max(0, combo - 1)) * 2;
+    for (let i = 0; i < Math.min(5, lines + 1); i++) tone(N(72 + PENTA[(base + i * 2) % PENTA.length] + 12 * Math.floor((base + i * 2) / PENTA.length)), { at: i * 0.06, dur: 0.32, vol: 0.26, type: i ? 'sine' : 'triangle' });
+    noise({ dur: 0.22, vol: 0.06, from: 5000, to: 2500 });
+  },
+  fizzle: () => { tone(N(67), { dur: 0.16, type: 'triangle', vol: 0.18, slide: -120 }); tone(N(62), { at: 0.12, dur: 0.22, type: 'triangle', vol: 0.14, slide: -80 }); },
+  // Glöckchenregen: jedes Glöckchen eines Wurfs klingt einen Ton höher (Fünftonleiter), Glocken-Obertöne
+  bell: (n = 0, gold = false) => {
+    const k = Math.min(n, 14);
+    const f = N(69 + PENTA[k % PENTA.length] + 12 * Math.floor(k / PENTA.length));
+    tone(f, { dur: gold ? 0.9 : 0.5, type: 'sine', vol: gold ? 0.3 : 0.22 });
+    tone(f * 2.76, { dur: 0.22, type: 'sine', vol: 0.05 });
+    tone(f * 5.4, { dur: 0.09, type: 'sine', vol: 0.025 });
+  },
+  toss: () => { noise({ dur: 0.2, vol: 0.1, from: 900, to: 2600 }); tone(N(64), { dur: 0.1, type: 'triangle', vol: 0.12, slide: 200 }); },
+  wall: () => tone(N(52), { dur: 0.05, type: 'triangle', vol: 0.08 }),
+  fever: () => { [72, 76, 79, 84, 88, 91].forEach((n, i) => tone(N(n), { at: i * 0.07, dur: 0.5, vol: 0.24, type: 'triangle' })); noise({ at: 0.3, dur: 0.6, vol: 0.08, from: 6000, to: 3000 }); },
+  // Flatterherz: Flügelschlag, Tor geschafft (Perfekt-Serie steigt die Tonleiter hoch), Zusammenstoß
+  flutter: () => { noise({ dur: 0.09, vol: 0.07, from: 1800, to: 3400 }); tone(N(76 + Math.floor(Math.random() * 3)), { dur: 0.07, type: 'sine', vol: 0.09, slide: 180 }); },
+  gate: () => tone(N(81), { dur: 0.08, type: 'triangle', vol: 0.12 }),
+  bonk: () => { tone(N(45), { dur: 0.22, type: 'triangle', vol: 0.4, slide: -40 }); noise({ dur: 0.14, vol: 0.22, from: 1200, to: 200 }); },
 };
+const PENTA = [0, 2, 4, 7, 9];
 
 // Vibration (nur Android-Browser; iPhone ignoriert das)
 export function haptic(pattern = 12) {

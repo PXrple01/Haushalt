@@ -1,0 +1,135 @@
+// Gemeinsame Bausteine der Einzelspiele mit Tages-Hürde (Kuschelblock, Glöckchenregen):
+// „Heute“-Tafel mit Hürden-Leiter, Punkt vergeben (Duell-Bilanz + sofort ans andere Handy), Ergebnis-Zeile
+// mit „so knapp!“, Bühne (Vollbild) mit Countdown, Meldungen, Pause und Ergebnis-Karte. Aussehen: css/solo.css
+import { h, esc } from '../core/dom.js';
+import { icon } from '../art/icons.js';
+import { miniHalf } from '../art/heart.js';
+import { get } from '../core/store.js';
+import { nameOf, sleep } from '../core/util.js';
+import { motionOK } from '../core/theme.js';
+import { sfx } from '../core/sound.js';
+import { addRecord } from '../core/stats.js';
+import { shareStats } from '../core/sync.js';
+import { dayKey } from './hurdle.js';
+
+export const fmtNum = (n) => Math.round(n).toLocaleString('de-DE');
+export const pts = (n) => (n === 1 ? 'Punkt' : 'Punkte');
+const allStats = () => get('stats', []) || [];
+
+// Stand heute (aus der Duell-Bilanz, auch was vom anderen Handy kam)
+export function todayOf(H, p, day = dayKey()) {
+  const n = H.today(allStats(), p, day);
+  return { n, next: H.at(n), day };
+}
+// Hürde geschafft: Punkt sofort in die Bilanz (geht nicht verloren, auch wenn die App zugeht)
+export function award(H, p, day, n) {
+  addRecord({ id: H.id(p, day, n), game: H.game, winner: p, ts: Date.now(), mode: 'solo' });
+  shareStats();
+}
+
+// Leiter: geschaffte Hürden (✓), die nächste (hervorgehoben) und zwei kommende
+export function ladderHTML(H, n) {
+  let out = '';
+  for (let i = Math.max(0, n - 2); i <= n + 2; i++) {
+    const cls = i < n ? 'done' : i === n ? 'next' : 'later';
+    out += `<li class="${cls}">${i < n ? icon('check') : ''}<b class="tnum">${fmtNum(H.at(i))}</b></li>`;
+  }
+  return `<ol class="sg-ladder" aria-label="Hürden heute">${out}</ol>`;
+}
+export function todayHTML(H, p, q, what = 'Punkte') {
+  const t = todayOf(H, p), tq = todayOf(H, q);
+  return `
+    <div class="sg-t-head"><h2>Heute</h2><span class="sg-t-pts ${t.n ? 'on' : ''}">${icon('trophy')}<b class="tnum">${t.n}</b> ${pts(t.n)} fürs Duell</span></div>
+    ${ladderHTML(H, t.n)}
+    <p class="sg-t-next">Nächste Hürde: <b>${fmtNum(t.next)} ${what}</b> in einem Lauf</p>
+    <p class="sg-t-partner"><span class="sg-mini">${miniHalf(q)}</span><span>${esc(nameOf(q))} heute: ${tq.n ? `${tq.n} ${pts(tq.n)} (bis ${fmtNum(H.at(tq.n - 1))})` : 'noch kein Punkt'}</span></p>`;
+}
+
+// Ergebnis: Punkte fürs Duell – oder wie knapp es war
+export function resultLine(got, score, next, what = 'Punkte') {
+  const missing = Math.max(0, next - score);
+  if (got) return `<p class="sg-res-pts">${icon('trophy')}<span>+${got} ${pts(got)} fürs Duell</span></p>`;
+  if (missing <= next * 0.15) return `<p class="sg-res-near">Nur <b>${fmtNum(missing)}</b> ${what} bis zur Hürde – so knapp!</p>`;
+  if (missing <= next * 0.4) return `<p class="sg-res-near">Noch ${fmtNum(missing)} ${what} bis zur Hürde bei ${fmtNum(next)}.</p>`;
+  return `<p class="soft">Die Hürde liegt bei ${fmtNum(next)} ${what}.</p>`;
+}
+
+// Zahl hochzählen lassen (Punktestand)
+export function countUp(el, from, to, ms = 420) {
+  if (!motionOK() || to - from < 2) { el.textContent = fmtNum(to); return; }
+  const t0 = performance.now();
+  cancelAnimationFrame(el._cu);
+  const tick = (t) => {
+    const k = Math.min(1, (t - t0) / ms);
+    el.textContent = fmtNum(from + (to - from) * (1 - (1 - k) ** 3));
+    if (k < 1) el._cu = requestAnimationFrame(tick);
+  };
+  el._cu = requestAnimationFrame(tick);
+}
+
+// Kleine Bühne: Vollbild-Ebene mit Anzeige, Meldung, Countdown und Karten-Ebene (Pause/Ergebnis)
+export function stageFrame({ cls, label, p, help }) {
+  const el = h('div', { class: `sg-stage ${cls} ${p}`, role: 'dialog', 'aria-label': label });
+  el.innerHTML = `
+    <div class="sg-col">
+      <div class="sg-hud">
+        <div class="sg-score"><b class="tnum">0</b></div>
+        <span class="sg-got" hidden>${icon('trophy')}<b class="tnum">+0</b></span>
+        <button class="iconbtn sg-pause" type="button" aria-label="Pause">${icon('pause')}</button>
+      </div>
+      <p class="sg-try" aria-live="off"></p>
+      <div class="sg-play"></div>
+      <div class="sg-banner" aria-live="polite"></div>
+    </div>
+    <div class="sg-start"><p class="sg-count" aria-live="assertive"></p>${help ? `<p class="sg-help">${help}</p>` : ''}</div>
+    <div class="sg-over" hidden></div>`;
+  document.body.append(el);
+  document.documentElement.classList.add('sg-open');
+  const banner = el.querySelector('.sg-banner');
+  let bannerT = 0;
+  const api = {
+    el,
+    play: el.querySelector('.sg-play'),
+    scoreEl: el.querySelector('.sg-score b'),
+    gotEl: el.querySelector('.sg-got'),
+    tryEl: el.querySelector('.sg-try'),
+    over: el.querySelector('.sg-over'),
+    say(text, c = '', ms = 1900) {
+      banner.className = 'sg-banner show ' + c;
+      banner.textContent = text;
+      clearTimeout(bannerT);
+      bannerT = setTimeout(() => { banner.className = 'sg-banner'; }, ms);
+    },
+    got(n) {
+      api.gotEl.hidden = false;
+      api.gotEl.querySelector('b').textContent = `+${n}`;
+      api.gotEl.classList.remove('pop'); void api.gotEl.offsetWidth; api.gotEl.classList.add('pop');
+    },
+    // Countdown; liefert false, wenn die Bühne vorher zuging
+    async countdown(isClosed, steps = ['3', '2', '1', 'Los!']) {
+      const c = el.querySelector('.sg-count');
+      for (const x of motionOK() ? steps : ['Los!']) {
+        if (isClosed()) return false;
+        c.textContent = x;
+        c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
+        sfx.tick();
+        await sleep(x.length > 1 ? 450 : 560);
+      }
+      if (isClosed()) return false;
+      el.querySelector('.sg-start').classList.add('gone');
+      return true;
+    },
+    card(html, c = '') {
+      api.over.hidden = false;
+      api.over.innerHTML = `<div class="sg-card ${c}">${html}</div>`;
+      api.over.querySelector('.btn.primary')?.focus({ preventScroll: true });
+    },
+    hideCard() { api.over.hidden = true; api.over.innerHTML = ''; },
+    remove() {
+      clearTimeout(bannerT);
+      el.remove();
+      document.documentElement.classList.remove('sg-open');
+    },
+  };
+  return api;
+}

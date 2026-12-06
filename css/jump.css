@@ -80,7 +80,7 @@
 
 /* ---------- Bühne (Vollbild) ---------- */
 html.jp-open, html.jp-open body { overflow: hidden; overscroll-behavior: none; }
-.jp-stage { position: fixed; inset: 0; z-index: 900; background: #8FCBFF; color: #fff; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.jp-stage { position: fixed; inset: 0; z-index: 50; background: #8FCBFF; color: #fff; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 :where([data-theme="lila"]) .jp-stage { background: #0B0530; }
 /* Spielfeld: immer hochkant. Auf breiten Bildschirmen eine Spalte in der Mitte, daneben Himmel mit Sternchen */
 .jp-field { position: absolute; top: 0; bottom: 0; left: 50%; width: min(100%, 62dvh); transform: translateX(-50%); }

@@ -1,13 +1,15 @@
 // Offline-Start für die Kicherkiste.
 // Immer zuerst aus dem Netz laden (neue Versionen kommen sofort an). Ohne Netz startet die zuletzt gespeicherte Version.
 // Die Dateiliste wird mit `node tests/update-sw.mjs` neu erzeugt (Version hochzählen bei jeder Veröffentlichung).
-const CACHE = 'kicherkiste-v18';
+const CACHE = 'kicherkiste-v19';
 const FILES = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./css/base.css",
+  "./css/bells.css",
   "./css/blind.css",
+  "./css/block.css",
   "./css/components.css",
   "./css/cutepresso.css",
   "./css/escape.css",
@@ -21,6 +23,7 @@ const FILES = [
   "./css/scene.css",
   "./css/screens.css",
   "./css/ships.css",
+  "./css/solo.css",
   "./css/themes.css",
   "./css/ttt.css",
   "./css/wave.css",
@@ -55,6 +58,8 @@ const FILES = [
   "./js/data/terms.js",
   "./js/data/words-more.js",
   "./js/data/words.js",
+  "./js/games/bells/logic.js",
+  "./js/games/bells/view.js",
   "./js/games/blind/cpu.js",
   "./js/games/blind/logic.js",
   "./js/games/blind/media.js",
@@ -65,6 +70,8 @@ const FILES = [
   "./js/games/blind/topics.js",
   "./js/games/blind/view.js",
   "./js/games/blind/words.js",
+  "./js/games/block/logic.js",
+  "./js/games/block/view.js",
   "./js/games/common.js",
   "./js/games/cutepresso/cpu.js",
   "./js/games/cutepresso/logic.js",
@@ -86,6 +93,7 @@ const FILES = [
   "./js/games/hangman/cpu.js",
   "./js/games/hangman/logic.js",
   "./js/games/hangman/view.js",
+  "./js/games/hurdle.js",
   "./js/games/info.js",
   "./js/games/jump/daily.js",
   "./js/games/jump/engine.js",
@@ -122,6 +130,7 @@ const FILES = [
   "./js/games/ships/cpu.js",
   "./js/games/ships/logic.js",
   "./js/games/ships/view.js",
+  "./js/games/solo-ui.js",
   "./js/games/ttt/cpu.js",
   "./js/games/ttt/logic.js",
   "./js/games/ttt/view.js",

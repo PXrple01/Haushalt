@@ -15,7 +15,7 @@ import { connect, netState, setWhere, reconnect } from '../core/net.js';
 import { sendFx, allSessions } from '../core/sync.js';
 import { tally, records } from '../core/stats.js';
 import { GAMES, gameTitle, ADVENTURES } from '../games/info.js';
-import { pointsToday, hurdleAt } from '../games/jump/daily.js';
+import { HURDLES } from '../games/hurdle.js';
 import { openSettings } from './settings.js';
 import { resumeList } from './resume.js';
 import { isSolo, setPlay, rival, cpuLevel, CPU_LEVELS, levelInfo, soloTally, soloStats, CPU_GAMES, RIVALS } from '../core/solo.js';
@@ -87,6 +87,18 @@ export function mount(root) {
           <i class="jpt-bunt"><b></b><b></b><b></b><b></b><b></b></i>
           <svg class="jpt-h ${p}" viewBox="${p === 'jos' ? '8 12 126 200' : '106 12 126 200'}"><path d="${p === 'jos' ? HEART.left : HEART.right}"/></svg>
         </span>
+      </button>
+      <button class="toy solo-t kub" type="button" data-game="block">
+        <span class="kbt" aria-hidden="true"><i class="ku-c k1"></i><i class="ku-c k2"></i><i class="ku-c"></i><i class="ku-c k5"></i><i class="ku-c k3"></i><i class="ku-c k3 fish"></i><i class="ku-c"></i><i class="ku-c k4"></i><i class="ku-c k6"></i><i class="ku-c k6"></i><i class="ku-c k6"></i><i class="ku-c k6"></i></span>
+        <span class="t-badge duel" data-slot="badge-block"></span>
+        <span class="t-title">${GAMES.block.title}</span>
+        <span class="t-sub" data-slot="sub-block"></span>
+      </button>
+      <button class="toy solo-t grt" type="button" data-game="bells">
+        <span class="grl" aria-hidden="true"><i class="b p"></i><i class="b"></i><i class="b g"></i><i class="b p"></i><i class="b"></i><i class="y"></i></span>
+        <span class="t-badge duel" data-slot="badge-bells"></span>
+        <span class="t-title">${GAMES.bells.title}</span>
+        <span class="t-sub" data-slot="sub-bells"></span>
       </button>
         <button class="toy cute" type="button" data-game="cutepresso">
           <span class="t-text">
@@ -320,12 +332,22 @@ export function mount(root) {
   };
   let scoreSheet = null;
   // Himmelhüpfer-Karte: heutige Hürde und Punkte (die Hürde beginnt jeden Tag wieder bei 100 m)
-  function renderJump() {
-    const n = pointsToday(get('stats', []) || [], p);
-    s.querySelector('[data-slot="jp-badge"]').innerHTML = `${icon('trophy')}<span>${n ? `Heute ${n} ${n === 1 ? 'Punkt' : 'Punkte'}` : 'Punkte fürs Duell'}</span>`;
-    s.querySelector('[data-slot="jp-sub"]').textContent = `Allein hüpfen: Schaffst du heute ${hurdleAt(n)} m, gibt’s ${n ? 'noch einen' : 'einen'} Punkt fürs Duell.`;
+  // Einzelspiele mit Tages-Hürde: Punkte heute und die nächste Hürde
+  const SOLO_SUB = {
+    jump: (v, n) => `Allein hüpfen: Schaffst du heute ${v} m, gibt’s ${n ? 'noch einen' : 'einen'} Punkt fürs Duell.`,
+    block: (v, n) => `Kissen aufs Sofa: ab ${v.toLocaleString('de-DE')} Punkten ${n ? 'noch ein' : 'ein'} Duell-Punkt.`,
+    bells: (v, n) => `Oscar wirft Wolle: ab ${v.toLocaleString('de-DE')} Punkten ${n ? 'noch ein' : 'ein'} Duell-Punkt.`,
+  };
+  function renderSolo() {
+    for (const [game, H] of Object.entries(HURDLES)) {
+      const n = H.today(get('stats', []) || [], p);
+      const badge = s.querySelector(game === 'jump' ? '[data-slot="jp-badge"]' : `[data-slot="badge-${game}"]`);
+      const sub = s.querySelector(game === 'jump' ? '[data-slot="jp-sub"]' : `[data-slot="sub-${game}"]`);
+      if (badge) badge.innerHTML = `${icon('trophy')}<span>${n ? `Heute ${n} ${n === 1 ? 'Punkt' : 'Punkte'}` : 'Punkte fürs Duell'}</span>`;
+      if (sub && SOLO_SUB[game]) sub.textContent = SOLO_SUB[game](H.at(n), n);
+    }
   }
-  renderJump();
+  renderSolo();
 
   function renderScore() {
     const t = tally();
@@ -350,7 +372,7 @@ export function mount(root) {
   function renderFeat() {
     toysEl.querySelector('[data-feat]')?.remove();
     // (Himmelhüpfer-Hürden sind keine Partien – dafür gibt es keine „Revanche“)
-    const recent = records().filter((r) => GAMES[r.game] && !ADVENTURES.includes(r.game) && r.game !== 'jump' && Date.now() - r.ts < 14 * 864e5);
+    const recent = records().filter((r) => GAMES[r.game] && !ADVENTURES.includes(r.game) && !GAMES[r.game].solo && Date.now() - r.ts < 14 * 864e5);
     const last = recent.reduce((a, r) => (!a || r.ts > a.ts ? r : a), null);
     const t = tally();
     s.querySelector('[data-slot="cute-new"]').hidden = !!t.games.cutepresso;
@@ -414,8 +436,8 @@ export function mount(root) {
       if (g.classList.contains('go')) return;
       sfx.pop(); haptic(10);
       const vsCpu = solo && CPU_GAMES.includes(g.dataset.game);
-      // Der Himmelhüpfer ist ein Einzelspiel – er braucht nie einen Code
-      if (!vsCpu && g.dataset.game !== 'jump' && prefs.get('mode') === 'remote' && !prefs.get('code')) {
+      // Einzelspiele (Himmelhüpfer, Kuschelblock, Glöckchenregen) brauchen nie einen Code
+      if (!vsCpu && !GAMES[g.dataset.game]?.solo && prefs.get('mode') === 'remote' && !prefs.get('code')) {
         toast('Gebt zuerst euren gemeinsamen Code ein.', { icon: 'link' });
         s.querySelector('#kk-code')?.focus();
         return;
@@ -466,7 +488,7 @@ export function mount(root) {
   const offs = [
     on('net', renderLink),
     on('theme', swapMascot),
-    on('stats', () => { renderScore(); renderFeat(); renderJump(); }),
+    on('stats', () => { renderScore(); renderFeat(); renderSolo(); }),
     on('session', renderResume),
     on('soloStats', renderSolo),
     on('prefs', ({ k }) => {

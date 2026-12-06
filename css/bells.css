@@ -1,0 +1,61 @@
+/* =====================================================================
+   Glöckchenregen: Startbild, Anzeige oben (Knäuel, rosa Glöckchen, ×),
+   Spielfeld (Canvas, hochkant 100 × 150 Einheiten) mit Oscar oben.
+   --u = Pixel pro Feld-Einheit (setzt view.js). Bühne/Karten: css/solo.css
+   ===================================================================== */
+.sg-how-ic.pink { background: color-mix(in srgb, #FF8FC7 26%, var(--surface)); }
+
+/* ---------- Startbild ---------- */
+.gr-hero { position: relative; height: 178px; margin: 4px 0 2px; border-radius: var(--r-l); overflow: hidden; background: linear-gradient(180deg, #DDF0FF, #FFE3F1); }
+:where([data-theme="lila"]) .gr-hero { background: radial-gradient(1px 1px at 20% 30%, #fff, transparent), radial-gradient(1.5px 1.5px at 70% 20%, #fff, transparent), radial-gradient(1px 1px at 45% 70%, #fff, transparent), linear-gradient(180deg, #0B0530, #25105E); border: 1.5px solid var(--line-strong); }
+.gr-hero-osc { position: absolute; left: 50%; top: 2px; width: 58px; height: 58px; transform: translateX(-50%); }
+.gr-hero-osc .masc { width: 100%; height: 100%; }
+.gr-hero-path { position: absolute; inset: 0; width: 100%; height: 100%; }
+.gr-hero-path path { fill: none; stroke: rgba(60, 40, 90, .45); stroke-width: 2.5; stroke-dasharray: 1 7; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+:where([data-theme="lila"]) .gr-hero-path path { stroke: rgba(255, 255, 255, .7); }
+.gr-yarn { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: repeating-linear-gradient(135deg, #FF5FA8 0 3px, #FFB3D9 3px 6px); box-shadow: inset -2px -2px 0 rgba(0, 0, 0, .12); }
+.gr-hero .gr-yarn.y1 { position: absolute; left: calc(50% - 7px); top: 44px; animation: gr-hero-throw 3.4s cubic-bezier(.4, 0, .6, 1) infinite; }
+@keyframes gr-hero-throw {
+  0%, 12% { transform: translate(0, 0); opacity: 1; }
+  40% { transform: translate(64px, 48px); }
+  55% { transform: translate(78px, 34px); }
+  85% { transform: translate(104px, 110px); opacity: 1; }
+  100% { transform: translate(104px, 130px); opacity: 0; }
+}
+.gr-b { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0 12%, transparent 45%), #7CC8FF; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .14); }
+.gr-b::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 2px; height: 6px; transform: translateX(-50%); border-radius: 2px; background: rgba(0, 0, 0, .25); }
+.gr-b.p { background-color: #FF7DBE; } .gr-b.g { background-color: #FFC94D; box-shadow: 0 0 12px 3px rgba(255, 201, 77, .7); }
+.gr-b.lit { box-shadow: 0 0 0 4px rgba(255, 255, 255, .7), 0 0 16px 4px rgba(255, 125, 190, .7); animation: gr-ring 1.2s ease-in-out infinite; }
+@keyframes gr-ring { 25% { transform: rotate(14deg); } 75% { transform: rotate(-14deg); } }
+:where([data-theme="lila"]) .gr-b { background-color: #47E5FF; box-shadow: 0 0 10px rgba(71, 229, 255, .7); }
+:where([data-theme="lila"]) .gr-b.p { background-color: #FF6FB5; box-shadow: 0 0 10px rgba(255, 111, 181, .8); }
+:where([data-theme="lila"]) .gr-b.g { background-color: #FFE066; box-shadow: 0 0 12px rgba(255, 224, 102, .9); }
+.gr-hero-basket { position: absolute; left: 64%; bottom: 0; width: 64px; height: 18px; border-radius: 4px 4px 12px 12px; background: repeating-linear-gradient(90deg, #C98A4B 0 9px, #B57636 9px 11px); border-top: 4px solid #8B5A2B; }
+:where([data-theme="lila"]) .gr-hero-basket { background: #7C4DFF; border-top-color: #47E5FF; }
+
+/* ---------- Bühne ---------- */
+.gr-stage { background: linear-gradient(180deg, #CFE8FF, #FFE0F0); }
+:where([data-theme="lila"]) .gr-stage { background: linear-gradient(180deg, #05030F, #22104F); color: #fff; }
+.gr-stage .sg-play { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 6px 8px calc(var(--safe-b) + 8px); }
+.gr-meta { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.gr-meta > span { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 99px; background: rgba(20, 10, 50, .4); color: #fff; font-weight: 900; }
+.gr-balls .gr-yarn { width: 16px; height: 16px; }
+.gr-pink-bar { position: relative; width: 64px; height: 8px; border-radius: 99px; background: rgba(255, 255, 255, .25); overflow: hidden; }
+.gr-pink-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: inherit; background: #FF7DBE; transition: width .25s; }
+.gr-pink b::before { content: "🔔 "; font-size: .85em; }
+.gr-mult b { font-family: var(--font-display); font-size: 1.15rem; letter-spacing: var(--display-track); }
+.gr-mult[data-m="2"] { background: #3E8DE0; } .gr-mult[data-m="3"] { background: #8B5CFF; }
+.gr-mult[data-m="5"] { background: #FF5FA8; } .gr-mult[data-m="10"] { background: linear-gradient(90deg, #FF8A3D, #FFC94D); color: #4A2A00; box-shadow: 0 0 16px rgba(255, 180, 60, .7); }
+.gr-mult.bump { animation: sg-pop .45s cubic-bezier(.3, 1.8, .5, 1); }
+.gr-wrap { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; display: grid; place-items: center; }
+.gr-field { position: relative; border-radius: 18px; box-shadow: 0 0 0 3px rgba(255, 255, 255, .7), 0 14px 34px rgba(40, 20, 80, .22); }
+:where([data-theme="lila"]) .gr-field { box-shadow: 0 0 0 2px #47E5FF, 0 0 30px rgba(71, 229, 255, .35); }
+.gr-canvas { display: block; width: 100%; height: 100%; border-radius: inherit; touch-action: none; cursor: crosshair; }
+.gr-osc-wrap { position: absolute; left: calc(50% - var(--u, 4px) * 7.5); top: calc(var(--u, 4px) * -6.5); width: calc(var(--u, 4px) * 15); height: calc(var(--u, 4px) * 15); z-index: 1; pointer-events: none; }
+.gr-osc-wrap .masc { width: 100%; height: 100%; }
+.gr-level { position: absolute; left: 10px; top: 8px; padding: 3px 10px; border-radius: 99px; background: rgba(20, 10, 50, .4); color: #fff; font-weight: 800; font-size: var(--fs-xs); pointer-events: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .gr-hero .gr-yarn.y1, .gr-b.lit, .gr-mult.bump { animation: none; }
+}
+html[data-motion="reduced"] :is(.gr-hero .gr-yarn.y1, .gr-b.lit, .gr-mult.bump) { animation: none; }

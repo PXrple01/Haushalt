@@ -63,8 +63,8 @@ async function tour({ p, w, h, reduced = false }) {
   await page.click('.handoff .btn'); await W(800);
   await check(page, errors, `${tag}-nu-brett`);
   await page.click('[data-a="back"]'); await W(900);
-  // Pantomime, Kritzelspiel, Herzchen versenken, Himmelhüpfer: Einstellungen
-  for (const g of ['mime', 'draw', 'ships', 'jump']) {
+  // Pantomime, Kritzelspiel, Herzchen versenken, Himmelhüpfer, Kuschelblock, Glöckchenregen: Einstellungen
+  for (const g of ['mime', 'draw', 'ships', 'jump', 'block', 'bells']) {
     await page.click(`[data-game="${g}"]`); await W(1000);
     await check(page, errors, `${tag}-${g}-setup`);
     await page.click('[data-a="back"]'); await W(900);

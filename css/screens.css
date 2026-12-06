@@ -993,3 +993,67 @@ html[data-motion="reduced"] .jpt-h, html[data-motion="reduced"] .jpt-bunt b { an
 :where([data-theme="lila"]) .jpt-c { background: rgba(255, 255, 255, .06); border: 2px solid #47E5FF; box-shadow: 0 0 10px rgba(71, 229, 255, .6); }
 :where([data-theme="lila"]) .jpt-c::before, :where([data-theme="lila"]) .jpt-c::after { display: none; }
 :where([data-theme="lila"]) .jpt-c.b { border-color: #FF6FB5; box-shadow: 0 0 10px rgba(255, 111, 181, .6); }
+
+/* =====================================================================
+   Kuschelblock und Glöckchenregen (Einzelspiele mit Tages-Hürde)
+   ===================================================================== */
+/* Kissen (auch im Spiel, css/block.css): Farben k1–k6, Vorschau pk1–pk6, Fisch-Kissen */
+.k1, .pk1 { --kc: #FF8FC7; --kd: #E2629F; }
+.k2, .pk2 { --kc: #B996FF; --kd: #8E68E6; }
+.k3, .pk3 { --kc: #8FD3FF; --kd: #58A9E0; }
+.k4, .pk4 { --kc: #8EE6C1; --kd: #4FBF91; }
+.k5, .pk5 { --kc: #FFD36E; --kd: #E0A631; }
+.k6, .pk6 { --kc: #FFB38A; --kd: #E58456; }
+:where([data-theme="lila"]) :is(.k1, .pk1) { --kc: #FF6FB5; --kd: #C93D86; }
+:where([data-theme="lila"]) :is(.k2, .pk2) { --kc: #A66BFF; --kd: #7340D6; }
+:where([data-theme="lila"]) :is(.k3, .pk3) { --kc: #47E5FF; --kd: #1BA6C9; }
+:where([data-theme="lila"]) :is(.k4, .pk4) { --kc: #5CFFB0; --kd: #22C27C; }
+:where([data-theme="lila"]) :is(.k5, .pk5) { --kc: #FFE066; --kd: #D1A925; }
+:where([data-theme="lila"]) :is(.k6, .pk6) { --kc: #FF9A5C; --kd: #D0652A; }
+
+/* ---------- Kissen ---------- */
+.ku-c { position: relative; display: block; border-radius: 27%; }
+.ku-c[class*=" k"] {
+  background: radial-gradient(circle at 30% 26%, rgba(255, 255, 255, .78) 0 11%, transparent 38%), var(--kc);
+  box-shadow: inset 0 -3px 0 var(--kd), inset 0 0 0 1.5px rgba(255, 255, 255, .38), 0 2px 3px rgba(80, 30, 70, .22);
+}
+.ku-c[class*=" k"]::after { content: ""; position: absolute; left: 50%; top: 50%; width: 15%; height: 15%; border-radius: 50%; transform: translate(-50%, -50%); background: var(--kd); opacity: .6; }
+.ku-c.fish::after { content: "🐟"; width: auto; height: auto; background: none; opacity: 1; font-size: 1em; line-height: 1; }
+:where([data-theme="lila"]) .ku-c[class*=" k"] { box-shadow: inset 0 -3px 0 var(--kd), inset 0 0 0 1.5px rgba(255, 255, 255, .3), 0 0 10px color-mix(in srgb, var(--kc) 55%, transparent); }
+
+
+.toy.solo-t { min-height: 178px; padding-top: 70px; }
+.toy.solo-t .t-badge.duel { display: inline-flex; align-items: center; gap: 5px; align-self: flex-start; margin-bottom: 6px; }
+.toy.solo-t .t-badge.duel .ic { width: 14px; height: 14px; }
+.toy.kub { --rot: -1.2deg; transform: rotate(var(--rot)); --tw: 8.9; }
+.toy.grt { --rot: 1.2deg; transform: rotate(var(--rot)); --tw: 10.4; }
+:where([data-theme="lila"]) .toy.kub { --tw: 6.4; }
+:where([data-theme="lila"]) .toy.grt { --tw: 7.5; }
+/* Mini-Sofa: 4 × 3 Kissen, die untere Reihe ist voll und leuchtet */
+.kbt { position: absolute; top: 14px; right: 14px; display: grid; grid-template-columns: repeat(4, 13px); grid-auto-rows: 13px; gap: 2px; padding: 4px; border-radius: 8px; font-size: 8px; background: #FFE6F3; box-shadow: 0 0 0 3px #E8619F; }
+.kbt .ku-c:not([class*=" k"]) { background: rgba(214, 120, 170, .18); }
+.kbt .ku-c:nth-child(n+9) { animation: kbt-glow 1.6s ease-in-out 3; }
+@keyframes kbt-glow { 50% { filter: brightness(1.25); box-shadow: 0 0 8px 2px #FFC94D; } }
+/* Glöckchen und ein Wollknäuel */
+.grl { position: absolute; top: 12px; left: 14px; right: 14px; height: 52px; }
+.grl i { position: absolute; width: 16px; height: 16px; border-radius: 50% 50% 45% 45%; background: #8FD3FF; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .12), 0 2px 0 rgba(60, 40, 90, .15); }
+.grl i.b::after { content: ""; position: absolute; left: 50%; bottom: -3px; width: 5px; height: 5px; border-radius: 50%; transform: translateX(-50%); background: inherit; filter: brightness(.8); }
+.grl i.p { background: #FF8FC7; } .grl i.g { background: #FFD36E; box-shadow: 0 0 10px 2px rgba(255, 201, 77, .8); }
+.grl i:nth-child(1) { left: 6%; top: 30px; } .grl i:nth-child(2) { left: 28%; top: 12px; } .grl i:nth-child(3) { left: 50%; top: 30px; }
+.grl i:nth-child(4) { left: 72%; top: 12px; } .grl i:nth-child(5) { left: 88%; top: 34px; }
+.grl i.y { width: 14px; height: 14px; left: 38%; top: -2px; border-radius: 50%; background: repeating-linear-gradient(135deg, #FF6FB5 0 3px, #FFB3D9 3px 6px); animation: grl-fall 2.8s cubic-bezier(.5, 0, .7, .4) 3; }
+@keyframes grl-fall { 0% { transform: translate(0, 0); } 40% { transform: translate(10px, 18px); } 55% { transform: translate(22px, 10px); } 100% { transform: translate(34px, 46px); opacity: 0; } }
+html[data-motion="reduced"] :is(.grl i.y, .kbt .ku-c) { animation: none; }
+:where([data-theme="baby"]) .toy.kub { --toy-ink: #7A1E52; border-radius: 22px 22px 6px 22px; background: linear-gradient(160deg, #FFE9F4, #FFD0E7); box-shadow: 0 3px 0 #F5A8CF, 6px 14px 22px rgba(240, 100, 170, .18); }
+:where([data-theme="baby"]) .toy.kub .t-badge { background: #fff; color: #B0246A; box-shadow: 0 2px 0 rgba(200, 60, 130, .22); }
+:where([data-theme="baby"]) .toy.grt { --toy-ink: #234A7A; border-radius: 22px 6px 22px 22px; background: linear-gradient(160deg, #EAF6FF, #D3E9FF); box-shadow: 0 3px 0 #A9D2F5, 6px 14px 22px rgba(60, 130, 220, .18); }
+:where([data-theme="baby"]) .toy.grt .t-badge { background: #fff; color: #2357C9; box-shadow: 0 2px 0 rgba(60, 100, 200, .22); }
+:where([data-theme="lila"]) .toy.kub { --toy-ink: #FFE3F1; background: linear-gradient(160deg, #3A0F3F, #22082A); border: 1.5px solid #FF6FB5; box-shadow: 0 0 22px rgba(255, 111, 181, .28), 6px 8px 0 rgba(10, 4, 30, .5); }
+:where([data-theme="lila"]) .toy.kub .t-badge { background: rgba(255, 111, 181, .16); color: #FFB3D9; border: 1px solid rgba(255, 111, 181, .5); }
+:where([data-theme="lila"]) .kbt { background: #160A38; box-shadow: 0 0 0 2px #47E5FF, 0 0 12px rgba(71, 229, 255, .5); }
+:where([data-theme="lila"]) .kbt .ku-c:not([class*=" k"]) { background: rgba(255, 255, 255, .06); }
+:where([data-theme="lila"]) .toy.grt { --toy-ink: #E6FBFF; background: linear-gradient(160deg, #0F1F45, #0A1230); border: 1.5px solid #47E5FF; box-shadow: 0 0 22px rgba(71, 229, 255, .22), 6px 8px 0 rgba(10, 4, 30, .5); }
+:where([data-theme="lila"]) .toy.grt .t-badge { background: rgba(71, 229, 255, .14); color: #7DF3FF; border: 1px solid rgba(71, 229, 255, .5); }
+:where([data-theme="lila"]) .grl i { box-shadow: 0 0 10px currentColor; color: #47E5FF; background: #47E5FF; }
+:where([data-theme="lila"]) .grl i.p { color: #FF6FB5; background: #FF6FB5; } :where([data-theme="lila"]) .grl i.g { color: #FFE066; background: #FFE066; }
+:where([data-theme="lila"]) .grl i.y { background: repeating-linear-gradient(135deg, #FF6FB5 0 3px, #FFB3D9 3px 6px); }

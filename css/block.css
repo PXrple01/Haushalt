@@ -1,0 +1,105 @@
+/* =====================================================================
+   Kuschelblock: Sofa (8×8) aus Kissen, Ablage mit drei Teilen, Combo-Flamme,
+   Oscar auf der Lehne. Kissenfarben k1–k6 (Vorschau pk1–pk6), Fisch-Kissen .fish.
+   --cs = Größe eines Sofa-Felds (setzt view.js), Bühne/Karten: css/solo.css
+   ===================================================================== */
+/* Kissenfarben k1–k6 und das Kissen selbst (.ku-c) stehen in screens.css – die Lobby-Karte braucht sie auch */
+
+/* ---------- Startbild ---------- */
+.ku-hero { position: relative; height: 178px; margin: 4px 0 2px; border-radius: var(--r-l); overflow: hidden; --cs: 25px;
+  background: radial-gradient(rgba(255, 255, 255, .55) 2px, transparent 2.5px) 0 0 / 22px 22px, linear-gradient(180deg, #FBD3E9, #E5D4FF); }
+:where([data-theme="lila"]) .ku-hero { background: radial-gradient(rgba(255, 255, 255, .07) 1.5px, transparent 2px) 0 0 / 22px 22px, linear-gradient(180deg, #1A0B3D, #2D1263); border: 1.5px solid var(--line-strong); }
+.ku-hero-sofa { position: absolute; left: 50%; bottom: -14px; transform: translateX(-50%); padding: 9px 9px 24px; border-radius: 22px 22px 0 0; background: linear-gradient(#F06FAE, #D9559A); box-shadow: inset 0 3px 0 rgba(255, 255, 255, .35); }
+:where([data-theme="lila"]) .ku-hero-sofa { background: #3A1C80; box-shadow: 0 0 0 2px #47E5FF, 0 0 18px rgba(71, 229, 255, .5); }
+.ku-hero-grid { display: grid; grid-template-columns: repeat(8, calc(var(--cs) - 3px)); grid-auto-rows: calc(var(--cs) - 3px); gap: 3px; padding: 6px; border-radius: 14px; background: #FFE6F3; font-size: calc(var(--cs) * .5); }
+:where([data-theme="lila"]) .ku-hero-grid { background: #1B0C40; }
+.ku-hero-grid .ku-c:not([class*=" k"]) { background: rgba(214, 120, 170, .14); }
+:where([data-theme="lila"]) .ku-hero-grid .ku-c:not([class*=" k"]) { background: rgba(255, 255, 255, .05); }
+.ku-hero-grid .ku-c.hl { box-shadow: 0 0 0 2px #fff, 0 0 12px 3px #FFC94D; background: rgba(255, 201, 77, .45); }
+/* das schwebende Kissen genau über der Lücke (3. Spalte) */
+.ku-hero-pc { position: absolute; left: calc(50% - 2 * var(--cs) + 1.5px); top: 10px; font-size: calc(var(--cs) * .5); animation: ku-hover 2.4s ease-in-out infinite; filter: drop-shadow(0 8px 6px rgba(80, 30, 70, .25)); }
+.ku-hero-pc .ku-pc { --pcs: calc(var(--cs) - 3px); }
+.ku-hero-osc { position: absolute; right: 6%; top: 14px; width: 76px; height: 76px; }
+.ku-hero-osc .masc { width: 100%; height: 100%; }
+@keyframes ku-hover { 50% { transform: translateY(8px); } }
+
+/* ---------- Bühne ---------- */
+.ku-stage { background: radial-gradient(rgba(255, 255, 255, .5) 2px, transparent 2.5px) 0 0 / 24px 24px, linear-gradient(180deg, #FBD3E9 0%, #EBD9FF 100%); }
+:where([data-theme="lila"]) .ku-stage { background: radial-gradient(rgba(255, 255, 255, .06) 1.5px, transparent 2px) 0 0 / 24px 24px, linear-gradient(180deg, #160936, #2D1263); color: #fff; }
+.ku-stage .sg-play { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 0 10px calc(var(--safe-b) + 10px); }
+.ku-meta { width: min(calc(100% - 20px), calc(50dvh + 24px)); display: flex; justify-content: center; }
+.ku-combo { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 8px; border-radius: 99px; background: rgba(20, 10, 50, .28); color: #fff; font-weight: 900; opacity: .45; transition: opacity .2s, background .2s; }
+.ku-combo.on { opacity: 1; background: rgba(20, 10, 50, .5); }
+.ku-combo.hot { background: linear-gradient(90deg, #FF8A3D, #FF4F8B); box-shadow: 0 0 16px rgba(255, 110, 70, .55); }
+.ku-combo b { font-family: var(--font-display); font-size: 1.25rem; letter-spacing: var(--display-track); min-width: 2.2ch; }
+.ku-flame { font-size: 18px; filter: grayscale(1); transition: filter .2s; }
+.ku-combo.on .ku-flame { filter: none; }
+.ku-combo.hot .ku-flame { animation: ku-flicker .5s ease-in-out infinite alternate; }
+.ku-pips { display: inline-flex; gap: 4px; margin-left: 2px; }
+.ku-pips i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, .28); transition: background .2s; }
+.ku-pips i.on { background: #fff; }
+.ku-combo.warn .ku-pips i.on { background: #FFD36E; animation: ku-blink .6s ease-in-out infinite alternate; }
+.ku-combo.bump { animation: sg-pop .4s cubic-bezier(.3, 1.8, .5, 1); }
+@keyframes ku-flicker { to { transform: scale(1.18) rotate(-6deg); } }
+@keyframes ku-blink { to { opacity: .3; } }
+
+/* Sofa mit Armlehnen */
+.ku-sofa { position: relative; width: min(calc(100% - 20px), calc(50dvh + 24px)); padding: 12px; border-radius: 26px; background: linear-gradient(#F06FAE, #D9559A); box-shadow: inset 0 3px 0 rgba(255, 255, 255, .35), 0 12px 0 -4px #B8417E, 0 18px 30px rgba(120, 40, 90, .25); }
+:where([data-theme="lila"]) .ku-sofa { background: #2A1460; box-shadow: 0 0 0 2px #47E5FF, 0 0 24px rgba(71, 229, 255, .45), 0 12px 0 -4px #170A3A; }
+.ku-sofa::before, .ku-sofa::after { content: ""; position: absolute; bottom: -6px; width: 16px; height: 46%; border-radius: 12px; background: inherit; box-shadow: inherit; }
+.ku-sofa::before { left: -12px; } .ku-sofa::after { right: -12px; }
+.ku-board { position: relative; z-index: 1; width: 100%; aspect-ratio: 1; display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); gap: 3px; padding: 0; border-radius: 16px; background: #FFE6F3; font-size: calc(var(--cs, 40px) * .46); outline: none; touch-action: none; }
+:where([data-theme="lila"]) .ku-board { background: #160A38; }
+.ku-board:focus-visible { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--pc); }
+.ku-board > .ku-c:not([class*=" k"]) { background: rgba(214, 120, 170, .15); box-shadow: inset 0 2px 3px rgba(150, 60, 110, .14); }
+:where([data-theme="lila"]) .ku-board > .ku-c:not([class*=" k"]) { background: rgba(255, 255, 255, .045); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
+.ku-board > .ku-c.pv { background: color-mix(in srgb, var(--kc) 55%, transparent); box-shadow: inset 0 0 0 2px var(--kd); }
+.ku-board > .ku-c.hl { box-shadow: 0 0 0 2px #fff, 0 0 14px 3px #FFC94D; z-index: 1; animation: ku-glow .7s ease-in-out infinite alternate; }
+.ku-board > .ku-c.bad { box-shadow: inset 0 0 0 2.5px #E0335F; background: rgba(224, 51, 95, .12); }
+.ku-c.land { animation: ku-land .3s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes ku-land { from { transform: scale(1.25); } 45% { transform: scale(.9, 1.06); } }
+@keyframes ku-glow { to { filter: brightness(1.15); transform: scale(1.04); } }
+.ku-poof { position: absolute; inset: 0; z-index: 2; border-radius: 27%; pointer-events: none; animation: ku-poof .5s cubic-bezier(.3, .7, .4, 1) both;
+  background: radial-gradient(circle at 30% 26%, rgba(255, 255, 255, .78) 0 11%, transparent 38%), var(--kc); box-shadow: inset 0 -3px 0 var(--kd); }
+.ku-poof.fish::after { content: "🐟"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 1em; }
+@keyframes ku-poof { 0% { transform: scale(1); filter: brightness(1.6); } 30% { transform: scale(1.18) rotate(-6deg); filter: brightness(1.3); opacity: 1; } 100% { transform: scale(.2) rotate(18deg) translateY(-40%); opacity: 0; } }
+
+/* Oscar sitzt oben auf der Lehne */
+.ku-osc-wrap { position: absolute; right: 14px; top: -50px; width: 62px; height: 62px; z-index: 0; pointer-events: none; }
+.ku-osc-wrap .masc { width: 100%; height: 100%; }
+
+/* schwebende Punkte über dem Sofa */
+.ku-floats { position: absolute; inset: 12px; z-index: 3; pointer-events: none; }
+.ku-float { position: absolute; transform: translate(-50%, -50%); font-family: var(--font-display); font-size: 1.4rem; font-weight: 900; color: #fff; letter-spacing: var(--display-track); white-space: nowrap; -webkit-text-stroke: 5px #5A1E4B; paint-order: stroke fill; animation: ku-rise 1.2s cubic-bezier(.2, .8, .3, 1) forwards; }
+.ku-float.big { font-size: 2rem; }
+.ku-float.mult { color: #FFD36E; font-size: 1.15rem; }
+.ku-float.fish { color: #FFB347; font-size: 1.05rem; }
+:where([data-theme="lila"]) .ku-float { -webkit-text-stroke-color: #160B33; text-shadow: 0 0 12px rgba(71, 229, 255, .7); }
+@keyframes ku-rise { 0% { opacity: 0; transform: translate(-50%, -30%) scale(.6); } 15% { opacity: 1; transform: translate(-50%, -50%) scale(1.15); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -160%) scale(1); } }
+.fx-stamp.ku-stamp { font-size: clamp(2rem, 10vw, 3.4rem); }
+
+/* Ablage */
+.ku-tray { width: min(calc(100% - 20px), calc(50dvh + 24px)); height: calc(var(--cs, 40px) * 2.9 + 12px); display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ku-slot { display: grid; place-items: center; min-width: 0; padding: 4px; border: 0; border-radius: var(--r-m); background: rgba(255, 255, 255, .35); cursor: grab; touch-action: none; transition: background .15s, transform .15s, opacity .15s; font-size: calc(var(--cs, 40px) * .26); }
+:where([data-theme="lila"]) .ku-slot { background: rgba(255, 255, 255, .06); }
+.ku-slot.empty { background: transparent; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .25); cursor: default; }
+.ku-slot:focus-visible { outline: 3px solid var(--pc); outline-offset: 2px; }
+.ku-slot.sel { background: color-mix(in srgb, #FFC94D 40%, transparent); box-shadow: 0 0 0 3px #FFC94D; }
+.ku-slot.nofit { opacity: .38; filter: grayscale(.7); }
+.ku-slot.lifted .ku-pc { opacity: .15; }
+.ku-slot.deal { animation: ku-deal .38s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes ku-deal { from { transform: translateY(30px) scale(.5); opacity: 0; } }
+.ku-pc { --pcs: calc(var(--cs, 40px) * .5); display: grid; grid-template-columns: repeat(var(--w), var(--pcs)); grid-template-rows: repeat(var(--h), var(--pcs)); gap: 2px; }
+.ku-pc.big { --pcs: calc(var(--cs, 40px) - 3px); gap: 3px; font-size: calc(var(--cs, 40px) * .46); }
+.ku-drag { position: fixed; left: 0; top: 0; z-index: 6; pointer-events: none; filter: drop-shadow(0 12px 12px rgba(40, 10, 50, .35)); will-change: transform; }
+.ku-drag.ok { filter: drop-shadow(0 4px 6px rgba(40, 10, 50, .3)); opacity: .9; }
+
+/* Oscar hilft (Karte) */
+.ku-help-osc { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: var(--r-m); background: var(--surface-2); text-align: left; font-weight: 700; }
+.ku-help-osc .masc { width: 56px; height: 56px; flex: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ku-hero-pc, .ku-combo.hot .ku-flame, .ku-combo.warn .ku-pips i.on, .ku-board > .ku-c.hl, .ku-c.land, .ku-slot.deal, .ku-combo.bump { animation: none; }
+}
+html[data-motion="reduced"] :is(.ku-hero-pc, .ku-flame, .ku-pips i, .ku-c.hl, .ku-c.land, .ku-slot.deal, .ku-combo.bump) { animation: none; }
+html[data-motion="reduced"] .ku-poof { animation-duration: .01ms; }

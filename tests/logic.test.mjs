@@ -21,6 +21,9 @@ import { curatedEntries } from '../js/data/levels.js';
 import { termItems, termCats } from '../js/data/terms.js';
 import { CARDS } from '../js/data/questions.js';
 import * as BL from '../js/games/blind/logic.js';
+import * as KB from '../js/games/block/logic.js';
+import * as GR from '../js/games/bells/logic.js';
+import { HURDLES, makeHurdle } from '../js/games/hurdle.js';
 import * as ME from '../js/games/meld/logic.js';
 import * as WV from '../js/games/wave/logic.js';
 import * as TT from '../js/games/ttt/logic.js';
@@ -1169,6 +1172,115 @@ test('Himmelhüpfer: Der Himmel kommt aus dem Startwert und jeder Sprung ist sch
     const ps = w.plats.filter((p) => p.kind !== 'b').sort((x, y) => x.y - y.y);
     for (let j = 1; j < ps.length; j++) assert.ok(ps[j].y - ps[j - 1].y < reach - 6, `Lücke zu groß in w${i}`);
   }
+});
+
+test('Tages-Hürden: gleiches System für alle Einzelspiele, eigene IDs je Spiel', () => {
+  const day = '2026-12-06';
+  assert.equal(HURDLES.jump.at(0), 100); assert.equal(HURDLES.jump.at(2), 200);
+  assert.equal(HURDLES.block.at(0), 5000); assert.equal(HURDLES.block.at(1), 7500);
+  assert.equal(HURDLES.bells.at(0), 20000); assert.equal(HURDLES.bells.at(3), 50000);
+  assert.equal(HURDLES.block.label(7500), '7.500 Punkte');
+  const list = [{ id: HURDLES.block.id('jos', day, 0), game: 'block', winner: 'jos', ts: 1 }, { id: HURDLES.jump.id('jos', day, 0), game: 'jump', winner: 'jos', ts: 1 }];
+  assert.equal(HURDLES.block.today(list, 'jos', day), 1); // Punkte anderer Spiele zählen nicht mit
+  assert.equal(HURDLES.bells.today(list, 'jos', day), 0);
+  assert.deepEqual(makeHurdle('x', 10, 5).cleared(26, 0), [10, 15, 20, 25]);
+});
+
+test('Kuschelblock: Ablegen, Abräumen, Combo, gnädige Teile und Oscar hilft', () => {
+  // Alle Formen passen ins Sofa und haben ihre Drehungen
+  assert.ok(KB.SHAPES.length >= 30);
+  for (const s of KB.SHAPES) assert.ok(s.w <= KB.SIZE && s.h <= KB.SIZE && s.n === s.cells.length);
+  // Gleicher Startwert → gleiche Teile
+  const sig = (g) => g.tray.map((p) => p.key + p.color + p.fish).join('|');
+  assert.equal(sig(KB.makeGame('a')), sig(KB.makeGame('a')));
+  // Reihe abräumen: 7 Felder voll, ein passendes Teil rein
+  const g = KB.makeGame('reihe');
+  for (let c = 1; c < KB.SIZE; c++) g.board[KB.idx(0, c)] = 1;
+  g.tray[0] = { id: 99, ...KB.SHAPES.find((s) => s.n === 1), color: 2, fish: -1 };
+  const ev = g.place(0, 0, 0);
+  assert.deepEqual(ev.rows, [0]);
+  assert.equal(ev.linePts, 100);
+  assert.equal(g.combo, 1);
+  assert.equal(KB.filled(g.board), 0);
+  assert.ok(ev.allClear && g.score === 1 + 100 + KB.ALL_CLEAR);
+  // Nicht passend → nichts passiert
+  g.tray[1] = { id: 98, ...KB.SHAPES.find((s) => s.key === '0,0;0,1;0,2;0,3;0,4'), color: 1, fish: -1 };
+  assert.equal(g.place(1, 0, 4), null);
+  // Combo hält drei Züge, dann ist sie weg
+  const c = KB.makeGame('combo');
+  c.combo = 3; c.miss = 0;
+  const one = KB.SHAPES.find((s) => s.n === 1);
+  for (let i = 0; i < 3; i++) { c.tray[0] = { id: 200 + i, ...one, color: 1, fish: -1 }; c.place(0, 7, i * 3); }
+  assert.equal(c.combo, 0);
+  // Mehrere Reihen auf einmal: 300 / 600 …, mit Combo-Multiplikator (höchstens ×5)
+  assert.equal(KB.linePoints(2), 300); assert.equal(KB.linePoints(3), 600);
+  // Gnädig: In jeder neuen Ablage passt mindestens ein Teil (auch auf einem fast vollen Sofa)
+  for (let i = 0; i < 40; i++) {
+    const t = KB.makeGame('voll' + i);
+    for (let k = 0; k < KB.CELLS; k++) if ((k * 7 + i) % 5 && (k % 8) !== (i % 8) && Math.floor(k / 8) !== ((i + 3) % 8)) t.board[k] = 1;
+    t.tray = [null, null, null];
+    t.place(0, 0, 0); // leere Ablage → nichts
+    // neu austeilen lassen: ein Teil ablegen, das sicher passt
+    t.tray[0] = { id: 1, ...one, color: 1, fish: -1 };
+    const free = t.board.findIndex((v) => !v);
+    t.place(0, Math.floor(free / 8), free % 8);
+    assert.ok(t.over || t.tray.some((p) => p && KB.fitsAnywhere(t.board, p)), `voll${i}: kein Teil passt`);
+  }
+  // Oscar hilft einmal pro Lauf: macht Platz und bringt passende Teile
+  const r = KB.makeGame('rettung');
+  r.board.fill(1); for (let k = 0; k < 8; k++) r.board[KB.idx(k, k)] = 0; // Diagonale frei, keine volle Reihe
+  r.tray = r.tray.map((p) => ({ ...p, ...KB.SHAPES.find((s) => s.key === '0,0;0,1;1,0;1,1') }));
+  r.over = r.stuck();
+  assert.ok(r.over);
+  const res = r.rescue();
+  assert.ok(res && res.lines.length === 3 && !r.over);
+  assert.equal(r.rescue(), null); // nur einmal
+  // Probe-Läufe mit einem einfachen Spieler: die erste Hürde ist erreichbar, aber nicht geschenkt
+  const scores = [];
+  for (let i = 0; i < 24; i++) {
+    const s = KB.makeGame('probe' + i);
+    let n = 0;
+    while (!s.over && n++ < 600) { const m = KB.botMove(s, 1, () => 0.5); if (!m) break; s.place(m.i, m.r, m.c); }
+    scores.push(s.score);
+  }
+  scores.sort((a, b) => a - b);
+  assert.ok(scores[12] > HURDLES.block.first, `Median ${scores[12]}`);
+  assert.ok(scores[2] < HURDLES.block.first * 3, `zu leicht: ${scores[2]}`);
+});
+
+test('Glöckchenregen: Physik aus dem Startwert, rosa Glöckchen, Multiplikator, Level, Ende', () => {
+  assert.equal(GR.multFor(0, 10), 1); assert.equal(GR.multFor(4, 10), 2); assert.equal(GR.multFor(6, 10), 3);
+  assert.equal(GR.multFor(8, 10), 5); assert.equal(GR.multFor(9, 10), 10);
+  // Level aus dem Startwert: gleich auf beiden Wegen, Abstände lassen das Knäuel durch
+  const L1 = GR.makeLevel('s', 3), L2 = GR.makeLevel('s', 3);
+  assert.deepEqual(L1.bells.map((b) => [b.x, b.y, b.kind]), L2.bells.map((b) => [b.x, b.y, b.kind]));
+  for (let lv = 1; lv <= 12; lv++) {
+    const L = GR.makeLevel('abstand', lv);
+    assert.ok(L.bells.length >= 25 && L.pinkTotal >= 10 && L.bells.filter((b) => b.kind === 'p').length === L.pinkTotal, `Level ${lv}`);
+    for (const a of L.bells) for (const b of L.bells) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 8.6);
+  }
+  // Ein Wurf: gleicher Winkel → gleiches Ergebnis; der Wurf kostet ein Knäuel und endet
+  const play = (seed) => { const S = GR.makeRun(seed); S.setAim(1.2); const ev = S.fastShot(); return { S, ev }; };
+  const a = play('w1'), b = play('w1');
+  assert.equal(a.S.score, b.S.score);
+  assert.equal(a.S.phase, 'aim');
+  assert.ok(a.ev.some((e) => e.k === 'shotEnd'));
+  assert.equal(a.S.balls + (a.ev.find((e) => e.k === 'shotEnd').caught) - (a.ev.find((e) => e.k === 'shotEnd').mercy ? 1 : 0) >= GR.START_BALLS - 1, true);
+  // Ganze Läufe mit Zielen: Level werden geschafft, irgendwann sind die Knäuel alle
+  let levels = 0, over = 0;
+  const scores = [];
+  for (let i = 0; i < 16; i++) {
+    const S = GR.makeRun('lauf' + i);
+    const rnd = makeRng('ziel' + i);
+    let n = 0;
+    while (S.phase === 'aim' && n++ < 300) { S.setAim(GR.botAim(S, 8, rnd)); S.fastShot(); }
+    levels += S.levels; if (S.phase === 'over') over++;
+    scores.push(S.score);
+  }
+  assert.equal(over, 16);
+  assert.ok(levels >= 8, `nur ${levels} Level geschafft`);
+  scores.sort((x, y) => x - y);
+  assert.ok(scores[8] > HURDLES.bells.first * 0.8 && scores[8] < HURDLES.bells.first * 3, `Median ${scores[8]}`);
 });
 
 console.log(`\n${ok} Prüfungen bestanden.`);
