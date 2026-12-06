@@ -6,6 +6,14 @@
 // btn = Beschriftung des Weiter-Knopfs.
 export const NEWS = [
   {
+    id: '2026-12-gespuer-flott',
+    slides: [
+      { kind: 'text', big: 'OSCAR HAT JETZT EIN GESPÜR 🐱🔮‼️', text: 'im kuschelblock schaut er dir über die schulter und gibt dir meistens genau die kissen, die du brauchst!! mehr reihen auf einmal, mehr dopamin 🤤', small: 'dafür liegt die hürde jetzt bei 8.000 punkten (und dann +4.000) 😏', btn: 'OSCAR ICH LIEB DICH 🥹' },
+      { kind: 'text', big: 'UND ALLES LÄUFT VIEL FLÜSSIGER 🚀💨‼️', text: 'flatterherz, himmelhüpfer, glöckchenregen und kuschelblock ruckeln nicht mehr so – sieht genauso schön aus, nur schneller ✨', btn: 'endlich 😮‍💨' },
+      { kind: 'end', big: 'Zeig mir was du Kannst Gamergirl‼️🥹🫵', btn: 'LOS GEHT’S 💖' },
+    ],
+  },
+  {
     id: '2026-12-chat-flatterherz',
     slides: [
       { kind: 'chat', big: 'IHR KÖNNT JETZT HIER DRIN CHATTEN 💬🥹‼️', text: 'kein hin und her mit whatsapp mehr!! unten links wohnt ab jetzt ein kleines bläschen – rote zahl = neue nachricht für dich 👀', small: 'das fenster ist nur halb so hoch, du siehst also weiter alles vom spiel. im spiel sitzt das bläschen oben neben dem ? ✨', btn: 'wie cute 🥹' },
