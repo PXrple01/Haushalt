@@ -27,7 +27,7 @@ function save() {
 }
 
 const PIDS = ['jos', 'joh'];
-const GAMES = ['hangman', 'whoami', 'number', 'mime', 'draw', 'ships', 'escape', 'krimi', 'cutepresso', 'blind', 'meld', 'wave', 'ttt', 'jump'];
+const GAMES = ['hangman', 'whoami', 'number', 'mime', 'draw', 'ships', 'escape', 'krimi', 'cutepresso', 'blind', 'meld', 'wave', 'ttt'];
 function validEvent(e) {
   return e && typeof e.id === 'string' && e.id.length <= 24 && Number.isFinite(e.n) && PIDS.includes(e.by)
     && typeof e.ty === 'string' && e.ty.length <= 24 && e.d && typeof e.d === 'object' && JSON.stringify(e.d).length < 4000;
@@ -102,6 +102,10 @@ function hello(reply = false) {
   for (const x of recentRemote()) s[x.meta.id] = x.evs.length;
   send('hello', { s, stats: statsPayload(), reply });
 }
+
+// Bilanz-Einträge, die nur auf einem Handy entstehen (Himmelhüpfer-Hürden), sofort zum anderen schicken
+export function shareStats() { send('stats', statsPayload()); }
+onMsg('stats', (m) => { const d = m.d || {}; mergeRecords(d.records || [], d.resetAt || 0); });
 
 onMsg('ev', (m) => merge(m.d?.meta, m.d?.evs));
 onMsg('sync', (m) => merge(m.d?.meta, m.d?.evs));

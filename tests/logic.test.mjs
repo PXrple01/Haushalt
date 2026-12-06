@@ -29,7 +29,7 @@ import { TOPICS, topicById, topicSets, deal, parseItem, SURPRISE } from '../js/g
 import { WORDS as BL_WORDS } from '../js/games/blind/words.js';
 import { MEDIA } from '../js/games/blind/media.js';
 import { watched } from '../js/games/blind/swlist.js';
-import * as JP from '../js/games/jump/logic.js';
+import * as JD from '../js/games/jump/daily.js';
 import { makeWorld, U, JUMP, G } from '../js/games/jump/world.js';
 
 let n = 0;
@@ -1136,59 +1136,28 @@ test('Super-Tic-Tac-Toe: Gewinnlinie im großen Feld', () => {
   assert.equal(TT.lineOf(['draw', 'draw', 'draw', null, null, null, null, null, null], 'jos'), null);
 });
 
-test('Himmelhüpfer: Nebeneinander – 3 Versuche je Person, der höchste zählt', () => {
-  const evs = [ev('jos', 'setup', { seed: 'abc', first: 'joh' })];
-  let st = JP.reduce(meta('jump'), evs);
-  assert.equal(st.seed, 'abc');
-  assert.equal(JP.activeOf(st), 'joh');
-  for (const h of [40, 95, 60]) evs.push(ev('jos', 'run', { p: 'joh', h, fish: 2 }));
-  st = JP.reduce(meta('jump'), evs);
-  assert.equal(st.best.joh.h, 95);
-  assert.equal(st.best.joh.n, 2);
-  assert.equal(st.done.joh, true);
-  assert.equal(JP.activeOf(st), 'jos');
-  evs.push(ev('jos', 'run', { p: 'joh', h: 500 })); // 4. Versuch zählt nicht
-  st = JP.reduce(meta('jump'), evs);
-  assert.equal(st.best.joh.h, 95);
-  evs.push(ev('jos', 'run', { p: 'jos', h: 120 }));
-  st = JP.reduce(meta('jump'), evs);
-  assert.equal(st.phase, 'play');
-  evs.push(ev('jos', 'done', { p: 'jos' }));
-  st = JP.reduce(meta('jump'), evs);
-  assert.equal(st.phase, 'end');
-  assert.equal(st.winner, 'jos');
-  assert.match(JP.endLine(st), /120 m gegen 95 m/);
+test('Himmelhüpfer: Tages-Hürde 100, 150, 200 … und jede Hürde zählt nur einmal', () => {
+  assert.deepEqual([0, 1, 2, 3, 10].map(JD.hurdleAt), [100, 150, 200, 250, 600]);
+  // ein Lauf schafft alle Hürden bis zu seiner Höhe – heute noch nichts geholt
+  assert.deepEqual(JD.cleared(99, 0), []);
+  assert.deepEqual(JD.cleared(100, 0), [100]);
+  assert.deepEqual(JD.cleared(230, 0), [100, 150, 200]);
+  // mit 3 Punkten heute liegt die Hürde bei 250 m: 240 m reichen nicht, 260 m schon
+  assert.deepEqual(JD.cleared(240, 3), []);
+  assert.deepEqual(JD.cleared(260, 3), [250]);
+  // Punkte heute aus der Bilanz zählen: nur eigene, nur heute, doppelte IDs (vom anderen Handy) nur einmal
+  const day = '2026-12-06';
+  const rec = (p, d, n) => ({ id: JD.pointId(p, d, n), game: 'jump', winner: p, ts: 1 });
+  const list = [rec('jos', day, 0), rec('jos', day, 1), rec('jos', day, 1), rec('joh', day, 0), rec('jos', '2026-12-05', 0), rec('jos', '2026-12-05', 1),
+    { id: 'abc', game: 'ttt', winner: 'jos', ts: 1 }, null];
+  assert.equal(JD.pointsToday(list, 'jos', day), 2);
+  assert.equal(JD.pointsToday(list, 'joh', day), 1);
+  assert.equal(JD.pointsToday(list, 'jos', '2026-12-07'), 0); // neuer Tag: wieder ab 100 m
+  assert.equal(JD.hurdleAt(JD.pointsToday(list, 'jos', '2026-12-07')), 100);
+  assert.equal(JD.dayKey(new Date(2026, 11, 6, 23, 59)), '2026-12-06');
 });
 
-test('Himmelhüpfer: Weit weg – nur eigene Versuche, gleich hoch = unentschieden, Unsinn wird ignoriert', () => {
-  const evs = [ev('jos', 'setup', { seed: 's1' })];
-  evs.push(ev('jos', 'run', { p: 'joh', h: 70 })); // „p“ zählt im Fern-Modus nicht: jos hüpft für sich
-  evs.push(ev('joh', 'run', { h: -5 }), ev('joh', 'run', { h: 'viel' }), ev('joh', 'run', { h: 1e9 }));
-  let st = JP.reduce(meta('jump', 'remote'), evs);
-  assert.equal(st.best.jos.h, 70);
-  assert.equal(st.runs.joh.length, 0);
-  assert.equal(JP.todo(st, 'joh'), 'Hüpfen');
-  evs.push(ev('joh', 'done', {})); // ohne Versuch nicht fertig
-  st = JP.reduce(meta('jump', 'remote'), evs);
-  assert.equal(st.done.joh, false);
-  evs.push(ev('joh', 'run', { h: 70 }), ev('joh', 'done', {}), ev('jos', 'done', {}));
-  st = JP.reduce(meta('jump', 'remote'), evs);
-  assert.equal(st.phase, 'end');
-  assert.equal(st.winner, 'draw');
-});
-
-test('Himmelhüpfer: Geist passt hin und zurück in den Text (und bleibt klein)', () => {
-  const pts = Array.from({ length: 400 }, (_, i) => [(i * 7.3) % 100, i * 1.5]);
-  const g = JP.encodeGhost(pts);
-  assert.equal(g.length, 400 * 3);
-  const back = JP.decodeGhost(g);
-  assert.equal(back.length, 400);
-  back.forEach(([x, y], i) => { assert.ok(Math.abs(x - pts[i][0]) <= 0.8, `x ${i}`); assert.ok(Math.abs(y - pts[i][1]) <= 0.25, `y ${i}`); });
-  assert.deepEqual(JP.decodeGhost('§§§'), []);
-  assert.ok(JP.encodeGhost(Array(5000).fill([50, 10])).length <= 3600); // passt ins Ereignis (< 4000 Zeichen)
-});
-
-test('Himmelhüpfer: Der Himmel ist für beide gleich und jeder Sprung schaffbar', () => {
+test('Himmelhüpfer: Der Himmel kommt aus dem Startwert und jeder Sprung ist schaffbar', () => {
   const a = makeWorld('gleich'), b = makeWorld('gleich'), c = makeWorld('anders');
   a.ensure(800 * U); b.ensure(800 * U); c.ensure(800 * U);
   const sig = (w) => w.plats.slice(0, 300).map((p) => `${p.kind}${p.x.toFixed(2)}/${p.y.toFixed(2)}`).join(',');

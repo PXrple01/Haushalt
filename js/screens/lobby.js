@@ -3,7 +3,7 @@ import { h, esc } from '../core/dom.js';
 import { icon } from '../art/icons.js';
 import { logo, miniHalf, fullHeart, HEART } from '../art/heart.js';
 import { mascot, setMood } from '../art/mascots.js';
-import { me, prefs, on } from '../core/store.js';
+import { me, prefs, on, get } from '../core/store.js';
 import { nameOf, other, pick, rint } from '../core/util.js';
 import { currentTheme, motionOK } from '../core/theme.js';
 import { buildScene } from '../core/scene.js';
@@ -15,6 +15,7 @@ import { connect, netState, setWhere, reconnect } from '../core/net.js';
 import { sendFx, allSessions } from '../core/sync.js';
 import { tally, records } from '../core/stats.js';
 import { GAMES, gameTitle, ADVENTURES } from '../games/info.js';
+import { pointsToday, hurdleAt } from '../games/jump/daily.js';
 import { openSettings } from './settings.js';
 import { resumeList } from './resume.js';
 import { isSolo, setPlay, rival, cpuLevel, CPU_LEVELS, levelInfo, soloTally, soloStats, CPU_GAMES, RIVALS } from '../core/solo.js';
@@ -77,13 +78,13 @@ export function mount(root) {
     <div class="toys" style="--i:4">
       <button class="toy jump" type="button" data-game="jump">
         <span class="t-text">
-          <span class="t-badge duel">${icon('trophy')}<span>Zählt fürs Duell</span></span>
+          <span class="t-badge duel" data-slot="jp-badge"></span>
           <span class="t-title">${GAMES.jump.title}</span>
-          <span class="t-sub">${solo ? `Auch allein: ${esc(nameOf(partner))} hüpft später denselben Himmel. Wer höher kommt, holt den Punkt.` : 'Derselbe Himmel für euch beide. Wer höher hüpft, holt den Punkt.'}</span>
+          <span class="t-sub" data-slot="jp-sub"></span>
         </span>
         <span class="jpt" aria-hidden="true">
           <i class="jpt-c a"></i><i class="jpt-c b"></i><i class="jpt-c c"></i>
-          <i class="jpt-flag ${partner}"></i>
+          <i class="jpt-bunt"><b></b><b></b><b></b><b></b><b></b></i>
           <svg class="jpt-h ${p}" viewBox="${p === 'jos' ? '8 12 126 200' : '106 12 126 200'}"><path d="${p === 'jos' ? HEART.left : HEART.right}"/></svg>
         </span>
       </button>
@@ -318,6 +319,14 @@ export function mount(root) {
       ${total ? `<div class="score-games">${per}${t.draw ? `<span>Unentschieden ${t.draw}</span>` : ''}</div>` : '<p class="score-empty">Noch keine Runde gespielt. Wer holt sich den ersten Punkt?</p>'}`;
   };
   let scoreSheet = null;
+  // Himmelhüpfer-Karte: heutige Hürde und Punkte (die Hürde beginnt jeden Tag wieder bei 100 m)
+  function renderJump() {
+    const n = pointsToday(get('stats', []) || [], p);
+    s.querySelector('[data-slot="jp-badge"]').innerHTML = `${icon('trophy')}<span>${n ? `Heute ${n} ${n === 1 ? 'Punkt' : 'Punkte'}` : 'Punkte fürs Duell'}</span>`;
+    s.querySelector('[data-slot="jp-sub"]').textContent = `Allein hüpfen: Schaffst du heute ${hurdleAt(n)} m, gibt’s ${n ? 'noch einen' : 'einen'} Punkt fürs Duell.`;
+  }
+  renderJump();
+
   function renderScore() {
     const t = tally();
     pillEl.hidden = !(t.jos + t.joh + t.draw);
@@ -340,7 +349,8 @@ export function mount(root) {
   const toysEl = s.querySelector('.toys');
   function renderFeat() {
     toysEl.querySelector('[data-feat]')?.remove();
-    const recent = records().filter((r) => GAMES[r.game] && !ADVENTURES.includes(r.game) && Date.now() - r.ts < 14 * 864e5);
+    // (Himmelhüpfer-Hürden sind keine Partien – dafür gibt es keine „Revanche“)
+    const recent = records().filter((r) => GAMES[r.game] && !ADVENTURES.includes(r.game) && r.game !== 'jump' && Date.now() - r.ts < 14 * 864e5);
     const last = recent.reduce((a, r) => (!a || r.ts > a.ts ? r : a), null);
     const t = tally();
     s.querySelector('[data-slot="cute-new"]').hidden = !!t.games.cutepresso;
@@ -404,8 +414,8 @@ export function mount(root) {
       if (g.classList.contains('go')) return;
       sfx.pop(); haptic(10);
       const vsCpu = solo && CPU_GAMES.includes(g.dataset.game);
-      // Himmelhüpfer allein: ohne Code hüpft der andere später auf diesem Handy
-      if (!vsCpu && !(solo && g.dataset.game === 'jump') && prefs.get('mode') === 'remote' && !prefs.get('code')) {
+      // Der Himmelhüpfer ist ein Einzelspiel – er braucht nie einen Code
+      if (!vsCpu && g.dataset.game !== 'jump' && prefs.get('mode') === 'remote' && !prefs.get('code')) {
         toast('Gebt zuerst euren gemeinsamen Code ein.', { icon: 'link' });
         s.querySelector('#kk-code')?.focus();
         return;
@@ -456,7 +466,7 @@ export function mount(root) {
   const offs = [
     on('net', renderLink),
     on('theme', swapMascot),
-    on('stats', () => { renderScore(); renderFeat(); }),
+    on('stats', () => { renderScore(); renderFeat(); renderJump(); }),
     on('session', renderResume),
     on('soloStats', renderSolo),
     on('prefs', ({ k }) => {

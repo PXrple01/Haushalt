@@ -1,10 +1,9 @@
 // Himmelhüpfer – das eigentliche Hüpfen: Physik, Steuerung (Tippen links/rechts, Pfeiltasten oder Neigen),
 // Zeichnen auf einer Leinwand. Du bist deine Herzhälfte und hüpfst von Wolke zu Wolke.
 // Drei Fische → Oscar bekommt Zoomies und trägt dich ein Stück hoch. Staubsauger: draufspringen ja, dagegen nein!
-// Der Geist (der beste Versuch deines Partners) hüpft durchsichtig mit, seine Flagge steht auf seiner Bestmarke.
+// Die Tages-Hürde hängt als Wimpelkette im Himmel: Wer durchhüpft, holt einen Punkt fürs Duell – dann hängt die nächste 50 m höher.
 import { HEART } from '../../art/heart.js';
 import { makeWorld, xAt, wrapDist, U, G, JUMP, SPRING, zoneAt } from './world.js';
-import { GHOST_HZ, encodeGhost } from './logic.js';
 
 const STEP = 1 / 120;
 const PW = 7, PH = 12;              // Herzhälfte: Breite, Höhe (Einheiten)
@@ -56,22 +55,21 @@ export function startRun(host, o) {
   const P = { x: 50, y: 0, vx: 0, vy: 0, squash: 0, tilt: 0 };
   let running = false, paused = false, dead = null, deadT = 0, ended = false;
   let t = 0, camY = 0, maxY = 0, fish = 0, meter = 0, boost = 0, zone = 'garten';
-  let passed = false, passT = 0, recorded = false;
+  let recorded = false;
+  let hurdleY = o.hurdle ? o.hurdle * U : 0, hurdleT = -9; // nächste Hürde (Einheiten), Zeit der letzten geschafften
+  const hurdleStep = (o.step || 50) * U;
   const broken = new Map(); // id → Zeit
   const eaten = new Set();
   const puffs = [];
-  const trail = []; let nextSample = 0;
-  const ghost = o.ghost?.pts?.length ? o.ghost : null;
-  const flagY = o.flag?.h ? o.flag.h * U : 0;
   const bestY = o.best ? o.best * U : 0;
   const path = new Path2D(HALF[me].path);
-  const gpath = ghost ? new Path2D(HALF[ghost.p].path) : null;
   const emit = (k, d) => { try { o.onEvent?.(k, d); } catch (e) { console.error(e); } };
 
   // ---------- Steuerung ----------
   const ptrs = new Map();
   let keyL = false, keyR = false, tiltDir = 0;
   const dirNow = () => {
+    if (o.bot) return botDir();
     if (ptrs.size) return [...ptrs.values()].at(-1);
     if (keyL || keyR) return (keyR ? 1 : 0) - (keyL ? 1 : 0);
     return tiltDir;
@@ -110,6 +108,21 @@ export function startRun(host, o) {
   const vis = () => { if (document.hidden && running && !dead) { paused = true; emit('pause'); } };
   document.addEventListener('visibilitychange', vis);
 
+  // Testhilfe (nur mit ?jumpbot): zielt auf die beste erreichbare Wolke
+  function botDir() {
+    if (P.vy > 60) return 0;
+    const apex = P.y + Math.max(0, P.vy) ** 2 / (2 * G);
+    let best = null, bs = -1e9;
+    for (const p of world.plats) {
+      if (p.kind === 'ground' || p.y > apex - 1 || p.y < P.y - 40 || broken.has(p.id)) continue;
+      const sc = p.y - wrapDist(P.x, xAt(p, t)) * 0.6 - (p.kind === 'b' ? 8 : 0) + (p.spring ? 30 : 0);
+      if (sc > bs) { bs = sc; best = p; }
+    }
+    if (!best) return 0;
+    const d = ((xAt(best, t) - P.x + 150) % 100) - 50;
+    return Math.abs(d) < 1.5 ? 0 : Math.sign(d);
+  }
+
   // ---------- Physik ----------
   function die(why) {
     if (dead) return;
@@ -120,7 +133,7 @@ export function startRun(host, o) {
     if (ended) return;
     ended = true;
     running = false;
-    o.onEnd?.({ h: Math.floor(maxY / U), fish, g: encodeGhost(trail), why: dead });
+    o.onEnd?.({ h: Math.floor(maxY / U), fish, why: dead });
   }
   function update() {
     t += STEP;
@@ -175,13 +188,18 @@ export function startRun(host, o) {
       maxY = P.y;
       const z = zoneAt(maxY / U);
       if (z.id !== zone) { zone = z.id; emit('zone', z); }
-      if (flagY && !passed && maxY >= flagY) { passed = true; passT = t; emit('pass'); }
+      if (hurdleY && maxY >= hurdleY) {
+        const m = hurdleY / U;
+        hurdleT = t;
+        for (let i = 0; i < 18; i++) puffs.push({ x: Math.random() * 100, y: hurdleY, vx: (Math.random() - 0.5) * 30, vy: 10 + Math.random() * 40, t, c: ['#FFD36E', '#FF8FC7', '#8FD3FF', '#B996FF', '#8EE6C1'][i % 5], star: true });
+        hurdleY += hurdleStep;
+        emit('hurdle', { h: m, next: hurdleY / U });
+      }
       if (bestY && !recorded && maxY > bestY) { recorded = true; emit('record'); }
     }
     camY = Math.max(camY, P.y - viewH * 0.42);
     world.ensure(camY + viewH + 120);
     if (world.plats.length > 400) world.trim(camY - 200);
-    if (t >= nextSample) { trail.push([P.x, P.y / U]); nextSample += 1 / GHOST_HZ; }
     if (P.y < camY - PH * 1.4) die('fall');
   }
 
@@ -432,40 +450,15 @@ export function startRun(host, o) {
       g.beginPath(); g.moveTo(0, Y); g.lineTo(W, Y); g.stroke(); g.restore();
       label('Dein Rekord', W - s * 2, Y - s * 2.4, PAL[me][2], 'right');
     }
-    // Flagge des Partners
-    if (flagY && sy(flagY) > -60 && sy(flagY) < H + 40) {
-      const fx = W * 0.86, Y = sy(flagY);
-      const fp = o.flag.p;
-      g.save();
-      g.strokeStyle = theme === 'lila' ? '#E9E2FF' : '#5B4A7A'; g.lineWidth = Math.max(2, s * 0.5);
-      g.beginPath(); g.moveTo(fx, Y); g.lineTo(fx, Y - s * 11); g.stroke();
-      const wave = Math.sin(t * 5) * s * 0.8;
-      g.translate(fx, Y - s * 11);
-      if (passed) g.rotate(Math.min(1.2, (t - passT) * 3));
-      g.fillStyle = PAL[fp][1];
-      g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(-s * 4, wave, -s * 8, s * 0.6); g.lineTo(-s * 8, s * 4.6); g.quadraticCurveTo(-s * 4, s * 4 + wave, 0, s * 4.4); g.closePath(); g.fill();
-      g.restore();
-      label(`${o.flag.name} ${o.flag.h} m`, fx - s * 1, Y + s * 2.6, PAL[fp][2], 'right');
-    }
+    // Tages-Hürde: Wimpelkette quer über den Himmel, darüber „+1 Punkt“
+    if (hurdleY && sy(hurdleY) > -40 && sy(hurdleY) < H + 40) bunting(hurdleY, hurdleY / U);
+    // die gerade geschaffte Hürde flattert noch kurz weg
+    if (t - hurdleT < 0.9) { const y = hurdleY - hurdleStep; g.save(); g.globalAlpha = 1 - (t - hurdleT) / 0.9; bunting(y + (t - hurdleT) * 30, y / U, true); g.restore(); }
     // Welt
     const lo = camY - 20, hi = camY + viewH + 20;
     for (const p of world.plats) if (p.y >= lo && p.y <= hi) plat(p);
     for (const f of world.fish) if (f.y >= lo && f.y <= hi) fishAt(f);
     for (const f of world.foes) if (f.y >= lo && f.y <= hi) vacuum(f);
-    // Geist
-    if (ghost && running) {
-      const i = t * GHOST_HZ, a = Math.floor(i), k = i - a;
-      const pts = ghost.pts;
-      if (a < pts.length - 1) {
-        const [x0, y0] = pts[a], [x1, y1] = pts[a + 1];
-        const dx = Math.abs(x1 - x0) > 50 ? 0 : (x1 - x0) * k;
-        const gx = x0 + dx, gy = (y0 + (y1 - y0) * k) * U;
-        if (sy(gy) > -30 && sy(gy) < H + 30) {
-          heart(gx, gy, ghost.p, gpath, 0.38, 0, 0);
-          label(ghost.name, sx(gx), sy(gy + PH + 3), PAL[ghost.p][2], 'center');
-        }
-      }
-    }
     // Ich
     const pa = dead === 'vacuum' ? 1 - P.squash : 1;
     if (boost > 0) oscar(P.x, P.y - 2.5);
@@ -484,6 +477,35 @@ export function startRun(host, o) {
       g.beginPath(); g.arc(X, Y, s * (q.star ? 0.7 : 1.6) * (1 - age), 0, 7); g.fill();
     }
     g.globalAlpha = 1;
+  }
+  function bunting(y, m, done = false) {
+    const Y = sy(y), sag = s * 3;
+    const cols = ['#FF8FC7', '#FFD36E', '#8FD3FF', '#B996FF', '#8EE6C1'];
+    g.save();
+    // Schnur
+    g.strokeStyle = theme === 'lila' ? 'rgba(255,255,255,.75)' : 'rgba(90,60,120,.55)';
+    g.lineWidth = Math.max(1.5, s * 0.35);
+    g.beginPath(); g.moveTo(0, Y); g.quadraticCurveTo(W / 2, Y + sag * 2, W, Y); g.stroke();
+    // Wimpel
+    const n = 11;
+    for (let i = 0; i < n; i++) {
+      const k = (i + 0.5) / n, x = k * W, yy = Y + sag * 2 * 2 * k * (1 - k) * 2 * 0.5 + Math.sin(t * 4 + i) * s * 0.3;
+      g.fillStyle = cols[i % cols.length];
+      if (theme === 'lila') { g.shadowColor = cols[i % cols.length]; g.shadowBlur = 8; }
+      g.beginPath(); g.moveTo(x - s * 2.4, yy); g.lineTo(x + s * 2.4, yy); g.lineTo(x, yy + s * 4.2); g.closePath(); g.fill();
+    }
+    g.shadowBlur = 0;
+    // Schild in der Mitte
+    const txt = done ? 'Geschafft!' : `${m} m · +1 Punkt`;
+    g.font = `800 ${Math.round(Math.max(12, s * 3.4))}px ${font}`;
+    const tw = g.measureText(txt).width + s * 5, th = Math.max(22, s * 6.2);
+    g.fillStyle = theme === 'lila' ? 'rgba(20,10,50,.85)' : 'rgba(255,255,255,.92)';
+    g.beginPath(); rr(W / 2 - tw / 2, Y - th - s * 1.4, tw, th, th / 2); g.fill();
+    g.strokeStyle = '#FFC94D'; g.lineWidth = Math.max(1.5, s * 0.45); g.stroke();
+    g.fillStyle = theme === 'lila' ? '#FFD36E' : '#B0670A';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(txt, W / 2, Y - th / 2 - s * 1.4);
+    g.restore();
   }
   function cloudRaw(X, Y, w) {
     g.fillStyle = '#fff';
@@ -505,8 +527,8 @@ export function startRun(host, o) {
       while (acc >= STEP && !ended) { update(); acc -= STEP; }
     }
     render();
-    const hud = `${Math.floor(maxY / U)}|${fish}|${meter}|${boost > 0 ? 1 : 0}`;
-    if (hud !== lastHud) { lastHud = hud; o.onHud?.({ h: Math.floor(maxY / U), fish, meter, boost: boost > 0 }); }
+    const hud = `${Math.floor(maxY / U)}|${fish}|${meter}|${boost > 0 ? 1 : 0}|${hurdleY}`;
+    if (hud !== lastHud) { lastHud = hud; o.onHud?.({ h: Math.floor(maxY / U), fish, meter, boost: boost > 0, hurdle: hurdleY / U }); }
   }
   raf = requestAnimationFrame(frame);
 

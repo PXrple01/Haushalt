@@ -18,7 +18,7 @@ export function resumeList(o = {}) {
   for (const s of allSessions()) {
     if (Date.now() - (s.updated || 0) > 7 * 864e5) continue;
     if (o.only && !o.only.includes(s.meta.game)) continue;
-    if (o.cpu != null && !!s.meta.cpu !== !!o.cpu && !(o.cpu && s.meta.game === 'jump')) continue; // Himmelhüpfer zählt auch allein fürs Duell
+    if (o.cpu != null && !!s.meta.cpu !== !!o.cpu) continue;
     if (s.meta.cpu && s.meta.by !== p) continue; // Computer-Partien gehören der Person, die sie gestartet hat
     const st = stateOf(s);
     if (!st || st.phase === 'end') continue;

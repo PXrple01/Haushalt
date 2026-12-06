@@ -17,7 +17,7 @@ export const isSolo = () => prefs.get('play') === 'solo';
 export const setPlay = (v) => prefs.set('play', v === 'solo' ? 'solo' : 'duo');
 export const cpuLevel = () => levelInfo(prefs.get('cpuLevel')).id;
 
-// Spiele, die gegen den Computer (oder mit ihm zusammen) gehen. Das Hüpfspiel ist immer ein echtes Duell.
+// Spiele, die gegen den Computer (oder mit ihm zusammen) gehen. Der Himmelhüpfer ist immer ein Einzelspiel (Tages-Hürde).
 export const CPU_GAMES = ['hangman', 'whoami', 'number', 'mime', 'draw', 'ships', 'escape', 'krimi', 'cutepresso', 'blind', 'meld', 'wave', 'ttt'];
 
 // Die beiden möglichen Gegner

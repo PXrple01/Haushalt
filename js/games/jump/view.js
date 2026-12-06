@@ -1,106 +1,130 @@
-// Himmelhüpfer – Oberfläche: Start (mit Üben), Höhentafel mit beiden Herzhälften, Hüpf-Bühne mit Countdown,
-// Anzeige (Höhe, Fische), Meldungen („Über den Wolken“, „Zoomies!“, „Überholt!“) und Ergebnis.
+// Himmelhüpfer – Oberfläche. Ein Einzelspiel: Du hüpfst allein, so oft du willst.
+// Punkte für die Duell-Bilanz gibt es über die Tages-Hürde (daily.js): 100 m, dann 150, 200 … – immer in einem Lauf.
+// Startbildschirm mit „Heute“-Leiter, Vollbild-Bühne (Countdown, Anzeige, Meldungen, Pause) und Ergebnis mit „Nochmal“.
 import { h, esc } from '../../core/dom.js';
 import { icon } from '../../art/icons.js';
-import { HEART, miniHalf } from '../../art/heart.js';
-import { mascot } from '../../art/mascots.js';
-import { me, prefs, get, set, on } from '../../core/store.js';
+import { HEART } from '../../art/heart.js';
+import { me, get, set, on } from '../../core/store.js';
 import { nameOf, other, uid, sleep } from '../../core/util.js';
-import { toast, confirmBox, announce } from '../../core/ui.js';
+import { toast, announce } from '../../core/ui.js';
 import { motionOK, currentTheme } from '../../core/theme.js';
-import { burst, stamp, celebrate } from '../../core/fx.js';
+import { burst, celebrate } from '../../core/fx.js';
 import { sfx, haptic } from '../../core/sound.js';
 import { nav } from '../../core/router.js';
-import { createSession, addEvent, getSession } from '../../core/sync.js';
-import { isSolo } from '../../core/solo.js';
-import { shell, partnerNote, whoSeg, resolveWho, waitCard, resultCard, finale, markCelebrated } from '../common.js';
-import { reduce, activeOf, triesLeft, decodeGhost, TRIES } from './logic.js';
+import { shareStats } from '../../core/sync.js';
+import { addRecord } from '../../core/stats.js';
+import { shell } from '../common.js';
 import { startRun } from './engine.js';
+import { hurdleAt, dayKey, pointId, pointsToday, STEP } from './daily.js';
 
 const RULES = [
   'Hüpf mit deiner Herzhälfte von Wolke zu Wolke, so hoch du kannst. Steuern: links oder rechts auf den Bildschirm tippen (oder Pfeiltasten, oder das Handy neigen).',
-  'Ihr hüpft beide <b>denselben Himmel</b>: gleiche Wolken, gleiche Fische, gleiche Staubsauger.',
-  'Jeder hat <b>3 Versuche</b>, der höchste zählt. Wer höher kommt, holt den Punkt für die Duell-Bilanz – auch wenn ihr allein spielt.',
+  '<b>Tages-Hürde:</b> Schaffst du in einem Lauf 100 m, bekommst du einen Punkt für die Duell-Bilanz. Die nächste Hürde liegt 50 m höher (150 m, 200 m, 250 m …) – auch sie musst du in einem einzigen Lauf schaffen.',
+  'Du kannst so oft hüpfen, wie du willst, und beliebig viele Punkte holen. Jeden Tag beginnt die Hürde wieder bei 100 m.',
   '🐟 Drei Fische → Oscar bekommt Zoomies und trägt dich ein Stück hoch. Oscars Kissen schleudern dich weit nach oben.',
   'Staubsauger: von oben draufspringen ist okay, seitlich dagegen – eingesaugt! Rosa Pustewolken halten nur einen Sprung.',
-  'Die Flagge zeigt die Bestmarke des anderen, der durchsichtige Geist hüpft seinen besten Versuch nach.',
 ];
-const REC = 'jumpRecord';
+const recKey = (p) => `jumpRecord_${p}`;
+const bot = () => new URLSearchParams(location.search).has('jumpbot'); // Testhilfe
 
-// Modus: zu zweit wie in der Lobby gewählt; allein mit Code „Weit weg“ (der andere hüpft später am eigenen Handy), sonst auf diesem Handy
-function modeFor() {
-  if (isSolo()) return prefs.get('code') ? 'remote' : 'couch';
-  return prefs.get('mode') === 'remote' ? 'remote' : 'couch';
+// Stand heute (aus der Duell-Bilanz, auch was vom anderen Handy kam)
+const allStats = () => get('stats', []) || [];
+export function today(p, day = dayKey()) {
+  const n = pointsToday(allStats(), p, day);
+  return { n, next: hurdleAt(n), day };
 }
+
 const halfSVG = (p, cls = '') => `<svg class="jp-half ${p} ${cls}" viewBox="${p === 'jos' ? '8 12 126 200' : '106 12 126 200'}" aria-hidden="true"><path d="${p === 'jos' ? HEART.left : HEART.right}"/></svg>`;
 
-// Bild oben: Wolkentreppe, hüpfende Herzhälfte, Fisch und Flagge
-function hero(p) {
-  const q = other(p);
-  return `<div class="jp-hero" aria-hidden="true">
-    <span class="jp-cl c1"></span><span class="jp-cl c2"></span><span class="jp-cl c3"></span><span class="jp-cl c4"></span>
+// Bild oben: Wolkentreppe, hüpfende Herzhälfte, Fisch und die Wimpelkette der Hürde
+const hero = (p, next) => `<div class="jp-hero" aria-hidden="true">
+    <span class="jp-bunt"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><b>${next} m</b></span>
+    <span class="jp-cl c1"></span><span class="jp-cl c2"></span><span class="jp-cl c3"></span>
     <span class="jp-fish">🐟</span>
-    <span class="jp-flag ${q}"><i></i></span>
     <span class="jp-hop">${halfSVG(p)}</span>
   </div>`;
+
+// Leiter: geschaffte Hürden (✓), die nächste (hervorgehoben) und zwei kommende
+function ladder(n) {
+  const from = Math.max(0, n - 2);
+  let out = '';
+  for (let i = from; i <= n + 2; i++) {
+    const cls = i < n ? 'done' : i === n ? 'next' : 'later';
+    out += `<li class="${cls}">${i < n ? icon('check') : ''}<b class="tnum">${hurdleAt(i)}</b><small>m</small></li>`;
+  }
+  return `<ol class="jp-ladder" aria-label="Hürden heute">${out}</ol>`;
 }
 
 export function setup(root) {
   const p = me.get();
-  const mode = modeFor();
-  const solo = isSolo();
-  const { body, cleanup } = shell({ root, game: 'jump', rules: RULES, mode });
-  let first = p;
-  const rec = get(REC, 0) || 0;
   const q = other(p);
-  const lead = solo
-    ? `Allein hüpfen – und trotzdem fürs Duell: ${esc(nameOf(q))} hüpft später denselben Himmel${mode === 'remote' ? ' an ' + (q === 'jos' ? 'ihrem' : 'seinem') + ' Handy' : ' auf diesem Handy'}. Wer höher kommt, holt den Punkt.`
-    : mode === 'remote'
-      ? 'Ihr hüpft denselben Himmel – jeder an seinem Handy, wann ihr wollt. Wer höher kommt, holt den Punkt.'
-      : 'Ihr hüpft denselben Himmel auf einem Handy: erst drei Versuche für den einen, dann für den anderen.';
+  const { body, cleanup } = shell({ root, game: 'jump', rules: RULES, solo: true });
+  let open = null; // laufende Bühne
+  const t0 = today(p);
   body.innerHTML = `
     <div class="setup stack jp-setup">
-      ${hero(p)}
-      <p class="lead measure">${lead}</p>
+      ${hero(p, t0.next)}
+      <section class="jp-today" data-slot="today" aria-live="polite"></section>
       <ul class="jp-how">
         <li><span class="jp-how-ic">${icon('swap')}</span><span><b>Links oder rechts tippen</b> zum Steuern – oder das Handy neigen.</span></li>
+        <li><span class="jp-how-ic gold">${icon('flag')}</span><span><b>Durch die Wimpelkette hüpfen</b> = 1 Punkt fürs Duell. Die nächste hängt 50 m höher.</span></li>
         <li><span class="jp-how-ic fish">🐟</span><span><b>Drei Fische</b> und Oscar trägt dich mit Zoomies nach oben.</span></li>
         <li><span class="jp-how-ic vac"><svg class="jp-vac" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6c3-3 7-1 6 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="3" y="9" width="14" height="9" rx="4" fill="currentColor"/><circle cx="7" cy="19.5" r="2" fill="currentColor"/><circle cx="13" cy="19.5" r="2" fill="currentColor"/></svg></span><span><b>Staubsauger</b> nur von oben anspringen – sonst eingesaugt!</span></li>
-        <li><span class="jp-how-ic">${icon('flag')}</span><span><b>3 Versuche</b>, der höchste zählt. Die Flagge zeigt, wie hoch ${esc(nameOf(q))} kam.</span></li>
       </ul>
-      ${mode === 'couch' && !solo ? '<section class="setup-sec stack"><h2 class="setup-h">Wer hüpft zuerst?</h2><div data-slot="first"></div></section>' : ''}
-      ${rec ? `<p class="jp-rec">${icon('trophy')}<span>Dein Rekord: <b>${rec} m</b></span></p>` : ''}
-      ${partnerNote(mode)}
-      <button class="btn quiet block jp-practice" type="button" data-a="practice">${halfSVG(p, 'ic')}<span>Erst mal üben (zählt nicht)</span></button>
+      <p class="jp-rec" data-slot="rec"></p>
       <button class="btn primary big block" type="button" data-a="start">${icon('sparkle')}<span>Los geht’s</span></button>
     </div>`;
-  body.querySelector('[data-slot="first"]')?.append(whoSeg({ label: 'Wer hüpft zuerst?', value: first, onChange: (v) => { first = v; } }));
+  const todayEl = body.querySelector('[data-slot="today"]');
+  const recEl = body.querySelector('[data-slot="rec"]');
+  function render() {
+    const t = today(p), tq = today(q);
+    todayEl.innerHTML = `
+      <div class="jp-t-head"><h2>Heute</h2><span class="jp-t-pts ${t.n ? 'on' : ''}">${icon('trophy')}<b class="tnum">${t.n}</b> ${t.n === 1 ? 'Punkt' : 'Punkte'} fürs Duell</span></div>
+      ${ladder(t.n)}
+      <p class="jp-t-next">Nächste Hürde: <b>${t.next} m</b> in einem Lauf</p>
+      <p class="jp-t-partner">${halfSVG(q)}<span>${esc(nameOf(q))} heute: ${tq.n ? `${tq.n} ${tq.n === 1 ? 'Punkt' : 'Punkte'} (bis ${hurdleAt(tq.n - 1)} m)` : 'noch kein Punkt'}</span></p>`;
+    const rec = get(recKey(p), 0) || 0;
+    recEl.hidden = !rec;
+    recEl.innerHTML = rec ? `${icon('crown')}<span>Dein Rekord: <b>${rec} m</b></span>` : '';
+    const b = body.querySelector('.jp-bunt b');
+    if (b) b.textContent = `${t.next} m`;
+  }
+  render();
   body.querySelector('[data-a="start"]').addEventListener('click', () => {
     sfx.pop(); haptic(12);
-    const id = createSession('jump', mode, { seed: uid(8), first: resolveWho(first) });
-    nav('#/spiel/' + id, { replace: true });
+    go();
   });
-  let prac = null; // Üben-Bühne: beim Verlassen des Bildschirms (z. B. Zurück-Taste) mit wegräumen
-  body.querySelector('[data-a="practice"]').addEventListener('click', () => {
-    sfx.pop();
-    prac = stage({ p, practice: true, seed: uid(8), onAgain: (next) => { prac = next; } });
-  });
-  return () => { prac?.close(); cleanup(); };
+  function go() {
+    open = stage({
+      p,
+      onClose: (again) => { open = null; render(); if (again) go(); },
+    });
+  }
+  // Punkte vom anderen Handy (oder ein neuer Tag) → Anzeige auffrischen
+  const offs = [on('stats', () => { if (!open) render(); })];
+  const onVis = () => { if (!document.hidden && !open) render(); };
+  document.addEventListener('visibilitychange', onVis);
+  return () => { open?.close(); offs.forEach((f) => f()); document.removeEventListener('visibilitychange', onVis); cleanup(); };
 }
 
 // =====================================================================
-// Hüpf-Bühne (Vollbild): Countdown, Hüpfen, Ergebnis
+// Hüpf-Bühne (Vollbild): Countdown, Hüpfen, Hürden-Punkte, Ergebnis
 // =====================================================================
-function stage({ p, practice = false, seed, n = 1, best = 0, flag = null, ghost = null, onDone, onAgain }) {
+function stage({ p, onClose }) {
+  const day = dayKey(); // Ein Lauf zählt für den Tag, an dem er begonnen hat
+  const n0 = today(p, day).n; // so viele Punkte gab es vor diesem Lauf
+  let got = 0; // Punkte in diesem Lauf
+  const best = get(recKey(p), 0) || 0;
   const el = h('div', { class: `jp-stage ${p}`, role: 'dialog', 'aria-label': 'Himmelhüpfer' });
   el.innerHTML = `
     <div class="jp-field"></div>
     <div class="jp-hud">
       <div class="jp-height" aria-live="off"><b class="tnum">0</b><small>m</small></div>
       <div class="jp-fishes" aria-label="Fische für Oscar"><i></i><i></i><i></i></div>
+      <span class="jp-got" hidden>${icon('trophy')}<b class="tnum">+0</b></span>
       <button class="iconbtn jp-pause" type="button" aria-label="Pause">${icon('pause')}</button>
     </div>
-    <p class="jp-try">${practice ? 'Üben' : `Versuch ${n} von ${TRIES}`}</p>
+    <p class="jp-try" aria-live="off"></p>
     <div class="jp-banner" aria-live="polite"></div>
     <div class="jp-start">
       <p class="jp-count" aria-live="assertive"></p>
@@ -113,20 +137,43 @@ function stage({ p, practice = false, seed, n = 1, best = 0, flag = null, ghost 
   const field = el.querySelector('.jp-field');
   const hEl = el.querySelector('.jp-height b');
   const fishEls = [...el.querySelectorAll('.jp-fishes i')];
+  const goalEl = el.querySelector('.jp-try');
+  const gotEl = el.querySelector('.jp-got');
   const banner = el.querySelector('.jp-banner');
   const over = el.querySelector('.jp-over');
   let bannerT = 0;
-  const say = (text, cls = '') => {
+  const say = (text, cls = '', ms = 1900) => {
     banner.className = 'jp-banner show ' + cls;
     banner.textContent = text;
     clearTimeout(bannerT);
-    bannerT = setTimeout(() => { banner.className = 'jp-banner'; }, 1900);
+    bannerT = setTimeout(() => { banner.className = 'jp-banner'; }, ms);
   };
   let closed = false;
+  let hNow = 0, nextH = hurdleAt(n0);
+  const goalText = () => { goalEl.innerHTML = `${icon('flag')}<span>Hürde ${nextH} m · noch <b class="tnum">${Math.max(0, nextH - hNow)}</b> m</span>`; };
+  goalText();
+
+  // Hürde geschafft: Punkt sofort in die Bilanz (geht nicht verloren, auch wenn die App zugeht)
+  function point(m) {
+    const n = n0 + got;
+    got++;
+    addRecord({ id: pointId(p, day, n), game: 'jump', winner: p, ts: Date.now(), mode: 'solo' });
+    shareStats();
+    gotEl.hidden = false;
+    gotEl.querySelector('b').textContent = `+${got}`;
+    gotEl.classList.remove('pop'); void gotEl.offsetWidth; gotEl.classList.add('pop');
+    sfx.win(); haptic([20, 40, 20]);
+    say(`${m} m geschafft! +1 Punkt fürs Duell`, 'pass', 2300);
+    announce(`Hürde ${m} Meter geschafft. Ein Punkt für ${nameOf(p)}.`);
+    if (motionOK()) { const r = field.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height * 0.35, { count: 30 }); }
+  }
+
   const api = startRun(field, {
-    input: el, seed, theme: currentTheme(), me: p, best, flag, ghost, tilt: !!get('jumpTilt', false),
-    onHud: ({ h: m, meter, boost }) => {
+    input: el, seed: uid(8), theme: currentTheme(), me: p, best, hurdle: nextH, step: STEP, bot: bot(), tilt: !!get('jumpTilt', false),
+    onHud: ({ h: m, meter, boost, hurdle }) => {
       hEl.textContent = m;
+      hNow = m; nextH = hurdle;
+      goalText();
       fishEls.forEach((f, i) => f.classList.toggle('on', boost || i < meter));
       el.classList.toggle('boost', boost);
     },
@@ -138,11 +185,8 @@ function stage({ p, practice = false, seed, n = 1, best = 0, flag = null, ghost 
       else if (k === 'stomp') { sfx.stamp(); haptic(14); say('Plopp! Staubsauger erledigt', 'good'); }
       else if (k === 'oscar') { sfx.meow(); haptic([10, 30, 10]); say('Zoomies! Oscar trägt dich 🐾', 'oscar'); }
       else if (k === 'zone') say(d.name, 'zone');
-      else if (k === 'pass') {
-        sfx.win(); haptic([20, 40, 20]);
-        say(`Überholt! Höher als ${flag.name} 🏁`, 'pass');
-        if (motionOK()) { const r = field.getBoundingClientRect(); burst(r.width * 0.82, r.height * 0.3, { count: 26 }); }
-      } else if (k === 'record') { sfx.sparkle(); say('Neuer Rekord!', 'rec'); }
+      else if (k === 'hurdle') point(d.h);
+      else if (k === 'record') { sfx.sparkle(); say('Neuer Rekord!', 'rec'); }
       else if (k === 'pause') showPause();
       else if (k === 'dead') {
         if (d === 'vacuum') { sfx.suck(); haptic([30, 30, 60]); say('Eingesaugt! 🙀', 'bad'); } else { sfx.bad(); say('Runtergefallen …', 'bad'); }
@@ -153,11 +197,12 @@ function stage({ p, practice = false, seed, n = 1, best = 0, flag = null, ghost 
   // Neigen (iPhone fragt erst um Erlaubnis)
   el.querySelector('.jp-tilt')?.addEventListener('click', async (e) => {
     e.stopPropagation();
+    const btn = e.currentTarget;
     try { if (typeof DeviceOrientationEvent.requestPermission === 'function' && (await DeviceOrientationEvent.requestPermission()) !== 'granted') return; } catch { return; }
     const on_ = !get('jumpTilt', false);
     set('jumpTilt', on_);
     api.setTilt(on_);
-    e.currentTarget.querySelector('span').textContent = on_ ? 'Lieber tippen' : 'Lieber neigen';
+    btn.querySelector('span').textContent = on_ ? 'Lieber tippen' : 'Lieber neigen';
     toast(on_ ? 'Neigen ist an – kipp das Handy nach links oder rechts.' : 'Tippen ist an.', { icon: 'info', key: 'jp' });
   });
   const tiltBtn = el.querySelector('.jp-tilt span');
@@ -183,186 +228,61 @@ function stage({ p, practice = false, seed, n = 1, best = 0, flag = null, ghost 
     if (closed || !over.hidden) return;
     api.pause();
     over.hidden = false;
-    over.innerHTML = `<div class="jp-card"><h2>Pause</h2><p class="soft">Atme kurz durch.</p>
+    over.innerHTML = `<div class="jp-card"><h2>Pause</h2><p class="soft">${got ? `Schon ${got === 1 ? 'ein Punkt' : got + ' Punkte'} in diesem Lauf – sie sind sicher.` : 'Atme kurz durch.'}</p>
       <button class="btn primary big block" type="button" data-a="go">${icon('next')}<span>Weiterhüpfen</span></button>
-      <button class="btn quiet block" type="button" data-a="stop">${icon('flag')}<span>${practice ? 'Üben beenden' : 'Versuch beenden (zählt)'}</span></button></div>`;
+      <button class="btn quiet block" type="button" data-a="stop">${icon('flag')}<span>Lauf beenden</span></button></div>`;
+    over.querySelector('[data-a="go"]').focus({ preventScroll: true });
   }
   el.querySelector('.jp-pause').addEventListener('click', (e) => { e.stopPropagation(); sfx.tap(); showPause(); });
   over.addEventListener('click', (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (a === 'go') { over.hidden = true; api.resume(); }
-    else if (a === 'stop') { over.hidden = true; if (practice) close(); else { const st_ = api.stats(); api.destroy(); showResult({ h: st_.h, fish: st_.fish, g: '', why: 'stop' }); } }
-    else if (a === 'again') { close(); onAgain?.(stage({ p, practice: true, seed: uid(8), onAgain })); }
-    else if (a === 'close') close();
-    else if (a === 'next') { close(); onDone?.(resRef, true); }
-    else if (a === 'board') { close(); onDone?.(resRef, false); }
+    else if (a === 'stop') { const st_ = api.stats(); api.destroy(); showResult({ h: st_.h, fish: st_.fish, why: 'stop' }); }
+    else if (a === 'again') { sfx.pop(); close(true); }
+    else if (a === 'close') close(false);
   });
-  let resRef = null;
+
   function showResult(res) {
-    resRef = res;
-    const isRec = !practice && res.h > best;
-    const allTime = get(REC, 0) || 0;
-    if (res.h > allTime) set(REC, res.h);
-    // Ergebnis zuerst speichern, damit es nicht verloren geht
-    if (!practice) onDone?.(res, null);
-    const left = practice ? 0 : TRIES - n;
-    const vsFlag = flag ? (res.h > flag.h ? `Höher als ${esc(flag.name)} (${flag.h} m)! 🏁` : `${esc(flag.name)} liegt bei ${flag.h} m – noch ${flag.h - res.h + 1} m bis vorbei.`) : '';
+    const allTime = get(recKey(p), 0) || 0;
+    const isRec = res.h > allTime && res.h > 0;
+    if (isRec) set(recKey(p), res.h);
+    const t = today(p, day);
+    const missing = t.next - res.h;
+    // „Fast geschafft“ zählt: sagen, wie knapp es war
+    const line = got
+      ? `<p class="jp-res-pts">${icon('trophy')}<span>+${got} ${got === 1 ? 'Punkt' : 'Punkte'} fürs Duell</span></p>`
+      : missing <= 15 ? `<p class="jp-res-near">Nur <b>${missing} m</b> bis zur Hürde – so knapp!</p>`
+        : missing <= 40 ? `<p class="jp-res-near">Noch ${missing} m bis zur Hürde bei ${t.next} m.</p>`
+          : `<p class="soft">Die Hürde hängt bei ${t.next} m.</p>`;
     over.hidden = false;
-    over.innerHTML = `<div class="jp-card ${isRec ? 'rec' : ''}">
-      <p class="jp-res-k">${res.why === 'vacuum' ? 'Eingesaugt!' : res.why === 'stop' ? 'Versuch beendet' : 'Runtergefallen'}</p>
+    over.innerHTML = `<div class="jp-card ${got || isRec ? 'rec' : ''}">
+      <p class="jp-res-k">${res.why === 'vacuum' ? 'Eingesaugt!' : res.why === 'stop' ? 'Lauf beendet' : 'Runtergefallen'}</p>
       <p class="jp-res-h"><b class="tnum">${res.h}</b><span>m</span></p>
-      ${isRec ? `<p class="jp-res-rec">${icon('trophy')}<span>${n > 1 ? 'Neuer Bestwert!' : 'Dein erster Wert!'}</span></p>` : best ? `<p class="soft">Dein Bestwert bleibt ${best} m.</p>` : ''}
+      ${line}
+      ${isRec ? `<p class="jp-res-all">${icon('crown')}<span>Neuer Rekord!</span></p>` : allTime ? `<p class="soft">Dein Rekord: ${allTime} m</p>` : ''}
       ${res.fish ? `<p class="soft">🐟 × ${res.fish} gefangen</p>` : ''}
-      ${vsFlag ? `<p class="jp-res-vs">${vsFlag}</p>` : ''}
-      ${res.h > allTime && allTime ? `<p class="jp-res-all">${icon('crown')}<span>Allzeit-Rekord auf diesem Handy!</span></p>` : ''}
+      <p class="jp-res-day">Heute: <b>${t.n}</b> ${t.n === 1 ? 'Punkt' : 'Punkte'} · nächste Hürde <b>${t.next} m</b></p>
       <div class="jp-res-acts">
-        ${practice ? `<button class="btn primary big block" type="button" data-a="again">${icon('refresh')}<span>Nochmal üben</span></button>
-          <button class="btn quiet block" type="button" data-a="close">${icon('back')}<span>Zurück</span></button>`
-        : `${left > 0 ? `<button class="btn primary big block" type="button" data-a="next">${icon('refresh')}<span>Noch ${left === 1 ? 'ein Versuch' : left + ' Versuche'}</span></button>` : ''}
-          <button class="btn ${left > 0 ? 'quiet' : 'primary big'} block" type="button" data-a="board">${icon('bars')}<span>Zur Höhentafel</span></button>`}
+        <button class="btn primary big block" type="button" data-a="again">${icon('refresh')}<span>Nochmal hüpfen</span></button>
+        <button class="btn quiet block" type="button" data-a="close">${icon('check')}<span>Fertig</span></button>
       </div></div>`;
-    if (isRec && motionOK()) setTimeout(() => celebrate(), 200);
-    over.querySelector('.btn.primary')?.focus({ preventScroll: true });
+    if ((got || isRec) && motionOK()) setTimeout(() => celebrate(), 200);
+    over.querySelector('[data-a="again"]').focus({ preventScroll: true });
   }
-  function close() {
+  function close(again = false) {
     if (closed) return;
     closed = true;
     clearTimeout(bannerT);
     api.destroy();
     el.remove();
     document.documentElement.classList.remove('jp-open');
+    onClose?.(again);
   }
-  return { close };
+  return { close: () => close(false) };
 }
 
-// =====================================================================
-// Partie: Höhentafel und Versuche
-// =====================================================================
-export function play(root, sid) {
-  const p = me.get();
-  const { body, mode, cleanup: shellOff } = shell({ root, game: 'jump', sid, rules: RULES });
-  const remote = mode === 'remote';
-  const compute = () => { const s = getSession(sid); return reduce(s.meta, s.evs); };
-  let st = compute();
-  let open = null;
-  const offs = [];
-  const box = h('div', { class: 'jp-play stack' });
-  body.append(box);
-
-  // Wer hüpft (Nebeneinander: der Reihe nach; Weit weg: ich)
-  const player = () => (remote ? p : activeOf(st));
-
-  function towerHTML() {
-    const a = st.best.jos?.h || 0, b = st.best.joh?.h || 0;
-    const top = Math.max(50, a, b) * 1.12;
-    const col = (q) => {
-      const hgt = st.best[q]?.h;
-      const pct = hgt ? Math.max(4, (hgt / top) * 100) : 0;
-      return `<div class="jp-col ${q} ${hgt == null ? 'empty' : ''} ${st.phase === 'end' && st.winner === q ? 'win' : ''}">
-        <div class="jp-sky"><span class="jp-mark" style="--y:${pct}%">${halfSVG(q)}<b class="tnum">${hgt != null ? `${hgt} m` : '–'}</b></span></div>
-        <p class="jp-name">${miniHalf(q)}<b>${esc(nameOf(q))}</b></p>
-        <ol class="jp-tries" aria-label="Versuche von ${esc(nameOf(q))}">${Array.from({ length: TRIES }, (_, i) => {
-          const r = st.runs[q][i];
-          return `<li class="${r ? (st.best[q]?.n === i + 1 ? 'best' : 'done') : st.done[q] ? 'skip' : ''}">${r ? `<b class="tnum">${r.h}</b><small>m</small>` : st.done[q] ? '–' : `<small>${i + 1}.</small>`}</li>`;
-        }).join('')}</ol>
-      </div>`;
-    };
-    return `<div class="jp-tower">${col('jos')}${col('joh')}</div>`;
-  }
-
-  function render() {
-    if (open) return; // Während des Hüpfens nichts umbauen
-    st = compute();
-    if (st.phase === 'end') { renderEnd(); return; }
-    const who = player();
-    const left = triesLeft(st, who);
-    const mine = !remote || who === p;
-    const q = other(who);
-    let act = '';
-    if (remote && st.done[p]) {
-      act = '';
-      box.innerHTML = `${towerHTML()}`;
-      box.append(waitCard(`Warte auf ${nameOf(other(p))}`, `${nameOf(other(p))} hat noch ${triesLeft(st, other(p))} Versuch${triesLeft(st, other(p)) === 1 ? '' : 'e'}. Dein Bestwert: ${st.best[p]?.h ?? 0} m.`));
-      box.insertAdjacentHTML('beforeend', partnerNote(mode));
-      return;
-    }
-    const n = TRIES - left + 1;
-    const handover = !remote && who !== st.first && !st.runs[who].length;
-    act = `
-      ${!remote ? `<p class="jp-turn ${who}">${miniHalf(who)}<span><b>${esc(nameOf(who))}</b> ist dran${handover ? ` – gib das Handy an ${esc(nameOf(who))}!` : ''}</span></p>` : ''}
-      ${st.best[q]?.h != null ? `<p class="jp-goal">${icon('flag')}<span>Ziel: höher als <b>${st.best[q].h} m</b> – ${esc(nameOf(q))}s Geist hüpft mit.</span></p>` : ''}
-      <button class="btn primary big block jp-go" type="button" data-a="go">${halfSVG(who, 'ic')}<span>${n === 1 ? 'Ersten Versuch starten' : `Versuch ${n} von ${TRIES} starten`}</span></button>
-      ${st.runs[who].length ? `<button class="btn quiet block" type="button" data-a="done">${icon('check')}<span>Fertig – ${st.best[who].h} m reichen ${mine && remote ? 'mir' : ''}</span></button>` : ''}`;
-    box.innerHTML = `${towerHTML()}<div class="jp-acts stack">${act}</div>${partnerNote(mode)}`;
-  }
-
-  function startTry() {
-    const who = player();
-    const q = other(who);
-    const n = st.runs[who].length + 1;
-    const gb = st.best[q];
-    open = stage({
-      p: who, seed: st.seed, n, best: st.best[who]?.h || 0,
-      flag: gb ? { h: gb.h, p: q, name: nameOf(q) } : null,
-      ghost: gb?.g ? { pts: decodeGhost(gb.g), p: q, name: nameOf(q) } : null,
-      onDone: (res, again) => {
-        if (again === null) {
-          // Versuch speichern (der Geist nur, wenn er der neue Bestwert ist)
-          const cur = compute();
-          const better = !cur.best[who] || res.h > cur.best[who].h;
-          addEvent(sid, 'run', { ...(remote ? {} : { p: who }), h: res.h, fish: res.fish, ...(better && res.g ? { g: res.g } : {}) });
-          return;
-        }
-        open = null;
-        st = compute();
-        if (again && st.phase !== 'end' && triesLeft(st, who) > 0 && player() === who) { startTry(); return; }
-        render();
-      },
-    });
-  }
-
-  function renderEnd() {
-    const w = st.winner;
-    const a = st.best.jos?.h ?? 0, b = st.best.joh?.h ?? 0;
-    const title = st.aborted ? 'Partie beendet' : w === 'draw' ? 'Gleich hoch!' : remote && w === p ? 'Du hüpfst höher!' : `${nameOf(w)} hüpft höher!`;
-    const lines = st.aborted ? [`${esc(nameOf(st.abortBy))} hat die Partie beendet.`] : [`${esc(nameOf('jos'))} ${a} m · ${esc(nameOf('joh'))} ${b} m`, w === 'draw' ? 'Ein Punkt für niemanden – aber Respekt!' : `Ein Punkt für ${esc(nameOf(w))} in der Duell-Bilanz.`];
-    box.innerHTML = towerHTML();
-    box.append(resultCard({
-      winner: st.aborted ? null : w, title, aborted: st.aborted, sad: remote && w !== p && w !== 'draw', game: 'jump', lines,
-      rematchLabel: 'Neuer Himmel',
-      onRematch: () => { const id = createSession('jump', mode, { seed: uid(8), first: other(st.first) }); nav('#/spiel/' + id, { replace: true }); },
-    }));
-  }
-
-  box.addEventListener('click', async (e) => {
-    const a = e.target.closest('[data-a]')?.dataset.a;
-    if (a === 'go') { sfx.pop(); haptic(12); startTry(); }
-    if (a === 'done') {
-      const who = player();
-      const ok = await confirmBox({ title: 'Schon fertig?', text: `Dann zählt ${st.best[who]?.h ?? 0} m als ${remote ? 'dein' : nameOf(who) + 's'} Bestwert. Die übrigen Versuche verfallen.`, ok: 'Fertig' });
-      if (ok) { addEvent(sid, 'done', remote ? {} : { p: who }); sfx.good(); }
-    }
-  });
-
-  let lastId = st.last?.id;
-  offs.push(on('session', ({ id }) => {
-    if (id !== sid) return;
-    const prev = st;
-    const cur = compute();
-    if (cur.last?.id !== lastId) {
-      lastId = cur.last?.id;
-      // Der andere hat (am eigenen Handy) gehüpft
-      if (remote && cur.last?.kind === 'run' && cur.last.by !== p && !open) {
-        toast(`${nameOf(cur.last.by)} ist ${cur.last.h} m hoch gehüpft${cur.last.record ? ' – neuer Bestwert!' : '.'}`, { icon: 'flag', key: 'jp' });
-      }
-      if (cur.phase === 'end' && prev.phase !== 'end') {
-        setTimeout(() => { if (!cur.aborted) finale(sid, { winner: cur.winner, iWon: cur.winner === p, couch: !remote }); }, open ? 1800 : 600);
-        announce(cur.aborted ? 'Partie beendet.' : cur.winner === 'draw' ? 'Gleich hoch!' : `${nameOf(cur.winner)} hüpft höher.`);
-      }
-    }
-    render();
-  }));
-  if (st.phase === 'end') markCelebrated(sid);
-  render();
-  return () => { open?.close(); offs.forEach((f) => f()); shellOff(); };
+// Den Himmelhüpfer gibt es nur noch allein – alte Partien (aus der Testzeit) führen zum Start
+export function play() {
+  nav('#/neu/jump', { replace: true });
+  return () => {};
 }

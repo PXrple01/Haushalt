@@ -12,9 +12,8 @@ import * as blind from './blind/logic.js';
 import * as meld from './meld/logic.js';
 import * as wave from './wave/logic.js';
 import * as ttt from './ttt/logic.js';
-import * as jump from './jump/logic.js';
 
-export const LOGIC = { hangman, whoami, number, mime, draw, ships, escape, krimi, cutepresso, blind, meld, wave, ttt, jump };
+export const LOGIC = { hangman, whoami, number, mime, draw, ships, escape, krimi, cutepresso, blind, meld, wave, ttt };
 
 // Jedes Spiel bringt sein eigenes Aussehen mit: Die CSS-Datei lädt erst, wenn das Spiel geöffnet wird
 // (vorher lud die Startseite alle 13 Dateien). Reihenfolge innerhalb eines Spiels bleibt erhalten.

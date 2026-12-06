@@ -12,7 +12,7 @@ export const GAMES = {
   meld: { id: 'meld', title: 'Gleiches Wort', sub: 'Sagt gleichzeitig ein Wort, bis es dasselbe ist.', coop: true },
   wave: { id: 'wave', title: 'Gleiche Welle', sub: 'Ein Hinweis, ein Zeiger: Wie gut kennt ihr euch?', coop: true },
   ttt: { id: 'ttt', title: 'Super-Tic-Tac-Toe', sub: 'Neun Felder in einem – jeder Zug schickt den anderen weiter.' },
-  jump: { id: 'jump', title: 'Himmelhüpfer', sub: 'Hüpf so hoch du kannst – wer höher kommt, holt den Punkt.' },
+  jump: { id: 'jump', title: 'Himmelhüpfer', sub: 'Hüpf so hoch du kannst – ab 100 m gibt’s Punkte fürs Duell.', solo: true },
   krimi: { id: 'krimi', title: 'Krimi für zwei', sub: 'Ein blutiger Fall, zwei Handys, eine lange Nacht.', coop: true },
 };
 export const gameTitle = (id) => GAMES[id]?.title ?? 'Spiel';

@@ -956,9 +956,11 @@ html[data-motion="reduced"] .pd-wing, html[data-motion="reduced"] .toy.portal::b
 .jpt-c::before, .jpt-c::after { content: ""; position: absolute; bottom: 6px; border-radius: 50%; background: inherit; }
 .jpt-c::before { left: 7px; width: 16px; height: 16px; } .jpt-c::after { left: 19px; width: 20px; height: 20px; }
 .jpt-c.a { left: 4px; bottom: 6px; } .jpt-c.b { left: 54px; bottom: 40px; } .jpt-c.c { left: 14px; bottom: 76px; }
-.jpt-flag { position: absolute; right: 6px; top: 2px; width: 3px; height: 34px; border-radius: 2px; background: rgba(60, 40, 90, .55); }
-.jpt-flag::after { content: ""; position: absolute; left: -20px; top: 1px; width: 20px; height: 14px; border-radius: 3px 0 0 3px; background: var(--joh); animation: jpt-wave 2.4s ease-in-out infinite; transform-origin: 100% 50%; }
-.jpt-flag.jos::after { background: var(--jos); }
+.jpt-bunt { position: absolute; left: 0; right: 0; top: 6px; height: 16px; display: flex; justify-content: space-around; border-top: 2px solid rgba(90, 60, 120, .45); border-radius: 50% 50% 0 0 / 30% 30% 0 0; }
+.jpt-bunt b { width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-top: 12px solid #FF8FC7; transform-origin: 50% 0; animation: jpt-wave 2.4s ease-in-out infinite; }
+.jpt-bunt b:nth-child(2) { border-top-color: #FFD36E; animation-delay: -.5s; } .jpt-bunt b:nth-child(3) { border-top-color: #8FD3FF; animation-delay: -1s; }
+.jpt-bunt b:nth-child(4) { border-top-color: #B996FF; animation-delay: -1.5s; } .jpt-bunt b:nth-child(5) { border-top-color: #8EE6C1; animation-delay: -2s; }
+:where([data-theme="lila"]) .jpt-bunt { border-top-color: rgba(255, 255, 255, .6); }
 .jpt-h { position: absolute; left: 14px; bottom: 18px; width: 22px; height: 34px; overflow: visible; animation: jpt-hop 3.2s cubic-bezier(.3, .7, .4, 1) 3; }
 .jpt-h path { fill: var(--jos); stroke: #fff; stroke-width: 12; }
 .jpt-h.joh path { fill: var(--joh); }
@@ -971,8 +973,8 @@ html[data-motion="reduced"] .pd-wing, html[data-motion="reduced"] .toy.portal::b
   75% { transform: translate(4px, -10px) scale(1); }
   100% { transform: translate(0, 0) scale(1.15, .85); }
 }
-@keyframes jpt-wave { 50% { transform: skewY(-8deg) scaleX(.9); } }
-html[data-motion="reduced"] .jpt-h, html[data-motion="reduced"] .jpt-flag::after { animation: none; }
+@keyframes jpt-wave { 50% { transform: rotate(8deg); } }
+html[data-motion="reduced"] .jpt-h, html[data-motion="reduced"] .jpt-bunt b { animation: none; }
 :where([data-theme="baby"]) .toy.jump {
   border-radius: 26px; border: 3px solid #fff;
   background: radial-gradient(circle at 86% 30%, rgba(255, 255, 255, .7), transparent 40%), linear-gradient(170deg, #A9DCFF 0%, #D7ECFF 50%, #FFE1F0 100%);
@@ -991,4 +993,3 @@ html[data-motion="reduced"] .jpt-h, html[data-motion="reduced"] .jpt-flag::after
 :where([data-theme="lila"]) .jpt-c { background: rgba(255, 255, 255, .06); border: 2px solid #47E5FF; box-shadow: 0 0 10px rgba(71, 229, 255, .6); }
 :where([data-theme="lila"]) .jpt-c::before, :where([data-theme="lila"]) .jpt-c::after { display: none; }
 :where([data-theme="lila"]) .jpt-c.b { border-color: #FF6FB5; box-shadow: 0 0 10px rgba(255, 111, 181, .6); }
-:where([data-theme="lila"]) .jpt-flag { background: rgba(255, 255, 255, .6); }
