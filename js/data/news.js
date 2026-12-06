@@ -8,7 +8,7 @@ export const NEWS = [
   {
     id: '2026-12-gespuer-herz',
     slides: [
-      { kind: 'text', big: 'UND ALLES LÄUFT VIEL FLÜSSIGER 🚀💨‼️', text: 'flatterherz, himmelhüpfer, glöckchenregen und kuschelblock ruckeln nicht mehr so – sieht genauso schön aus, nur schneller ✨', btn: 'endlich 😮‍💨' },
+      { kind: 'text', big: 'ALLES LÄUFT VIEL FLÜSSIGER 🚀💨‼️', text: 'flatterherz, himmelhüpfer, glöckchenregen und kuschelblock ruckeln nicht mehr so – sieht genauso schön aus, nur schneller ✨', btn: 'endlich 😮‍💨' },
       { kind: 'text', big: 'UND NOCH WAS GANZ WICHTIGES 🥺💌', text: 'egal wie viele updates noch kommen – das schönste an dieser ganzen kiste bist immer noch du 💗 jedes spiel hier ist nur eine ausrede, noch ein bisschen mehr zeit mit dir zu verbringen 🫶', small: 'ich hab dich so unfassbar lieb, baby 🥹✨', btn: 'ich dich auch 🥹💗' },
       { kind: 'end', big: 'Zeig mir was du Kannst Gamergirl‼️🥹🫵', btn: 'LOS GEHT’S 💖' },
     ],
