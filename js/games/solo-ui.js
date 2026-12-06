@@ -12,7 +12,9 @@ import { addRecord } from '../core/stats.js';
 import { shareStats } from '../core/sync.js';
 import { dayKey } from './hurdle.js';
 
-export const fmtNum = (n) => Math.round(n).toLocaleString('de-DE');
+// Zahlen mit Tausenderpunkt (12.000). Der Formatierer wird nur einmal gebaut – beim Hochzählen der Punkte läuft das in jedem Bild.
+const NF = new Intl.NumberFormat('de-DE');
+export const fmtNum = (n) => NF.format(Math.round(n));
 export const pts = (n) => (n === 1 ? 'Punkt' : 'Punkte');
 const allStats = () => get('stats', []) || [];
 

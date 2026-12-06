@@ -12,6 +12,7 @@ import { burst, celebrate } from '../../core/fx.js';
 import { sfx, haptic } from '../../core/sound.js';
 import { nav } from '../../core/router.js';
 import { makeRng } from '../escape/rng.js';
+import { glowDisc, gradCache } from '../glow.js';
 import { shell } from '../common.js';
 import { HURDLES, dayKey } from '../hurdle.js';
 import { todayOf, todayHTML, award, resultLine, countUp, stageFrame, fmtNum, pts } from '../solo-ui.js';
@@ -249,6 +250,8 @@ function stage({ p, onClose }) {
     bgCache = c;
     return c;
   }
+  const grads = gradCache(); // Glanz-Verlauf je Farbe nur einmal bauen
+  let unit = 1; // echte Pixel pro Spiel-Einheit im aktuellen Bild (wegen Zoom)
   function bellPath(r) {
     ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2);
   }
@@ -270,14 +273,15 @@ function stage({ p, onClose }) {
     ctx.strokeStyle = col; ctx.lineWidth = 0.55;
     ctx.beginPath(); ctx.arc(0, -r - 0.5, 0.75, 0, Math.PI * 2); ctx.stroke();
     // Kugel mit Glanz
-    const gr = ctx.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r);
-    gr.addColorStop(0, '#fff');
-    gr.addColorStop(0.35, b.lit ? '#fff' : col);
-    gr.addColorStop(1, col);
-    ctx.fillStyle = gr;
-    if (pal.lila) { ctx.shadowColor = col; ctx.shadowBlur = (b.lit ? 18 : 8) * dpr; }
+    ctx.fillStyle = grads(`${col}|${b.lit ? 1 : 0}`, () => {
+      const gr = ctx.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r);
+      gr.addColorStop(0, '#fff');
+      gr.addColorStop(0.35, b.lit ? '#fff' : col);
+      gr.addColorStop(1, col);
+      return gr;
+    });
+    if (pal.lila) glowDisc(ctx, unit * sc, r, col, (b.lit ? 18 : 8) * dpr); // Leuchten (vorgemalt statt shadowBlur)
     bellPath(r); ctx.fill();
-    ctx.shadowBlur = 0;
     // Band und Schlitz
     ctx.strokeStyle = 'rgba(0,0,0,.22)'; ctx.lineWidth = 0.35;
     ctx.beginPath(); ctx.moveTo(-r * 0.92, -r * 0.15); ctx.quadraticCurveTo(0, r * 0.12, r * 0.92, -r * 0.15); ctx.stroke();
@@ -292,10 +296,9 @@ function stage({ p, onClose }) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(spin);
+    if (pal.lila) glowDisc(ctx, unit, r, pal.yarn[0], 12 * dpr);
     ctx.fillStyle = pal.yarn[0];
-    if (pal.lila) { ctx.shadowColor = pal.yarn[0]; ctx.shadowBlur = 12 * dpr; }
     ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
-    ctx.shadowBlur = 0;
     ctx.strokeStyle = pal.yarn[1]; ctx.lineWidth = r * 0.18;
     for (const k of [-0.45, 0, 0.45]) { ctx.beginPath(); ctx.ellipse(0, 0, r * 0.85, r * (0.35 + Math.abs(k)), k * 2, 0, Math.PI * 2); ctx.stroke(); }
     ctx.restore();
@@ -305,6 +308,7 @@ function stage({ p, onClose }) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(background(), 0, 0);
     const s = scale * dpr;
+    unit = s * zoom;
     ctx.setTransform(s * zoom, 0, 0, s * zoom, s * (zx - zx * zoom), s * (zy - zy * zoom));
     // Fieber-Körbchen oder Oscars Körbchen
     if (S.fever) {

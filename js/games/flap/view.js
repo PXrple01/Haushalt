@@ -14,6 +14,7 @@ import { burst, celebrate, shake } from '../../core/fx.js';
 import { sfx, haptic } from '../../core/sound.js';
 import { nav } from '../../core/router.js';
 import { makeRng } from '../escape/rng.js';
+import { glowShape, gradCache } from '../glow.js';
 import { shell } from '../common.js';
 import { HURDLES, dayKey } from '../hurdle.js';
 import { todayOf, todayHTML, award, resultLine, stageFrame, fmtNum, pts } from '../solo-ui.js';
@@ -246,10 +247,9 @@ function stage({ p, onClose }) {
     // Kuschel-Plattform an der Lücke
     const cw = POST + 6, ch = 5;
     const cx = gx - cw / 2, cy = up ? capY - ch : capY;
+    if (lila) glowShape(ctx, scale * dpr, 'cap', cx, cy, cw, ch, '#FF6FB5', 10 * dpr, (g, k) => { g.beginPath(); g.roundRect(0, 0, cw * k, ch * k, 2.4 * k); g.fill(); });
     ctx.fillStyle = lila ? '#FF6FB5' : '#FF9BCB';
-    if (lila) { ctx.shadowColor = '#FF6FB5'; ctx.shadowBlur = 10 * dpr; }
     ctx.beginPath(); ctx.roundRect(cx, cy, cw, ch, 2.4); ctx.fill();
-    ctx.shadowBlur = 0;
     ctx.fillStyle = 'rgba(255,255,255,.45)';
     ctx.beginPath(); ctx.roundRect(cx + 1.5, cy + 0.9, cw - 3, 1.3, 0.7); ctx.fill();
   }
@@ -281,20 +281,24 @@ function stage({ p, onClose }) {
     const k = 8.5 / 190;
     ctx.scale(k, k);
     ctx.translate(p === 'jos' ? -78 : -168, -112);
+    // Leuchten vorgemalt statt shadowBlur (Kasten der Herzhälfte im Logo-Maß)
+    if (lila) glowShape(ctx, scale * dpr * k, 'heart' + p, p === 'jos' ? 8 : 100, 12, 140, 200, pc, 14 * dpr, (g, u) => { g.scale(u, u); g.translate(p === 'jos' ? -8 : -100, -12); g.fill(heartPath); });
     ctx.fillStyle = pc;
-    if (lila) { ctx.shadowColor = pc; ctx.shadowBlur = 14 * dpr; }
     ctx.fill(heartPath);
-    ctx.shadowBlur = 0;
     ctx.lineWidth = 12; ctx.strokeStyle = '#fff'; ctx.stroke(heartPath);
     ctx.restore();
     ctx.globalAlpha = 1;
   }
+  const skyGrad = gradCache(); // Himmel-Verlauf nur neu bauen, wenn sich die Farben ändern
   function draw() {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const [c0, c1] = skyColors(S.score);
-    const gr = ctx.createLinearGradient(0, 0, 0, cv.height);
-    gr.addColorStop(0, c0); gr.addColorStop(1, c1);
-    ctx.fillStyle = gr; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.fillStyle = skyGrad(`${c0}|${c1}|${cv.height}`, () => {
+      const gr = ctx.createLinearGradient(0, 0, 0, cv.height);
+      gr.addColorStop(0, c0); gr.addColorStop(1, c1);
+      return gr;
+    });
+    ctx.fillRect(0, 0, cv.width, cv.height);
     const s = scale * dpr;
     ctx.setTransform(s, 0, 0, s, 0, 0);
     // ferne Sterne / Wolken (langsam)

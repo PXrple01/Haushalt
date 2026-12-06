@@ -157,3 +157,8 @@ html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-
 }
 html[data-motion="reduced"] #scene .amb { display: none !important; }
 html.paused #scene * { animation-play-state: paused !important; }
+/* Vollbild-Spiele (Flatterherz, Kuschelblock, Glöckchenregen, Himmelhüpfer) decken alles ab:
+   Lobby und Hintergrund darunter werden dann nicht mehr gemalt und ihre Animationen ruhen.
+   Das Handy hat so die ganze Kraft fürs Spiel – sichtbar ändert sich nichts. */
+html:is(.sg-open, .jp-open) :is(#scene, #app) { visibility: hidden; }
+html:is(.sg-open, .jp-open) :is(#scene, #app) * { animation-play-state: paused !important; }

@@ -98,6 +98,7 @@ const FILES = [
   "./js/games/escape/view.js",
   "./js/games/flap/logic.js",
   "./js/games/flap/view.js",
+  "./js/games/glow.js",
   "./js/games/hangman/cpu.js",
   "./js/games/hangman/logic.js",
   "./js/games/hangman/view.js",

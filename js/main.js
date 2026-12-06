@@ -25,6 +25,13 @@ startRouter(document.getElementById('app'));
 connect(); // Weit weg: Verbindung sofort aufbauen (auch beim Neuladen mitten in einer Partie)
 mountChat(); // Chat-Bläschen (nur bei „Weit weg“ mit Code sichtbar)
 
+// Sicherheitsnetz: ohne offenes Vollbild-Spiel darf die Lobby nie versteckt bleiben
+on('route', () => {
+  const root = document.documentElement;
+  if (!document.querySelector('.sg-stage')) root.classList.remove('sg-open');
+  if (!document.querySelector('.jp-stage')) root.classList.remove('jp-open');
+});
+
 // Neuigkeiten nach einem Update: genau einmal, sobald man in der Lobby ankommt
 on('route', (hash) => {
   if (hash !== '#/lobby' || !me.get() || get('newsSeen') === latestNews().id) return;

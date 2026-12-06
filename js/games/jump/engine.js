@@ -4,6 +4,7 @@
 // Die Tages-Hürde hängt als Wimpelkette im Himmel: Wer durchhüpft, holt einen Punkt fürs Duell – dann hängt die nächste 50 m höher.
 import { HEART } from '../../art/heart.js';
 import { makeWorld, xAt, wrapDist, U, G, JUMP, SPRING, zoneAt } from './world.js';
+import { glowShape, gradCache } from '../glow.js';
 
 const STEP = 1 / 120;
 const PW = 7, PH = 12;              // Herzhälfte: Breite, Höhe (Einheiten)
@@ -205,11 +206,13 @@ export function startRun(host, o) {
 
   // ---------- Zeichnen ----------
   // abgerundetes Rechteck (ältere Browser kennen roundRect nicht)
-  const rr = (x, y, w, h, r) => {
+  const rrOn = (g, x, y, w, h, r) => {
     if (g.roundRect) { g.roundRect(x, y, w, h, r); return; }
     r = Math.min(r, w / 2, h / 2);
     g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
   };
+  const rr = (x, y, w, h, r) => rrOn(g, x, y, w, h, r);
+  const grads = gradCache(); // Farbverläufe nur neu bauen, wenn sich die Farben ändern
   const sx = (x) => x * s;
   const sy = (y) => H - (y - camY) * s;
   function cloud(x, y, w, fill, stroke, alpha = 1) {
@@ -226,10 +229,18 @@ export function startRun(host, o) {
     g.restore();
   }
   function neon(x, y, w, col, dashed) {
-    const X = sx(x), Y = sy(y), Wd = w * s, h = Math.max(5, 2.6 * s);
+    const X = sx(x), Y = sy(y), Wd = w * s, h = Math.max(5, 2.6 * s), lw = Math.max(1.5, s * 0.6);
+    // Leuchten vorgemalt statt shadowBlur (sonst bei jeder Wolke in jedem Bild neu gerechnet)
+    glowShape(g, dpr, 'neon' + (dashed ? 'd' : ''), X - Wd / 2 - lw, Y - h / 2 - lw, Wd + lw * 2, h + lw * 2, col, 12, (c, k) => {
+      c.scale(k, k);
+      c.translate(lw, lw);
+      c.strokeStyle = col; c.lineWidth = lw;
+      if (dashed) c.setLineDash([s * 1.6, s * 1.2]);
+      c.fillStyle = 'rgba(255,255,255,.10)';
+      c.beginPath(); rrOn(c, 0, 0, Wd, h, h / 2); c.fill(); c.stroke();
+    });
     g.save();
-    g.shadowColor = col; g.shadowBlur = 12;
-    g.strokeStyle = col; g.lineWidth = Math.max(1.5, s * 0.6);
+    g.strokeStyle = col; g.lineWidth = lw;
     if (dashed) g.setLineDash([s * 1.6, s * 1.2]);
     g.fillStyle = 'rgba(255,255,255,.10)';
     g.beginPath(); rr(X - Wd / 2, Y - h / 2, Wd, h, h / 2); g.fill(); g.stroke();
@@ -340,9 +351,11 @@ export function startRun(host, o) {
     g.rotate(tilt);
     g.scale(sqx * k, sqy * k);
     g.translate(-HALF[who].cx, -206);
-    const gr = g.createLinearGradient(0, 20, 0, 206);
-    gr.addColorStop(0, PAL[who][0]); gr.addColorStop(0.45, PAL[who][1]); gr.addColorStop(1, PAL[who][2]);
-    g.fillStyle = gr;
+    g.fillStyle = grads('p' + who, () => {
+      const gr = g.createLinearGradient(0, 20, 0, 206);
+      gr.addColorStop(0, PAL[who][0]); gr.addColorStop(0.45, PAL[who][1]); gr.addColorStop(1, PAL[who][2]);
+      return gr;
+    });
     g.fill(pth);
     g.lineWidth = 9; g.strokeStyle = 'rgba(255,255,255,.75)'; g.stroke(pth);
     // Gesicht
@@ -395,9 +408,12 @@ export function startRun(host, o) {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const m = camY / U;
     const [top, bot] = skyAt(theme, m + viewH / U / 2);
-    const gr = g.createLinearGradient(0, 0, 0, H);
-    gr.addColorStop(0, top); gr.addColorStop(1, bot);
-    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    g.fillStyle = grads(`${top}|${bot}|${H}`, () => {
+      const gr = g.createLinearGradient(0, 0, 0, H);
+      gr.addColorStop(0, top); gr.addColorStop(1, bot);
+      return gr;
+    });
+    g.fillRect(0, 0, W, H);
     // Sterne (nachts immer, tagsüber erst weit oben)
     const starA = theme === 'lila' ? 1 : clamp((m - 380) / 200, 0, 1);
     if (starA > 0) {
@@ -490,11 +506,12 @@ export function startRun(host, o) {
     const n = 11;
     for (let i = 0; i < n; i++) {
       const k = (i + 0.5) / n, x = k * W, yy = Y + sag * 2 * 2 * k * (1 - k) * 2 * 0.5 + Math.sin(t * 4 + i) * s * 0.3;
+      if (theme === 'lila') glowShape(g, dpr, 'flag', x - s * 2.4, yy, s * 4.8, s * 4.2, cols[i % cols.length], 8, (c, k) => {
+        c.scale(k, k); c.beginPath(); c.moveTo(0, 0); c.lineTo(s * 4.8, 0); c.lineTo(s * 2.4, s * 4.2); c.closePath(); c.fill();
+      });
       g.fillStyle = cols[i % cols.length];
-      if (theme === 'lila') { g.shadowColor = cols[i % cols.length]; g.shadowBlur = 8; }
       g.beginPath(); g.moveTo(x - s * 2.4, yy); g.lineTo(x + s * 2.4, yy); g.lineTo(x, yy + s * 4.2); g.closePath(); g.fill();
     }
-    g.shadowBlur = 0;
     // Schild in der Mitte
     const txt = done ? 'Geschafft!' : `${m} m · +1 Punkt`;
     g.font = `800 ${Math.round(Math.max(12, s * 3.4))}px ${font}`;

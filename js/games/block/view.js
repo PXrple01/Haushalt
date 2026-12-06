@@ -123,7 +123,13 @@ function stage({ p, onClose }) {
       const el = cellEls[i];
       el.className = 'ku-c' + (v ? ` k${v & 7}` : '') + (v & FISH ? ' fish' : '');
     }
-    if (motionOK()) for (const k of land) { const el = cellEls[k]; el.classList.remove('land'); void el.offsetWidth; el.classList.add('land'); }
+    // Lande-Hüpfer neu starten: erst bei allen weg, EINMAL neu messen, dann bei allen wieder an
+    // (statt für jedes Kissen einzeln – das zwang das Handy bis zu 9× zum Neu-Rechnen der Seite)
+    if (motionOK() && land.length) {
+      for (const k of land) cellEls[k].classList.remove('land');
+      void boardEl.offsetWidth;
+      for (const k of land) cellEls[k].classList.add('land');
+    }
   }
   function renderTray() {
     trayEl.innerHTML = g.tray.map((pc, i) => {
@@ -217,7 +223,8 @@ function stage({ p, onClose }) {
     renderBoard(ev.cells);
     renderTray();
     sfx.plop(); haptic(8);
-    const csz = cs();
+    const bRect = boardEl.getBoundingClientRect(); // einmal messen, unten mehrfach nutzen
+    const csz = bRect.width / SIZE;
     const center = (keys) => { let x = 0, y = 0; for (const k of keys) { x += (k % SIZE) + 0.5; y += Math.floor(k / SIZE) + 0.5; } return [x / keys.length * csz, y / keys.length * csz]; };
     if (ev.cleared.length) {
       const [cr, cc] = [r + pc.h / 2, c + pc.w / 2];
@@ -229,11 +236,10 @@ function stage({ p, onClose }) {
       floatText(`+${fmtNum(ev.linePts)}`, fx, fy, L > 1 ? 'big' : '');
       if (ev.mult > 1) floatText(`×${ev.mult}`, fx, fy + csz * 0.9, 'mult');
       if (motionOK()) {
-        const br = boardEl.getBoundingClientRect();
-        burst(br.left + fx, br.top + fy, { count: 10 + L * 8, speed: [120, 320 + L * 60] });
+        burst(bRect.left + fx, bRect.top + fy, { count: 10 + L * 8, speed: [120, 320 + L * 60] });
         if (L >= 2) shake(boardEl, 4 + L * 2);
       }
-      if (L >= 2) stamp(['', '', 'Doppelt!', 'Dreifach!', 'Vierfach!', 'Wahnsinn!', 'Wahnsinn!', 'Wahnsinn!'][Math.min(L, 7)], innerWidth / 2, boardEl.getBoundingClientRect().top + 40, { cls: 'ku-stamp' });
+      if (L >= 2) stamp(['', '', 'Doppelt!', 'Dreifach!', 'Vierfach!', 'Wahnsinn!', 'Wahnsinn!', 'Wahnsinn!'][Math.min(L, 7)], innerWidth / 2, bRect.top + 40, { cls: 'ku-stamp' });
       setMood(osc, g.combo >= 3 || L >= 2 ? 'cheer' : 'happy', 1300);
       // Fisch-Überraschungen (zufällig – nie dieselbe Belohnung)
       ev.bonus.forEach((b, n) => setTimeout(() => {
@@ -277,8 +283,8 @@ function stage({ p, onClose }) {
   }
 
   // ---------- Ziehen ----------
-  const boardPos = (pc, left, top) => {
-    const br = boardEl.getBoundingClientRect();
+  // br: Lage des Sofas – beim Ziehen einmal gemerkt (es bewegt sich dabei nicht), spart Rechnen bei jeder Fingerbewegung
+  const boardPos = (pc, left, top, br = boardEl.getBoundingClientRect()) => {
     const s = br.width / SIZE;
     return [Math.round((top - br.top) / s), Math.round((left - br.left) / s)];
   };
@@ -294,7 +300,7 @@ function stage({ p, onClose }) {
     el.innerHTML = pieceHTML(pc, 'big');
     F.el.append(el);
     const lift = e.pointerType === 'mouse' ? 0 : s * 1.2 + 26;
-    drag = { i, pc, el, slot, lift, s, x0: e.clientX, y0: e.clientY, t0: performance.now(), moved: false, r: null, c: null, ok: false, id: e.pointerId };
+    drag = { i, pc, el, slot, lift, s, br: boardEl.getBoundingClientRect(), x0: e.clientX, y0: e.clientY, t0: performance.now(), moved: false, r: null, c: null, ok: false, id: e.pointerId };
     slot.classList.add('lifted');
     moveDrag(e.clientX, e.clientY);
     sfx.tap();
@@ -307,7 +313,7 @@ function stage({ p, onClose }) {
     const left = x - w / 2;
     const top = y - (d.lift ? hh + d.lift : hh / 2);
     d.el.style.transform = `translate(${left}px, ${top}px)`;
-    const [r, c] = boardPos(d.pc, left, top);
+    const [r, c] = boardPos(d.pc, left, top, d.br);
     if (r !== d.r || c !== d.c) {
       d.r = r; d.c = c;
       d.ok = showPreview(d.pc, r, c);
