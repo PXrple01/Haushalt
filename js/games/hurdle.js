@@ -29,7 +29,7 @@ export function makeHurdle(game, first, step, unit = 'Punkte') {
 // Die Hürden der Einzelspiele (eingestellt mit Probe-Läufen, siehe tests/logic.test.mjs)
 export const HURDLES = {
   jump: makeHurdle('jump', 100, 50, 'm'),          // Himmelhüpfer: Meter
-  block: makeHurdle('block', 5000, 2500),          // Kuschelblock: Punkte in einem Lauf
+  block: makeHurdle('block', 8000, 4000),          // Kuschelblock: Punkte in einem Lauf (seit „Oscars Gespür“ höher, gleich viele Punkte wie vorher)
   bells: makeHurdle('bells', 20000, 10000),        // Glöckchenregen: Punkte in einem Lauf
   flap: makeHurdle('flap', 16, 8, 'Tore'),         // Flatterherz: Tore in einem Flug
 };

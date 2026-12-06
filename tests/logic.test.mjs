@@ -1178,9 +1178,9 @@ test('Himmelhüpfer: Der Himmel kommt aus dem Startwert und jeder Sprung ist sch
 test('Tages-Hürden: gleiches System für alle Einzelspiele, eigene IDs je Spiel', () => {
   const day = '2026-12-06';
   assert.equal(HURDLES.jump.at(0), 100); assert.equal(HURDLES.jump.at(2), 200);
-  assert.equal(HURDLES.block.at(0), 5000); assert.equal(HURDLES.block.at(1), 7500);
+  assert.equal(HURDLES.block.at(0), 8000); assert.equal(HURDLES.block.at(1), 12000);
   assert.equal(HURDLES.bells.at(0), 20000); assert.equal(HURDLES.bells.at(3), 50000);
-  assert.equal(HURDLES.block.label(7500), '7.500 Punkte');
+  assert.equal(HURDLES.block.label(12000), '12.000 Punkte');
   const list = [{ id: HURDLES.block.id('jos', day, 0), game: 'block', winner: 'jos', ts: 1 }, { id: HURDLES.jump.id('jos', day, 0), game: 'jump', winner: 'jos', ts: 1 }];
   assert.equal(HURDLES.block.today(list, 'jos', day), 1); // Punkte anderer Spiele zählen nicht mit
   assert.equal(HURDLES.bells.today(list, 'jos', day), 0);
@@ -1247,6 +1247,34 @@ test('Kuschelblock: Ablegen, Abräumen, Combo, gnädige Teile und Oscar hilft', 
   scores.sort((a, b) => a - b);
   assert.ok(scores[12] > HURDLES.block.first, `Median ${scores[12]}`);
   assert.ok(scores[2] < HURDLES.block.first * 3, `zu leicht: ${scores[2]}`);
+});
+
+test('Kuschelblock: Oscars Gespür gibt meistens, was man braucht', () => {
+  // Planer: fehlt in einer Reihe genau ein Zweier, findet er die Ablage, die sie abräumt
+  const b = new Array(KB.CELLS).fill(0);
+  for (let c = 2; c < KB.SIZE; c++) b[KB.idx(7, c)] = 1;
+  const two = KB.SHAPES.find((s) => s.key === '0,0;0,1');
+  const p = KB.planTray(b, [two, KB.SHAPES.find((s) => s.n === 1), two]);
+  assert.ok(p.placed === 3 && p.lines >= 1, JSON.stringify(p));
+  // Probe-Läufe: mit Gespür deutlich mehr „mehrere Reihen auf einmal“, und gute Sets passen fast immer ganz
+  const runs = (opt) => {
+    let multi = 0, good = 0, goodAll = 0;
+    for (let i = 0; i < 16; i++) {
+      const g = KB.makeGame('gespuer' + i, opt);
+      let n = 0;
+      while (!g.over && n++ < 400) {
+        if (g.tray.every(Boolean) && g.luck === 'gut') { good++; if (KB.planTray(g.board, g.tray).placed === 3) goodAll++; }
+        const m = KB.botMove(g, 1, () => 0.5); if (!m) break;
+        const ev = g.place(m.i, m.r, m.c);
+        if (ev.rows.length + ev.cols.length >= 2) multi++;
+      }
+    }
+    return { multi, good, goodAll };
+  };
+  const neu = runs(), alt = runs({ gespuer: false });
+  assert.ok(neu.multi >= alt.multi * 1.4, `mehrfach: neu ${neu.multi}, alt ${alt.multi}`);
+  assert.ok(neu.good > 50 && neu.goodAll / neu.good > 0.9, `gute Sets passen ganz: ${neu.goodAll}/${neu.good}`);
+  assert.equal(alt.good, 0);
 });
 
 test('Glöckchenregen: Physik aus dem Startwert, rosa Glöckchen, Multiplikator, Level, Ende', () => {

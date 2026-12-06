@@ -20,12 +20,12 @@ const arrives = async (pg, game, n) => { for (let i = 0; i < 40; i++) { if ((awa
 
 await pickWho(a, 'jos'); await pickWho(b, 'joh'); await a.waitForTimeout(2200);
 const txt = async (pg, sel) => (await pg.textContent(sel)).replace(/\s+/g, ' ').trim();
-check(/Kuschelblock/.test(await txt(a, '.toy.kub')) && /5\.000/.test(await txt(a, '.toy.kub')), `Lobby-Karte Kuschelblock: „${(await txt(a, '.toy.kub')).slice(0, 80)}“`);
+check(/Kuschelblock/.test(await txt(a, '.toy.kub')) && /8\.000/.test(await txt(a, '.toy.kub')), `Lobby-Karte Kuschelblock: „${(await txt(a, '.toy.kub')).slice(0, 80)}“`);
 check(/Glöckchenregen/.test(await txt(a, '.toy.grt')) && /20\.000/.test(await txt(a, '.toy.grt')), `Lobby-Karte Glöckchenregen: „${(await txt(a, '.toy.grt')).slice(0, 80)}“`);
 
 // ---------- Kuschelblock ----------
 await a.click('.toy.kub'); await a.waitForTimeout(1300);
-check((await txt(a, '.sg-t-next')).includes('5.000 Punkte'), 'Kuschelblock: nächste Hürde 5.000 Punkte');
+check((await txt(a, '.sg-t-next')).includes('8.000 Punkte'), 'Kuschelblock: nächste Hürde 8.000 Punkte');
 await shot(a, '1-kuschel-start');
 await a.click('[data-a="start"]');
 await a.waitForSelector('.ku-stage .sg-got:not([hidden])', { timeout: 120000 }).catch(() => {});
@@ -33,16 +33,16 @@ await a.waitForTimeout(500);
 await shot(a, '2-kuschel-punkt');
 const kb = await stats(a, 'block');
 check(kb.length === 1 && kb[0].id === `block:jos:${day}:0` && kb[0].winner === 'jos', `Kuschelblock: Punkt in der Bilanz (${kb.map((r) => r.id).join(', ')})`);
-check(/Hürde 7\.500/.test(await txt(a, '.sg-try')), 'Kuschelblock: nächste Hürde 7.500 während des Laufs');
+check(/Hürde 12\.000/.test(await txt(a, '.sg-try')), 'Kuschelblock: nächste Hürde 12.000 während des Laufs');
 check(await arrives(b, 'block', 1) && (await stats(b, 'block')).length === 1, 'Kuschelblock: Punkt ist live beim anderen Handy');
 // Pause (vom Bot) → Lauf beenden → Ergebnis
 await a.waitForSelector('.sg-over:not([hidden]) [data-a="end"]', { timeout: 5000 });
 await a.click('[data-a="end"]'); await a.waitForTimeout(500);
 check(/\+1 Punkt fürs Duell/.test(await txt(a, '.sg-card')), 'Kuschelblock: Ergebnis zeigt +1 Punkt fürs Duell');
-check(/nächste Hürde 7\.500/.test(await txt(a, '.sg-res-day')), 'Kuschelblock: Ergebnis zeigt nächste Hürde 7.500');
+check(/nächste Hürde 12\.000/.test(await txt(a, '.sg-res-day')), 'Kuschelblock: Ergebnis zeigt nächste Hürde 12.000');
 await shot(a, '3-kuschel-ergebnis');
 await a.click('[data-a="close"]'); await a.waitForTimeout(600);
-check(/1 Punkte? fürs Duell/.test(await txt(a, '.sg-t-pts')) && (await txt(a, '.sg-t-next')).includes('7.500'), 'Kuschelblock: Heute-Tafel 1 Punkt, nächste 7.500');
+check(/1 Punkte? fürs Duell/.test(await txt(a, '.sg-t-pts')) && (await txt(a, '.sg-t-next')).includes('12.000'), 'Kuschelblock: Heute-Tafel 1 Punkt, nächste 12.000');
 
 // Tippen und Tastatur: Teil wählen, mit Pfeilen schieben, Enter legt ab
 await a.click('[data-a="start"]'); await a.waitForTimeout(400);
