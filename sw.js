@@ -1,7 +1,7 @@
 // Offline-Start für die Kicherkiste.
 // Immer zuerst aus dem Netz laden (neue Versionen kommen sofort an). Ohne Netz startet die zuletzt gespeicherte Version.
 // Die Dateiliste wird mit `node tests/update-sw.mjs` neu erzeugt (Version hochzählen bei jeder Veröffentlichung).
-const CACHE = 'kicherkiste-v25';
+const CACHE = 'kicherkiste-v26';
 const FILES = [
   "./",
   "./index.html",
@@ -13,6 +13,7 @@ const FILES = [
   "./css/chat.css",
   "./css/components.css",
   "./css/cutepresso.css",
+  "./css/diary.css",
   "./css/escape.css",
   "./css/flap.css",
   "./css/fonts.css",
@@ -43,6 +44,8 @@ const FILES = [
   "./js/core/chat-ui.js",
   "./js/core/chat.js",
   "./js/core/daily.js",
+  "./js/core/diary-logic.js",
+  "./js/core/diary.js",
   "./js/core/dom.js",
   "./js/core/fx.js",
   "./js/core/garden-logic.js",
@@ -71,6 +74,7 @@ const FILES = [
   "./js/cpu/trace.js",
   "./js/data/characters-more.js",
   "./js/data/characters.js",
+  "./js/data/diary.js",
   "./js/data/levels.js",
   "./js/data/news.js",
   "./js/data/questions-more.js",
@@ -185,6 +189,7 @@ const FILES = [
   "./js/screens/schrank.js",
   "./js/screens/settings.js",
   "./js/screens/setup.js",
+  "./js/screens/tagebuch.js",
   "./js/screens/wer.js",
   "./assets/fonts/anton.woff2",
   "./assets/fonts/caveat.woff2",

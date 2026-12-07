@@ -170,7 +170,7 @@ check(/HALLO BABY 🥹✌️‼️/.test(await txt(n, '.nws-slide:not(.nws-leave
 check(!(await visible(n, '.chat-fab')), 'Während der Diashow kein Chat-Bläschen');
 await shot(n, '7-news-1');
 const seen = [];
-for (let k = 0; k < 12 && await n.$('.nws'); k++) {
+for (let k = 0; k < 20 && await n.$('.nws'); k++) {
   seen.push(await txt(n, '.nws-slide:not(.nws-leave) .nws-big'));
   if (k === 1 || k === 3 || k === 4) { await n.waitForTimeout(1500); await shot(n, `7-news-${k + 1}`); }
   await n.click('.nws-next'); await n.waitForTimeout(520);

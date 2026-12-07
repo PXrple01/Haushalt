@@ -6,6 +6,37 @@
 // btn = Beschriftung des Weiter-Knopfs.
 export const NEWS = [
   {
+    id: '2026-12-schrank-foto-tagebuch',
+    slides: [
+      { kind: 'text', big: 'OSCAR HAT JETZT EINEN KLEIDERSCHRANK 🧥😻‼️', text: '92 teile in 8 fächern – hütchen, brillen, flügel, glitzer-auren, sogar ein ufo 🛸 du ziehst ihn an, wie du willst 💅', small: 'zu finden oben rechts in der garten-karte 🧥', btn: 'modenschau!! 💃' },
+      {
+        kind: 'cards', big: 'SO KRIEGT ER NEUE SACHEN 📦‼️',
+        items: [
+          { e: '🕊️', t: 'Brieftaube', s: 'bringt nach dem spielen manchmal ein paket 📦' },
+          { e: '🐟', t: 'Fischmünzen', s: 'gibt’s fürs spielen – im laden warten jeden tag 3 neue teile' },
+          { e: '🌈', t: 'Schillernd', s: 'ganz selten glitzert ein teil in allen farben' },
+          { e: '🔍', t: 'Geheimnisse', s: 'manche teile gibt’s nur für versteckte aufgaben' },
+        ],
+        btn: 'ich will alles 😤',
+      },
+      { kind: 'text', big: 'UND DAS SÜSSESTE: DAS HALBE HERZ 💞🥹', text: 'jeder von euch trägt eine hälfte – ganz wird es nur, wenn ihr beide da seid 🫶', small: 'dazu kostüm-sets mit extra-tanz und eine flamme 🔥 an oscars schwanz, wenn ihr 3 tage am stück spielt', btn: 'wie süß 🥹' },
+      {
+        kind: 'cards', big: 'NEUES SPIEL: FOTOJAGD 📸‼️',
+        items: [
+          { e: '⚡', t: 'Blitzjagd', s: 'gleiche aufgabe – wer knipst zuerst das passende foto?' },
+          { e: '🎨', t: 'Farbjagd', s: 'findet die farbe – die app misst, wer näher dran ist' },
+          { e: '🔍', t: 'Zoom-Rätsel', s: 'ganz nah fotografiert – was ist das??' },
+          { e: '🪞', t: 'Nachstellen', s: 'einer macht das vorbild, der andere stellt es nach' },
+        ],
+        btn: 'cheese 📸',
+      },
+      { kind: 'text', big: 'OSCAR SCHREIBT JETZT TAGEBUCH 📔🖋️‼️', text: 'jeden abend um 18 uhr schreibt er auf, was ihr so getrieben habt – mal als brief, mal als gedicht, wetterbericht, steckbrief oder beschwerde … 32 verschiedene arten 😱', small: 'über 1000 oscar-sätze, kein abend ist wie der andere. roter punkt in der garten-karte = neuer eintrag 🔴', btn: 'ich will lesen 👀' },
+      { kind: 'text', big: 'UND SONNTAGS: DER KATER-KURIER 🗞️😼', text: 'jeden sonntag gibt’s eine richtige zeitung über eure woche – mit schlagzeile, zahlen, foto der woche, horoskop und kleinanzeigen 📰', small: 'preis: ein fisch 🐟', btn: 'extrablatt!! 🗞️' },
+      { kind: 'points', big: 'EURE BILANZ VERGISST NIX MEHR 🧠‼️', text: 'früher sind ganz alte partien irgendwann rausgefallen – jetzt zählt jede einzelne für immer 💪', btn: 'gut so 😤' },
+      { kind: 'end', big: 'Zeig mir was du Kannst Gamergirl‼️🥹🫵', btn: 'LOS GEHT’S 💖' },
+    ],
+  },
+  {
     id: '2026-12-oscar-garten',
     slides: [
       { kind: 'text', big: 'OSCAR HAT JETZT GEFÜHLE 🐱💭‼️', text: 'spielt ihr zusammen, schnurrt er und ist voll verschmust 🥰 lasst ihr ihn zu lange allein, sitzt er beleidigt in der ecke 😾', small: 'also kümmert euch gut um ihn, ja?? 🥺', btn: 'ich pass auf ihn auf 🫶' },
