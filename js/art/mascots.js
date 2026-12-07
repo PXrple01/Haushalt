@@ -3,64 +3,16 @@
 // Stimmungen über data-mood: idle | happy | shock | sad | hide (Augen zuhalten) | cheer
 //   dazu Oscars Launen: purr (schnurrt, Herzchen) | sulk (beleidigt, nur Oscar) | sleep (schläft nachts, Zzz)
 // Die Gesichtsteile sind Gruppen, CSS (screens.css) blendet je nach Stimmung um.
-// Oscars Geschenke (acc): kleine Bilder, die er trägt – Schleifchen, Hütchen, Umhang … (siehe garden-logic.js)
+// Oscars Sachen (look): was er aus dem Kleiderschrank trägt – Bilder in oscar-items.js, Regeln in wardrobe-logic.js.
+
+import { heartP, star4 } from './shapes.js';
+import { ART, SETFX, flame } from './oscar-items.js';
+import { ITEM } from '../core/wardrobe-logic.js';
 
 const PLUM = '#5E2350';
-const f1 = (v) => +v.toFixed(1);
-const heartP = (x, y, s) => `<path d="M${x} ${f1(y + s * 0.9)} C${f1(x - s * 1.25)} ${f1(y + s * 0.05)} ${f1(x - s * 0.6)} ${f1(y - s * 0.85)} ${x} ${f1(y - s * 0.2)} C${f1(x + s * 0.6)} ${f1(y - s * 0.85)} ${f1(x + s * 1.25)} ${f1(y + s * 0.05)} ${x} ${f1(y + s * 0.9)}Z"/>`;
-const star4 = (x, y, r, c) => `<path d="M${x} ${y - r} L${f1(x + r * 0.28)} ${f1(y - r * 0.28)} L${x + r} ${y} L${f1(x + r * 0.28)} ${f1(y + r * 0.28)} L${x} ${y + r} L${f1(x - r * 0.28)} ${f1(y + r * 0.28)} L${x - r} ${y} L${f1(x - r * 0.28)} ${f1(y - r * 0.28)}Z" fill="${c}"/>`;
-const star5 = (x, y, R, c, stroke = '') => {
-  const pts = Array.from({ length: 10 }, (_, i) => { const a = (Math.PI * i) / 5 - Math.PI / 2, k = i % 2 ? R * 0.45 : R; return `${f1(x + Math.cos(a) * k)},${f1(y + Math.sin(a) * k)}`; }).join(' ');
-  return `<polygon points="${pts}" fill="${c}"${stroke ? ` stroke="${stroke}" stroke-width="1.4" stroke-linejoin="round"` : ''}/>`;
-};
-const bloom = (x, y, c) => [0, 72, 144, 216, 288].map((a) => `<circle cx="${x}" cy="${y - 3.4}" r="3.3" fill="${c}" transform="rotate(${a} ${x} ${y})"/>`).join('') + `<circle cx="${x}" cy="${y}" r="2.3" fill="#FFE27A"/>`;
 // Schlaf-Zzz (beide Maskottchen)
 const ZZZ = `<g class="m-zzz" fill="none" stroke="#9B7BFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
     <path d="M146 54 h9 l-9 10 h9"/><path d="M162 34 h12 l-12 13 h12"/><path d="M180 10 h15 l-15 17 h15"/></g>`;
-
-// Oscars Geschenke. back: hinter dem Körper. box: Ausschnitt fürs kleine Vorschaubild.
-const ACC = {
-  schleife: { box: '44 20 40 40', svg: `<g transform="translate(64 40) rotate(-24)">
-    <path d="M0 0 L-14 -9 Q-18 0 -14 9 Z M0 0 L14 -9 Q18 0 14 9 Z" fill="#FF7EB8" stroke="#D94F92" stroke-width="2.2" stroke-linejoin="round"/>
-    <path d="M-2 2 L-6 14 M2 2 L6 14" stroke="#FF7EB8" stroke-width="3" stroke-linecap="round"/>
-    <circle r="4.2" fill="#FFB3D9" stroke="#D94F92" stroke-width="2"/></g>` },
-  wolle: { box: '118 164 56 40', svg: `<path d="M147 190 Q134 199 124 193" fill="none" stroke="#FF8CC6" stroke-width="2.2" stroke-linecap="round"/>
-    <circle cx="157" cy="184" r="12" fill="#FF8CC6" stroke="#D94F92" stroke-width="2.2"/>
-    <path d="M148 177 Q159 185 152 195 M155 173 Q168 181 163 195 M146 186 Q156 179 168 182" fill="none" stroke="#FFD0E6" stroke-width="1.8" stroke-linecap="round"/>` },
-  fliege: { box: '78 128 44 40', svg: `<path d="M100 149 L83 139 Q79.5 149 83 159 Z M100 149 L117 139 Q120.5 149 117 159 Z" fill="#FF5D8F" stroke="#B8235A" stroke-width="2.2" stroke-linejoin="round"/>
-    <rect x="94.5" y="143.5" width="11" height="11" rx="3.4" fill="#FF8CB0" stroke="#B8235A" stroke-width="2"/>` },
-  huetchen: { box: '80 2 52 62', svg: `<g transform="rotate(12 104 57)">
-    <path d="M87 58 L104 13 L121 58 Z" fill="#FFD36E" stroke="#E0A23A" stroke-width="2.4" stroke-linejoin="round"/>
-    <path d="M93.5 44 L114.5 44 M98 31 L110 31" stroke="#FF6FB5" stroke-width="4.2" stroke-linecap="round"/>
-    <circle cx="104" cy="12" r="5.4" fill="#FF6FB5" stroke="#D94F92" stroke-width="2"/></g>` },
-  maus: { box: '24 166 48 34', svg: `<path d="M53 190 Q62 197 69 190" fill="none" stroke="#FF8CC6" stroke-width="2.2" stroke-linecap="round"/>
-    <ellipse cx="42" cy="187" rx="12.5" ry="8.5" fill="#D2CAE3" stroke="#8B7FA8" stroke-width="2.2"/>
-    <circle cx="39" cy="178.5" r="5" fill="#ECE6F6" stroke="#8B7FA8" stroke-width="2"/><circle cx="39" cy="178.5" r="2.2" fill="#FFB3D9"/>
-    <circle cx="34" cy="185" r="1.5" fill="#3A2A55"/><circle cx="29.8" cy="188.4" r="2" fill="#FF8CC6"/>` },
-  schal: { box: '54 126 94 64', svg: `<path d="M64 138 Q100 160 136 138" fill="none" stroke="#FF7A8A" stroke-width="13" stroke-linecap="round"/>
-    <path d="M64 138 Q100 160 136 138" fill="none" stroke="#FFD0D6" stroke-width="13" stroke-dasharray="4 8"/>
-    <path d="M75 146 L68 176 L81 178.5 L85 150 Z" fill="#FF7A8A" stroke="#D94F5E" stroke-width="2.2" stroke-linejoin="round"/>
-    <path d="M69 177 l-.6 5.5 M73.4 177.8 l-.4 5.5 M77.6 178.5 l0 5.5" stroke="#FF7A8A" stroke-width="2.2" stroke-linecap="round"/>` },
-  kranz: { box: '60 36 80 34', svg: `<path d="M66 66 Q100 42 134 66" fill="none" stroke="#5DB36F" stroke-width="3.2" stroke-linecap="round"/>
-    ${bloom(70, 61, '#FF9DCB')}${bloom(85, 53, '#FFF6B8')}${bloom(100, 50, '#9FD3FF')}${bloom(115, 53, '#FF9DCB')}${bloom(130, 61, '#C9B2FF')}` },
-  umhang: { back: true, box: '36 128 128 80', svg: `<path d="M70 135 Q100 148 130 135 L160 193 Q100 208 40 193 Z" fill="#E8456B" stroke="#B02A4D" stroke-width="2.6" stroke-linejoin="round"/>
-    <path d="M72 140 L52 188 M128 140 L148 188" stroke="#FF8FA8" stroke-width="2.4" stroke-linecap="round" opacity=".7"/>` },
-  glitzer: { box: '10 6 48 72', svg: `${star4(28, 62, 8, '#FFE27A')}${star4(42, 22, 5.5, '#C9B2FF')}${star4(176, 70, 6.5, '#FF9DCB')}${star4(18, 128, 5, '#9FF0FF')}${star4(186, 140, 5, '#FFE27A')}` },
-  zauberhut: { box: '62 -4 76 72', svg: `<g transform="rotate(-6 100 58)">
-    <path d="M80 57 L95 9 Q99 1 108 6 L116 13 Q107 11 105 18 L120 57 Z" fill="#6E4CF0" stroke="#3A22A8" stroke-width="2.4" stroke-linejoin="round"/>
-    <ellipse cx="100" cy="58" rx="34" ry="7.5" fill="#5B3FD9" stroke="#3A22A8" stroke-width="2.4"/>
-    <path d="M82.5 49 Q100 55 117.5 49" fill="none" stroke="#FFD36E" stroke-width="5"/>
-    ${star5(101, 33, 6.5, '#FFD36E')}${star4(93, 21, 3.4, '#9FF0FF')}${star4(110, 42, 2.8, '#FF9DCB')}</g>` },
-  medaille: { box: '82 140 36 46', svg: `<path d="M89 146 L97.5 165 M111 146 L102.5 165" stroke="#5AA2FF" stroke-width="5.4" stroke-linecap="round"/>
-    <circle cx="100" cy="172" r="10" fill="#FFD36E" stroke="#E0A23A" stroke-width="2.4"/>${star5(100, 172.5, 5.6, '#E8B23A')}` },
-  krone: { box: '68 18 64 52', svg: `<path d="M78 61 L75 33 L89 46 L100 24 L111 46 L125 33 L122 61 Q100 67 78 61 Z" fill="#FFD36E" stroke="#E0A23A" stroke-width="2.4" stroke-linejoin="round"/>
-    <circle cx="100" cy="24" r="3.6" fill="#FF6FB5"/><circle cx="75" cy="33" r="3.2" fill="#47E5FF"/><circle cx="125" cy="33" r="3.2" fill="#47E5FF"/>
-    <circle cx="100" cy="54" r="4" fill="#FF6FB5" stroke="#E0A23A" stroke-width="1.6"/>` },
-};
-const NECK = ['fliege', 'schal', 'medaille'];
-const accG = (a) => `<g class="acc acc-${a}">${ACC[a].svg}</g>`;
-// Kleines Bild eines Geschenks (für die Liste im Garten)
-export const giftArt = (id, cls = '') => (ACC[id] ? `<svg class="gift-art ${cls}" viewBox="${ACC[id].box}" aria-hidden="true">${ACC[id].svg}</svg>` : '');
 
 function kiki(uid) {
   return `
@@ -148,7 +100,7 @@ function kiki(uid) {
   <path class="m-spark" d="M150 18 l3 -10 l3 10 l10 3 l-10 3 l-3 10 l-3 -10 l-10 -3 z" fill="#FFE27A" stroke="#F2B53C" stroke-width="1.5" stroke-linejoin="round"/>${ZZZ}`;
 }
 
-function kuro(uid) {
+function kuro(uid, fur = {}, fl = '') {
   return `
   <defs>
     <radialGradient id="${uid}-eye" cx=".5" cy=".5" r=".6">
@@ -157,25 +109,27 @@ function kuro(uid) {
     <filter id="${uid}-glow" x="-50%" y="-50%" width="200%" height="200%">
       <feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
+    <clipPath id="${uid}-hc"><ellipse cx="100" cy="99" rx="53.5" ry="44.5"/></clipPath>
+    <clipPath id="${uid}-bc"><ellipse cx="100" cy="160" rx="40.5" ry="31.5"/></clipPath>
   </defs>
   <g class="m-tail">
     <path d="M136 176 C178 176 186 136 160 116" fill="none" stroke="#7C4DFF" stroke-width="21" stroke-linecap="round"/>
-    <path d="M136 176 C178 176 186 136 160 116" fill="none" stroke="#1E1140" stroke-width="15" stroke-linecap="round"/>
-    <circle cx="160" cy="116" r="5" fill="#47E5FF" filter="url(#${uid}-glow)"/>
+    <path d="M136 176 C178 176 186 136 160 116" fill="none" stroke="#1E1140" stroke-width="15" stroke-linecap="round"/>${fur.tail || ''}
+    <circle cx="160" cy="116" r="5" fill="#47E5FF" filter="url(#${uid}-glow)"/>${fl}
   </g>
-  <ellipse cx="100" cy="160" rx="42" ry="33" fill="#1E1140" stroke="#7C4DFF" stroke-width="3"/>
+  <ellipse cx="100" cy="160" rx="42" ry="33" fill="#1E1140" stroke="#7C4DFF" stroke-width="3"/>${fur.body || ''}
   <path d="M136 146 Q144 160 136 178" fill="none" stroke="#47E5FF" stroke-width="2.5" stroke-linecap="round" opacity=".7"/>
   <g class="m-legs">
     <ellipse cx="83" cy="189" rx="13" ry="8.5" fill="#1E1140" stroke="#7C4DFF" stroke-width="3"/>
-    <ellipse cx="117" cy="189" rx="13" ry="8.5" fill="#1E1140" stroke="#7C4DFF" stroke-width="3"/>
+    <ellipse cx="117" cy="189" rx="13" ry="8.5" fill="#1E1140" stroke="#7C4DFF" stroke-width="3"/>${fur.feet || ''}
   </g>
   <g class="m-ears">
     <path d="M55 82 L58 32 L92 58 Z" fill="#1E1140" stroke="#7C4DFF" stroke-width="3" stroke-linejoin="round"/>
     <path d="M62 70 L63 46 L80 59 Z" fill="#FF6FB5" opacity=".55"/>
     <path d="M145 82 L142 32 L108 58 Z" fill="#1E1140" stroke="#7C4DFF" stroke-width="3" stroke-linejoin="round"/>
-    <path d="M138 70 L137 46 L120 59 Z" fill="#FF6FB5" opacity=".55"/>
+    <path d="M138 70 L137 46 L120 59 Z" fill="#FF6FB5" opacity=".55"/>${fur.ears || ''}
   </g>
-  <ellipse cx="100" cy="99" rx="55" ry="46" fill="#1E1140" stroke="#7C4DFF" stroke-width="3"/>
+  <ellipse cx="100" cy="99" rx="55" ry="46" fill="#1E1140" stroke="#7C4DFF" stroke-width="3"/>${fur.head || ''}
   <path d="M149 82 Q158 102 146 126" fill="none" stroke="#47E5FF" stroke-width="3" stroke-linecap="round" opacity=".85"/>
   <path d="M70 62 Q100 50 130 62" fill="none" stroke="#9B6BFF" stroke-width="2" stroke-linecap="round" opacity=".5"/>
   <g class="m-cheeks">
@@ -240,18 +194,62 @@ function kuro(uid) {
 }
 
 let n = 0;
+const part = (v, c) => (typeof v === 'function' ? v(c) : v || '');
+const BACK = ['aura', 'platz', 'ruecken'];                                     // von hinten nach vorn
+const FRONT = ['ruecken', 'hals', 'platz', 'gesicht', 'kopf', 'pfote', 'aura'];
+
+// Oscar anziehen. look: { ids, shiny: {id: 1}, joined, me, flame: 0–3, set, live }
+// Gibt Teile für hinten/vorn, Fell-Muster (in Oscar hinein), Zusatz-Bilder (defs) und Klassen zurück.
+function dress(look, uid) {
+  const ids = (look?.ids || []).filter((id) => ART[id] && ITEM[id]);
+  const c = { uid, joined: !!look?.joined, me: look?.me === 'joh' ? 'joh' : 'jos' };
+  const sh = look?.shiny || {};
+  const wrap = (id, svg) => (svg ? `<g class="it it-${id}${sh[id] ? ' shiny' : ''}"${sh[id] ? ` filter="url(#${uid}-sh)"` : ''}>${svg}</g>` : '');
+  const layer = (slots, key) => slots.flatMap((s) => ids.filter((id) => ITEM[id].slot === s)).map((id) => wrap(id, part(ART[id][key], c))).join('');
+  const fur = {};
+  for (const id of ids) for (const [k, v] of Object.entries(ART[id].fur || {})) fur[k] = (fur[k] || '') + wrap(id, part(v, c));
+  const hide = new Set(ids.flatMap((id) => ART[id].hide || []));
+  const fx = look?.set && SETFX[look.set];
+  // schillernde Teile: Farben wandern (in großen Bildern), dazu ein Glanzpunkt
+  const shinies = ids.filter((id) => sh[id]);
+  const glints = shinies.map((id) => {
+    const [x, y, w, h] = ART[id].box.split(' ').map(Number);
+    return `<g class="it-glint">${star4(Math.round(x + w * 0.82), Math.round(y + h * 0.18), 6, '#fff')}</g>`;
+  }).join('');
+  const defs = shinies.length ? `<defs><filter id="${uid}-sh" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB"><feColorMatrix type="hueRotate" values="150">${look?.live ? '<animate attributeName="values" values="150;510" dur="7s" repeatCount="indefinite"/>' : ''}</feColorMatrix></filter></defs>` : '';
+  return {
+    back: (fx ? part(fx.back, c) : '') + layer(BACK, 'back'),
+    front: layer(FRONT, 'front') + (fx ? part(fx.front, c) : '') + glints,
+    fur, defs,
+    fl: flame(look?.flame || 0),
+    cls: `${hide.has('glasses') ? ' hide-glasses' : ''}${hide.has('tag') ? ' acc-neck' : ''}${fx ? ` set-${look.set}` : ''}${c.joined ? ' joined' : ''}`,
+  };
+}
+
 // kind: 'kiki' | 'kuro' (oder nach Theme: 'baby' → kiki, 'lila' → kuro)
-// o.acc: Geschenke, die Oscar trägt (Liste von IDs). o.base: Grundlaune, zu der setMood zurückkehrt (sonst idle).
+// o.look: was Oscar trägt (siehe dress; aus wardrobe.js look()). o.acc: nur eine Liste von Teilen (älter, geht weiter).
+// o.base: Grundlaune, zu der setMood zurückkehrt (sonst idle).
 export function mascot(kind, mood = 'idle', cls = '', o = {}) {
   const k = kind === 'baby' ? 'kiki' : kind === 'lila' ? 'kuro' : kind;
   const id = `m${++n}`;
   const label = k === 'kiki' ? 'Kiki, das Einhorn' : 'Oscar Jesse, der Kater mit Brille';
-  const acc = k === 'kuro' ? (o.acc || []).filter((a) => ACC[a]) : [];
-  const back = acc.filter((a) => ACC[a].back).map(accG).join('');
-  const front = acc.filter((a) => !ACC[a].back).map(accG).join('');
-  const neck = acc.some((a) => NECK.includes(a)) ? ' acc-neck' : '';
-  return `<svg class="masc ${k}${neck} ${cls}" data-mood="${mood}"${o.base ? ` data-base="${o.base}"` : ''} viewBox="0 0 200 200" role="img" aria-label="${label}">${back}${k === 'kiki' ? kiki(id) : kuro(id)}${front}</svg>`;
+  const d = k === 'kuro' ? dress(o.look || { ids: o.acc || [] }, id) : null;
+  const body = k === 'kiki' ? kiki(id) : kuro(id, d.fur, d.fl);
+  return `<svg class="masc ${k}${d ? d.cls : ''} ${cls}" data-mood="${mood}"${o.base ? ` data-base="${o.base}"` : ''} viewBox="0 0 200 200" role="img" aria-label="${label}">${d ? d.defs : ''}<g class="m-all">${d ? d.back : ''}${body}${d ? d.front : ''}</g></svg>`;
 }
+
+// Kleines Bild eines Teils (für Schrank, Garten, Pakete). Rücken, Aura, Fell und Platz zeigen einen kleinen Oscar damit.
+// o: { shiny, live, me, joined }
+export function itemArt(id, cls = '', o = {}) {
+  const a = ART[id], x = ITEM[id];
+  if (!a || !x) return '';
+  const look = { ids: [id], shiny: o.shiny ? { [id]: 1 } : {}, me: o.me, joined: o.joined, live: o.live };
+  if (['ruecken', 'aura', 'fell', 'platz'].includes(x.slot)) return mascot('kuro', 'idle', `it-oscar gift-art ${cls}`, { look });
+  const uid = `i${++n}`;
+  const d = dress(look, uid);
+  return `<svg class="gift-art it-art ${cls}" viewBox="${a.box}" aria-hidden="true">${d.defs}${d.back}${d.front}</svg>`;
+}
+export const giftArt = itemArt;
 
 // Laune wechseln; mit ms nur kurz, danach zurück zur Grundlaune (data-base, sonst idle)
 export function setMood(node, mood, ms = 0) {

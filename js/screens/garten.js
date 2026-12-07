@@ -1,9 +1,9 @@
 // Euer Garten: jede Blume ist ein Tag, an dem ihr gespielt habt (das erste Spiel des Tages bestimmt die Blume,
-// ein Herzblatt heißt: ihr wart beide da). Dazu Oscar mit seinen Geschenken und seiner Laune,
-// welche Geschenke noch kommen und welches Spiel welche Blume pflanzt.
+// ein Herzblatt heißt: ihr wart beide da). Dazu Oscar in seinen Sachen und mit seiner Laune,
+// welches Meilenstein-Teil als Nächstes kommt und welches Spiel welche Blume pflanzt.
 import { h, esc } from '../core/dom.js';
 import { icon } from '../art/icons.js';
-import { mascot, setMood, giftArt } from '../art/mascots.js';
+import { mascot, setMood, itemArt } from '../art/mascots.js';
 import { flowerSVG, flowerOf, FLOWERS } from '../art/flowers.js';
 import { on } from '../core/store.js';
 import { nameOf, pick } from '../core/util.js';
@@ -11,10 +11,12 @@ import { currentTheme } from '../core/theme.js';
 import { buildScene } from '../core/scene.js';
 import { sfx, haptic } from '../core/sound.js';
 import { burst } from '../core/fx.js';
-import { goBack } from '../core/router.js';
+import { goBack, nav } from '../core/router.js';
 import { setWhere } from '../core/net.js';
-import { garden, giftPoints, worn, oscarMood } from '../core/garden.js';
-import { flowerDays, GIFTS, giftsFor, nextGift } from '../core/garden-logic.js';
+import { garden, giftPoints, oscarMood } from '../core/garden.js';
+import { flowerDays } from '../core/garden-logic.js';
+import { ITEMS } from '../core/wardrobe-logic.js';
+import { look, wardrobe, pending, poke } from '../core/wardrobe.js';
 import { isNight } from '../core/night.js';
 import { GAMES, gameTitle } from '../games/info.js';
 
@@ -24,7 +26,8 @@ const MOOD = {
   sulk: { say: 'Hmpf. Zwei Tage kein Spiel … 😾', txt: 'Oscar ist beleidigt: Seit zwei Tagen hat niemand gespielt oder geschrieben.' },
   sleep: { say: 'Zzz … 💤', txt: 'Oscar schläft. Ab 6 Uhr ist er wieder wach.' },
 };
-const POKE = ['*schnurr*', 'Das Hütchen steht mir, oder? 😼', 'Mehr Blumen! 🌷', 'Ihr zwei seid süß 🥰', '*kopfstups*'];
+const MS = ITEMS.filter((x) => x.src === 'ms').sort((a, b) => a.at - b.at);
+const POKE = ['*schnurr*', 'Steht mir, oder? 😼', 'Mehr Blumen! 🌷', 'Ihr zwei seid süß 🥰', '*kopfstups*'];
 const fmtDay = (d) => new Date(`${d}T12:00`).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long' });
 const fmtMonth = (d) => new Date(`${d}T12:00`).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
 const whoOf = (w) => (w === 3 ? 'ihr beide' : w === 1 ? nameOf('jos') : nameOf('joh'));
@@ -42,8 +45,10 @@ export function mount(root) {
     const night = isNight();
     const mood = night ? 'sleep' : oscarMood();
     const pts = giftPoints();
-    const got = giftsFor(pts);
-    const nx = nextGift(pts);
+    const W = wardrobe();
+    const nParts = Object.keys(W.own).length;
+    const nx = MS.find((x) => pts < x.at) || null;
+    const pk = pending().length;
     const hearts = days.filter((d) => G.days[d].w === 3).length;
     // Blumen nach Monaten
     let beds = '';
@@ -56,7 +61,7 @@ export function mount(root) {
       beds += `<button class="gdn-f" type="button" data-d="${d}" aria-label="${esc(`${fmtDay(d)}: ${f.name} von ${gameTitle(e.g)}, ${whoOf(e.w)}`)}">${flowerSVG(e.g, { both: e.w === 3 })}</button>`;
     }
     if (month) beds += '</div>';
-    const prev = nx ? GIFTS[GIFTS.indexOf(nx) - 1]?.at || 0 : 0;
+    const prev = nx ? MS[MS.indexOf(nx) - 1]?.at || 0 : 0;
     const share = nx ? Math.max(0, Math.min(1, (pts - prev) / (nx.at - prev))) : 1;
     s.innerHTML = `
       <header class="g-top">
@@ -65,12 +70,12 @@ export function mount(root) {
         <span class="slot" aria-hidden="true"></span>
       </header>
       <div class="gdn-hero m-${mood}">
-        <button class="gdn-oscar" type="button" data-a="oscar" aria-label="Oscar antippen">${mascot('kuro', mood === 'happy' ? 'idle' : mood, 'gdn-masc', { acc: worn(), base: mood === 'happy' ? 'idle' : mood })}</button>
+        <button class="gdn-oscar" type="button" data-a="oscar" aria-label="Oscar antippen">${mascot('kuro', mood === 'happy' ? 'idle' : mood, 'gdn-masc live', { look: look({ live: true }), base: mood === 'happy' ? 'idle' : mood })}</button>
         <div class="gdn-say bubble" role="status">${esc(MOOD[mood].say)}</div>
         <ul class="gdn-chips">
           <li><b class="tnum">${days.length}</b> ${days.length === 1 ? 'Blume' : 'Blumen'}</li>
           <li><b class="tnum">${hearts}</b> ${hearts === 1 ? 'Herzblatt' : 'Herzblätter'}</li>
-          <li><b class="tnum">${got.length}</b> ${got.length === 1 ? 'Geschenk' : 'Geschenke'}</li>
+          <li><b class="tnum">${nParts}</b> ${nParts === 1 ? 'Teil' : 'Teile'}</li>
         </ul>
       </div>
       <section class="panel gdn-bed" aria-label="Eure Blumen">
@@ -78,19 +83,13 @@ export function mount(root) {
         <p class="gdn-info" data-slot="info" aria-live="polite">${days.length ? 'Tippt eine Blume an: Wann war das, und was habt ihr gespielt?' : ''}</p>
       </section>
       <section class="panel gdn-gifts stack">
-        <h2 class="gdn-h">Oscars Geschenke</h2>
-        <p class="soft">Für jede geschaffte Tages-Hürde (Himmelhüpfer, Kuschelblock, Glöckchenregen, Flatterherz) bekommt Oscar etwas – ihr sammelt zusammen. Er trägt immer das Neueste.</p>
+        <h2 class="gdn-h">Oscars Schrank</h2>
+        <p class="soft">Für eure Tages-Hürden (Himmelhüpfer, Kuschelblock, Glöckchenregen, Flatterherz) gibt’s Meilenstein-Teile – ihr sammelt zusammen. Dazu bringt die Brieftaube Pakete, und in Oscars Laden gibt’s jeden Tag Neues.</p>
         <div class="gdn-next">
-          ${nx ? `<p><b>${hurdles(pts)}</b> geschafft · noch <b>${hurdles(nx.at - pts)}</b> bis: ${esc(nx.name)} ${nx.e}</p>` : `<p><b>${hurdles(pts)}</b> geschafft – Oscar hat alles! 👑</p>`}
-          <div class="gdn-bar" role="progressbar" aria-label="Weg zum nächsten Geschenk" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(share * 100)}"><i style="width:${(share * 100).toFixed(1)}%"></i></div>
+          ${nx ? `<div class="gdn-nx"><span class="gdn-gift">${itemArt(nx.id, 'sil')}</span><p><b>${hurdles(pts)}</b> geschafft · noch <b>${hurdles(nx.at - pts)}</b> bis: ${esc(nx.name)}</p></div>` : `<p><b>${hurdles(pts)}</b> geschafft – alle Meilensteine erreicht! 👑</p>`}
+          <div class="gdn-bar" role="progressbar" aria-label="Weg zum nächsten Meilenstein" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(share * 100)}"><i style="width:${(share * 100).toFixed(1)}%"></i></div>
         </div>
-        <ul class="gdn-list">
-          ${GIFTS.map((g) => `<li class="${pts >= g.at ? 'have' : 'lock'}${worn().includes(g.id) ? ' worn' : ''}">
-            <span class="gdn-gift">${giftArt(g.id)}</span>
-            <span class="gdn-gn">${esc(g.name)}</span>
-            <small>${pts >= g.at ? (worn().includes(g.id) ? 'trägt er gerade' : 'bekommen') : `ab ${hurdles(g.at)}`}</small>
-          </li>`).join('')}
-        </ul>
+        <button class="btn primary" type="button" data-a="schrank"><span aria-hidden="true">${pk ? '📦' : '🧥'}</span> ${pk ? `Zum Schrank – ${pk} ${pk === 1 ? 'Paket wartet' : 'Pakete warten'}` : 'Zum Schrank'}</button>
       </section>
       <section class="panel gdn-legend stack">
         <h2 class="gdn-h">Welches Spiel pflanzt welche Blume?</h2>
@@ -120,7 +119,9 @@ export function mount(root) {
     }
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (a === 'back') { sfx.tap(); goBack('#/lobby'); }
+    else if (a === 'schrank') { sfx.pop(); haptic(10); nav('#/schrank', { origin: e.target.closest('[data-a]') }); }
     else if (a === 'oscar') {
+      poke();
       const m = s.querySelector('.gdn-masc');
       const r = m.getBoundingClientRect();
       const mood = isNight() ? 'sleep' : oscarMood();
@@ -130,6 +131,6 @@ export function mount(root) {
       s.querySelector('.gdn-say').textContent = mood === 'sulk' ? pick(['Hmpf. 😾', 'Na gut … ein bisschen streicheln darfst du.', 'Spielt lieber was zusammen!']) : mood === 'sleep' ? pick(['*gähn* …', 'Zzz … Fisch … 💤']) : pick(POKE);
     }
   });
-  const offs = [on('garden', render), on('night', render)];
+  const offs = [on('garden', render), on('night', render), on('ward', render)];
   return () => offs.forEach((f) => f());
 }

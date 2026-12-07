@@ -2,7 +2,7 @@
 //
 // Garten: Jeder Tag, an dem ihr spielt, lässt eine Blume wachsen. Welche, bestimmt das erste Spiel des Tages
 // (beide Handys kommen so zum selben Ergebnis). Wer an dem Tag gespielt hat, steht in w (1 = jos, 2 = joh, 3 = beide).
-//   days: { 'JJJJ-MM-TT': { g: spiel, t: Zeit des ersten Spiels, l: Zeit des letzten, w: 1|2|3 } }
+//   days: { 'JJJJ-MM-TT': { g: spiel, t: Zeit des ersten Spiels, l: Zeit des letzten, w: 1|2|3, n: Partien } }
 // Geschenke: Für jede geschaffte Tages-Hürde (Himmelhüpfer, Kuschelblock, Glöckchenregen, Flatterherz) gibt’s etwas.
 //   hurdles: { 'spiel:person:JJJJ-MM-TT': Anzahl Hürden an dem Tag }  → zusammengezählt = Anzahl Geschenke-Punkte
 // Beides wird aus der Bilanz und den Partien gesammelt und bleibt gespeichert – auch wenn die Bilanz zurückgesetzt wird.
@@ -65,6 +65,23 @@ export function addHurdles(hurdles, records = []) {
   return ch;
 }
 
+// Partien je Tag zählen (für Fischmünzen; n im Tag). Der höchste bekannte Stand bleibt – auch wenn alte
+// Bilanz-Einträge ins Monats-Archiv wandern.
+export function addCounts(days, records = []) {
+  const cnt = {};
+  for (const r of records) {
+    if (!r || !GARDEN_GAMES.includes(r.game) || !Number.isFinite(r.ts)) continue;
+    const d = dayKey(new Date(r.ts));
+    cnt[d] = (cnt[d] || 0) + 1;
+  }
+  let ch = false;
+  for (const [d, n] of Object.entries(cnt)) {
+    const e = days[d];
+    if (e && (e.n || 0) < n) { e.n = Math.min(n, 999); ch = true; }
+  }
+  return ch;
+}
+
 // Garten vom anderen Handy übernehmen (nur gültige Einträge)
 export function mergeGarden(local, remote) {
   let ch = false;
@@ -74,6 +91,10 @@ export function mergeGarden(local, remote) {
     acts.push({ day, g: e.g, t: e.t, l: Number.isFinite(e.l) ? e.l : e.t, w: e.w });
   }
   if (addActivity(local.days, acts)) ch = true;
+  for (const [day, e] of Object.entries(remote?.days || {})) {
+    const mine = local.days[day];
+    if (mine && Number.isInteger(e?.n) && e.n > 0 && e.n <= 999 && (mine.n || 0) < e.n) { mine.n = e.n; ch = true; }
+  }
   for (const [k, n] of Object.entries(remote?.hurdles || {})) {
     if (!/^(jump|block|bells|flap):(jos|joh):\d{4}-\d{2}-\d{2}$/.test(k) || !Number.isInteger(n) || n < 1 || n > 999) continue;
     if ((local.hurdles[k] || 0) < n) { local.hurdles[k] = n; ch = true; }

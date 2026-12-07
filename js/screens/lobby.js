@@ -22,8 +22,10 @@ import { isSolo, setPlay, rival, cpuLevel, CPU_LEVELS, levelInfo, soloTally, sol
 import { say, levelLine, levelHint, tailLine, zoomies, remark, schoolOf } from '../cpu/persona.js';
 import { VIEW } from '../games/registry.js';
 import { flowerSVG } from '../art/flowers.js';
-import { garden, giftPoints, worn, oscarMood } from '../core/garden.js';
-import { flowerDays, giftsFor } from '../core/garden-logic.js';
+import { garden, oscarMood } from '../core/garden.js';
+import { flowerDays } from '../core/garden-logic.js';
+import { look, lookKey, pending, wardrobe, pigeonDue, pigeonShown, poke as pokeOscar } from '../core/wardrobe.js';
+import { unbox, pigeonFly } from '../core/unbox.js';
 import { isNight } from '../core/night.js';
 import { dailyGame, weightOf } from '../core/daily.js';
 import { dayKey } from '../games/hurdle.js';
@@ -68,7 +70,7 @@ export function mount(root) {
   let mk = theme === 'lila' ? 'kuro' : 'kiki';
   // Grundlaune: nachts schlafen beide; Oscar (Lila) zeigt außerdem seine Laune und trägt seine Geschenke
   const helloBase = () => (isNight() ? 'sleep' : mk === 'kuro' ? ({ purr: 'purr', sulk: 'sulk' })[oscarMood()] || 'idle' : 'idle');
-  const helloMascot = (mood) => mascot(mk, mood || helloBase(), '', { acc: mk === 'kuro' ? worn() : [], base: helloBase() });
+  const helloMascot = (mood) => mascot(mk, mood || helloBase(), '', { look: mk === 'kuro' ? look() : null, base: helloBase() });
   const num = rint(1, 100);
   s.innerHTML = `
     <header class="lobby-top" style="--i:0">
@@ -486,12 +488,13 @@ export function mount(root) {
     const G = garden();
     const days = flowerDays(G.days);
     const mood = isNight() ? 'sleep' : oscarMood();
-    const nGifts = giftsFor(giftPoints()).length;
+    const nParts = Object.keys(wardrobe().own).length;
+    const pk = pending().length;
     const today = dayKey();
     const fresh = days.at(-1) === today && get('gardenSeen') !== today;
     const flowers = days.slice(-16).map((d) => flowerSVG(G.days[d].g, { both: G.days[d].w === 3, cls: fresh && d === today ? 'grow' : '' })).join('');
     if (fresh) set('gardenSeen', today);
-    const count = days.length ? `${days.length} ${days.length === 1 ? 'Blume' : 'Blumen'}${nGifts ? ` · ${nGifts} ${nGifts === 1 ? 'Geschenk' : 'Geschenke'}` : ''}` : '';
+    const count = days.length ? `${days.length} ${days.length === 1 ? 'Blume' : 'Blumen'}${nParts ? ` · ${nParts} ${nParts === 1 ? 'Teil' : 'Teile'}` : ''}` : '';
     const sub = days.length ? MOOD_TXT[mood] : 'Spielt etwas – dann wächst hier eure erste Blume.';
     gardenEl.innerHTML = `
       <button class="toy garden-t m-${mood}" type="button" data-a="garden" aria-label="Euer Garten öffnen. ${esc(count)} ${esc(sub)}">
@@ -501,12 +504,24 @@ export function mount(root) {
           ${count ? `<span class="gd-count">${esc(count)}</span>` : ''}
         </span>
         <span class="gd-bed" aria-hidden="true"><span class="gd-flowers">${flowers || SPROUT}</span></span>
-        <span class="gd-oscar" aria-hidden="true">${mascot('kuro', mood === 'happy' ? 'idle' : mood, 'gd-masc', { acc: worn() })}</span>
+        <span class="gd-oscar" aria-hidden="true">${mascot('kuro', mood === 'happy' ? 'idle' : mood, 'gd-masc', { look: look() })}</span>
         ${mood === 'sulk' ? '<span class="gd-hmpf" aria-hidden="true">Hmpf. 😾</span>' : ''}
-      </button>`;
+      </button>
+      ${pk ? `<button class="gd-closet pkg" type="button" data-a="pkg"><span aria-hidden="true">📦</span> ${pk} ${pk === 1 ? 'Paket' : 'Pakete'}</button>`
+    : '<button class="gd-closet" type="button" data-a="schrank" aria-label="Oscars Schrank öffnen"><span aria-hidden="true">🧥</span> Schrank</button>'}`;
+    // Neues Paket? Dann bringt es die Brieftaube (einmal je Paket)
+    const due = pigeonDue();
+    if (due && !pigeonT) pigeonT = setTimeout(() => {
+      pigeonT = 0;
+      const pill = gardenEl.querySelector('.gd-closet');
+      if (!pill || !s.isConnected || document.hidden) return;
+      pigeonShown(due);
+      pigeonFly(pill, () => pill.classList.add('land'));
+    }, 900);
   }
+  let pigeonT = 0;
   function refreshHello() {
-    const key = `${mk}|${helloBase()}|${mk === 'kuro' ? worn().join() : ''}`;
+    const key = `${mk}|${helloBase()}|${mk === 'kuro' ? lookKey() : ''}`;
     if (masc.dataset.key === key) return;
     swapMascot(currentTheme(), true);
     masc.dataset.key = key;
@@ -525,7 +540,7 @@ export function mount(root) {
 
   // ---------- Aktionen ----------
   let masc = s.querySelector('.hello .masc');
-  masc.dataset.key = `${mk}|${helloBase()}|${mk === 'kuro' ? worn().join() : ''}`;
+  masc.dataset.key = `${mk}|${helloBase()}|${mk === 'kuro' ? lookKey() : ''}`;
   let bubbleT;
   // Design gewechselt → passendes Maskottchen (Kiki ↔ Oscar); quiet: nur neu anziehen (Geschenk, Laune, Nacht)
   function swapMascot(t, quiet = false) {
@@ -533,12 +548,13 @@ export function mount(root) {
     const fresh = document.createRange().createContextualFragment(helloMascot(quiet ? null : 'happy')).firstElementChild;
     masc.replaceWith(fresh);
     masc = fresh;
-    masc.dataset.key = `${mk}|${helloBase()}|${mk === 'kuro' ? worn().join() : ''}`;
+    masc.dataset.key = `${mk}|${helloBase()}|${mk === 'kuro' ? lookKey() : ''}`;
     masc.addEventListener('click', poke);
     if (!quiet) setTimeout(() => setMood(masc, masc.dataset.base || 'idle'), 1200);
   }
   masc.addEventListener('click', poke);
   function poke() {
+    if (mk === 'kuro') pokeOscar();
     const r = masc.getBoundingClientRect();
     const base = masc.dataset.base || 'idle';
     setMood(masc, base === 'sleep' ? 'happy' : 'cheer', 1400);
@@ -571,6 +587,8 @@ export function mount(root) {
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (a === 'adventures') openDoor(e.target.closest('[data-a]'));
     else if (a === 'garden') { sfx.pop(); haptic(10); const c = e.target.closest('[data-a]'); anticipate(c).then(() => nav('#/garten', { origin: c, sel: '[data-a="garden"]' })); }
+    else if (a === 'schrank') { sfx.pop(); haptic(10); nav('#/schrank', { origin: e.target.closest('[data-a]'), sel: '.gd-closet' }); }
+    else if (a === 'pkg') { sfx.pop(); haptic(10); unbox(null, () => { renderGarden(); refreshHello(); }); }
     else if (a === 'score') showScore();
     else if (a === 'soloscore') showSoloScore();
     else if (a === 'rival') pokeRival();
@@ -617,6 +635,9 @@ export function mount(root) {
     on('session', renderResume),
     on('soloStats', renderRivalScore),
     on('garden', () => { renderGarden(); refreshHello(); }),
+    on('ward', () => { renderGarden(); refreshHello(); }),
+    on('partner-join', refreshHello),
+    on('partner-leave', refreshHello),
     on('night', () => { renderNight(); renderGarden(); refreshHello(); s.querySelector('.hello p').textContent = greeting(); }),
     on('prefs', ({ k }) => {
       if (k === 'code' || k === 'mode') { seg.setValue(prefs.get('mode')); renderMode(); }
@@ -626,5 +647,5 @@ export function mount(root) {
   ];
   // Laune und Spiel des Tages ändern sich auch ohne Ereignis (Mitternacht, 48 Stunden ohne Spiel)
   const tick = setInterval(() => { renderGarden(); refreshHello(); renderDaily(); renderHurdles(); }, 5 * 60e3);
-  return () => { offs.forEach((f) => f()); clearTimeout(bubbleT); clearTimeout(rvBubbleT); clearInterval(tick); };
+  return () => { offs.forEach((f) => f()); clearTimeout(bubbleT); clearTimeout(rvBubbleT); clearInterval(tick); clearTimeout(pigeonT); };
 }

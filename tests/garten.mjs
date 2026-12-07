@@ -1,4 +1,4 @@
-// Garten, Oscars Laune und Geschenke, Spiel des Tages, Traumwelt (Nacht) und „Sterne verbinden“ auf zwei Handys.
+// Garten, Oscars Laune und Sachen, Spiel des Tages, Traumwelt (Nacht) und „Sterne verbinden“ auf zwei Handys.
 // Aufruf: node tests/garten.mjs [bilder-ordner]
 import { chromium, openPage, pickWho } from './helpers.mjs';
 import { mkdirSync } from 'node:fs';
@@ -20,7 +20,8 @@ const toLobby = async (page) => { await page.evaluate(() => { location.hash = '#
   check(await page.$('.toy.garden-t') !== null, 'Lobby: Garten-Karte ist da');
   check((await text(page, '.gd-count')).startsWith('4 Blumen'), 'Garten-Karte: ' + await text(page, '.gd-count'));
   check(await page.locator('.gd-flowers .flower').count() === 4, 'Garten-Karte: vier Blumen im Beet');
-  check(await page.$('.gd-oscar .acc-huetchen') !== null && await page.$('.gd-oscar .acc-schleife') !== null, 'Oscar trägt Hütchen und Schleifchen (6 Hürden)');
+  check(await page.$('.gd-oscar .it-huetchen') !== null && await page.$('.gd-oscar .it-fliege') !== null && await page.$('.gd-oscar .it-wolle') !== null, 'Oscar trägt Hütchen, Fliege und Wollknäuel (6 Hürden, wie bisher)');
+  check((await text(page, '.gd-count')).includes('5 Teile'), 'Garten-Karte zählt Oscars Teile (4 Geschenke + Halbes Herz)');
   check(await page.getAttribute('.gd-oscar .masc', 'data-mood') === 'idle', 'Oscar ist gut gelaunt (gestern gespielt)');
   await page.click('.toy.garden-t');
   await page.waitForSelector('.gdn-bed', { timeout: 4000 });
@@ -28,8 +29,9 @@ const toLobby = async (page) => { await page.evaluate(() => { location.hash = '#
   check(await page.locator('.gdn-f').count() === 4, 'Garten-Seite: alle Blumen');
   await page.locator('.gdn-f').last().click();
   check((await text(page, '[data-slot="info"]')).includes('Flatterherz') && (await text(page, '[data-slot="info"]')).includes('ihr beide'), 'Blume antippen: ' + await text(page, '[data-slot="info"]'));
-  check(await page.locator('.gdn-list li.have').count() === 4, 'Geschenke: vier bekommen');
-  check((await text(page, '.gdn-next')).includes('Spielzeugmaus'), 'Nächstes Geschenk: ' + await text(page, '.gdn-next p'));
+  check((await text(page, '.gdn-chips')).includes('5 Teile'), 'Garten-Seite: ' + await text(page, '.gdn-chips'));
+  check((await text(page, '.gdn-next')).includes('Spielzeugmaus') && (await text(page, '.gdn-next')).includes('noch 3 Hürden'), 'Nächster Meilenstein: ' + await text(page, '.gdn-next p'));
+  check(await page.$('.gdn-gifts [data-a="schrank"]') !== null, 'Knopf zum Schrank');
   await page.screenshot({ path: `${OUT}/garten-seite.png`, fullPage: true });
   await page.click('[data-a="back"]'); await page.waitForTimeout(900);
   check(await page.evaluate(() => location.hash) === '#/lobby', 'Zurück zur Lobby');

@@ -102,9 +102,9 @@ test('Oscars Geschenke: der Reihe nach, je Platz das Neueste', () => {
   assert.deepEqual(ats, ats.slice().sort((a, b) => a - b));
   for (const g of GL.GIFTS) assert.ok(giftArt(g.id).startsWith('<svg'), g.id);
   const svg = mascot('kuro', 'purr', '', { acc: GL.wornGifts(50) });
-  assert.ok(svg.includes('acc-krone') && svg.includes('acc-umhang') && svg.includes(' acc-neck'));
-  assert.ok(svg.indexOf('acc-umhang') < svg.indexOf('m-tail'), 'Umhang hinter dem Körper');
-  assert.ok(!mascot('kiki', 'idle', '', { acc: ['krone'] }).includes('acc-krone'), 'Kiki trägt nichts');
+  assert.ok(svg.includes('it-krone') && svg.includes('it-umhang') && svg.includes(' acc-neck'));
+  assert.ok(svg.indexOf('it-umhang') < svg.indexOf('m-tail'), 'Umhang hinter dem Körper');
+  assert.ok(!mascot('kiki', 'idle', '', { acc: ['krone'] }).includes('it-krone'), 'Kiki trägt nichts');
 });
 
 test('Oscars Laune: schnurrt, gut gelaunt, beleidigt', () => {

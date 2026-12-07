@@ -5,7 +5,7 @@ import { get, set, on, emit } from './store.js';
 import { send, onMsg } from './net.js';
 import { allSessions } from './sync.js';
 import { messages } from './chat.js';
-import { emptyGarden, activityOf, addActivity, addHurdles, mergeGarden, hurdleCount, wornGifts, moodOf, flowerDays } from './garden-logic.js';
+import { emptyGarden, activityOf, addActivity, addCounts, addHurdles, mergeGarden, hurdleCount, wornGifts, moodOf, flowerDays } from './garden-logic.js';
 
 const KEEP = 400; // so viele Tage werden abgeglichen (gespeichert bleibt alles)
 
@@ -38,6 +38,7 @@ export function refresh(now = false) {
   const run = () => {
     const recs = get('stats', []) || []; // auch Einträge vor einem Zurücksetzen der Bilanz: der Garten bleibt
     let ch = addActivity(g.days, activityOf(recs, allSessions()));
+    if (addCounts(g.days, recs)) ch = true;
     if (addHurdles(g.hurdles, recs)) ch = true;
     if (ch) changed();
   };

@@ -160,3 +160,5 @@
   .screen.gdn { max-width: 860px; }
   .gdn-f { width: 46px; height: 72px; }
 }
+.gdn-nx { display: flex; align-items: center; gap: 10px; }
+.gdn-nx .gdn-gift { display: grid; place-items: center; width: 56px; height: 50px; flex: none; }

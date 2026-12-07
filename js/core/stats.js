@@ -126,6 +126,7 @@ export function addRecord(r) {
   if (!put(list, new Set(list.map((x) => x.id)), arch, r, Date.now(), resetAt())) return false;
   save(list, arch);
   emit('stats');
+  emit('stats-add', r); // nur hier entstanden (nicht vom anderen Handy) – z. B. für Oscars Brieftaube
   return true;
 }
 

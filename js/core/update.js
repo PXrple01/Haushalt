@@ -11,7 +11,7 @@
 // 3. Sicherheitsnetz: Lässt sich ein Teil der App nicht laden (alte und neue Teile gemischt), einmal neu laden.
 const BACK = 'kk-reload-to';   // sessionStorage: wohin nach dem Neuladen
 const TRY = 'kk-reload-try';   // sessionStorage: Zeitpunkt des letzten Rettungs-Neuladens
-const SAFE = /^(#\/(lobby|garten|abenteuer|wer)?)?$/;
+const SAFE = /^(#\/(lobby|garten|schrank|abenteuer|wer)?)?$/;
 const MODULE_ERR = /does not provide an export named|import not found|Importing binding name|Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i;
 
 let stale = false;
@@ -30,7 +30,7 @@ function busy() {
   const a = document.activeElement;
   if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable)) return true;
   if (document.documentElement.classList.contains('news-open')) return true; // Update-Diashow läuft
-  return !!document.querySelector('.chat-root.open, .sheet-wrap, .dialog-wrap, .handoff');
+  return !!document.querySelector('.chat-root.open, .sheet-wrap, .dialog-wrap, .handoff, .ub-root');
 }
 
 function reload(hash) {
