@@ -13,10 +13,11 @@ export const GAMES = {
   wave: { id: 'wave', title: 'Gleiche Welle', sub: 'Ein Hinweis, ein Zeiger: Wie gut kennt ihr euch?', coop: true },
   ttt: { id: 'ttt', title: 'Super-Tic-Tac-Toe', sub: 'Neun Felder in einem – jeder Zug schickt den anderen weiter.' },
   jump: { id: 'jump', title: 'Himmelhüpfer', sub: 'Hüpf so hoch du kannst – ab 100 m gibt’s Punkte fürs Duell.', solo: true },
-  block: { id: 'block', title: 'Kuschelblock', sub: 'Kissen aufs Sofa, Reihen abräumen – ab 5.000 Punkten gibt’s Punkte fürs Duell.', solo: true },
+  block: { id: 'block', title: 'Kuschelblock', sub: 'Kissen aufs Sofa, Reihen abräumen – ab 8.000 Punkten gibt’s Punkte fürs Duell.', solo: true },
   bells: { id: 'bells', title: 'Glöckchenregen', sub: 'Oscar wirft Wollknäuel durch Glöckchen – ab 20.000 Punkten gibt’s Punkte fürs Duell.', solo: true },
   flap: { id: 'flap', title: 'Flatterherz', sub: 'Tippen zum Flattern – ab 16 Toren gibt’s Punkte fürs Duell.', solo: true },
   krimi: { id: 'krimi', title: 'Krimi für zwei', sub: 'Ein blutiger Fall, zwei Handys, eine lange Nacht.', coop: true },
+  stars: { id: 'stars', title: 'Sterne verbinden', sub: 'Das Gute-Nacht-Spiel: Tippt abwechselnd, bis ein Sternbild leuchtet.', coop: true, night: true },
 };
 export const gameTitle = (id) => GAMES[id]?.title ?? 'Spiel';
 // Abenteuer (lang, zwei Handys) wohnen hinter der Tür in #/abenteuer, alle anderen in der Lobby

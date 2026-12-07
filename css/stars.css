@@ -1,0 +1,86 @@
+/* =====================================================================
+   Sterne verbinden: ein stiller Nachthimmel (in beiden Designs nachts).
+   Sterne sind kleine Lichtpunkte, eure Linien haben eure Farben (Rosa / Lila).
+   Der eine große Moment: Am Ende leuchtet das ganze Sternbild auf.
+   ===================================================================== */
+.g-stars { --st-bg1: #3A2A7C; --st-bg2: #1B1446; --st-bg3: #0D0A2A; }
+.st-sky, .st-hero {
+  position: relative; width: min(100%, 520px); aspect-ratio: 1; margin: 0 auto;
+  border-radius: var(--r-l); overflow: hidden; isolation: isolate;
+  background: radial-gradient(120% 85% at 50% 0%, var(--st-bg1), var(--st-bg2) 58%, var(--st-bg3));
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .08), var(--shadow-m);
+  touch-action: manipulation;
+}
+:where([data-theme="baby"]) .st-sky, :where([data-theme="baby"]) .st-hero { border: 3px solid #fff; }
+:where([data-theme="lila"]) .st-sky, :where([data-theme="lila"]) .st-hero { border-radius: 6px; border: 1.5px solid rgba(71, 229, 255, .55); }
+/* zarter Mond oben rechts */
+.st-sky::before, .st-hero::before {
+  content: ""; position: absolute; z-index: -1; right: 7%; top: 6%; width: 13%; aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle at 38% 38%, #FFF8DC, #FFE6A6 60%, transparent 62%);
+  box-shadow: 0 0 34px rgba(255, 236, 170, .35);
+  mask: radial-gradient(circle at 72% 30%, transparent 46%, #000 48%);
+  -webkit-mask: radial-gradient(circle at 72% 30%, transparent 46%, #000 48%);
+}
+
+/* ---------- Sterne ---------- */
+.st-star {
+  position: absolute; left: var(--x); top: var(--y); width: 42px; height: 42px; margin: -21px 0 0 -21px; padding: 0;
+  border-radius: 50%; background: none; -webkit-tap-highlight-color: transparent; z-index: 2;
+}
+.st-star::before {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%;
+  background: #FFF6D8; box-shadow: 0 0 6px 2px rgba(255, 246, 216, .55);
+  transition: transform .3s var(--ease-spring), background .3s, box-shadow .3s;
+}
+.st-star.d::before { width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; opacity: .75; animation: st-tw 3.4s ease-in-out var(--tw, 0s) infinite; }
+.st-star.c::before { transform: scale(1.15); }
+.st-star:not(:disabled) { cursor: pointer; }
+.st-star:not(:disabled):active::before { transform: scale(1.9); }
+.st-star:focus-visible { outline: 2.5px solid #9FF0FF; outline-offset: -6px; }
+.st-star.lit::before { transform: scale(1.6); background: #fff; box-shadow: 0 0 10px 4px rgba(255, 236, 170, .75); }
+/* von hier geht die Linie weiter */
+.st-star.cur::after {
+  content: ""; position: absolute; inset: 9px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .7);
+  animation: st-cur 2.4s ease-in-out infinite;
+}
+/* sanfter Tipp nach ein paar Sekunden */
+.st-star.hint::before { animation: st-hint 1.4s ease-in-out infinite; }
+.st-star.nope::before { animation: st-nope .5s ease-out; }
+@keyframes st-tw { 50% { opacity: .25; transform: scale(.7); } }
+@keyframes st-cur { 50% { transform: scale(1.25); opacity: .35; } }
+@keyframes st-hint { 50% { transform: scale(2.4); box-shadow: 0 0 16px 8px rgba(255, 236, 170, .8); } }
+@keyframes st-nope { 30% { transform: scale(2.1); background: #9FF0FF; } }
+
+/* ---------- Linien ---------- */
+.st-lines { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; overflow: visible; }
+.st-ln line { stroke-width: .9; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 0; opacity: .9; }
+.st-eyes circle { fill: #6FF3FF; opacity: 0; transition: opacity .8s ease .9s; }
+.st-sky.done .st-eyes circle { opacity: 1; }
+/* Das Sternbild leuchtet */
+.st-sky.done .st-ln { filter: drop-shadow(0 0 1.6px #fff) drop-shadow(0 0 3px rgba(255, 236, 170, .9)); animation: st-glow 1.6s ease-out both; }
+.st-sky.done .st-ln line { stroke: #FFF4C8 !important; transition: stroke 1.2s ease .3s; }
+.st-sky.done .st-star.d { opacity: .35; transition: opacity 1s; }
+@keyframes st-glow { from { filter: none; } }
+.st-name {
+  position: absolute; left: 0; right: 0; bottom: 5%; z-index: 3; margin: 0; padding: 0 12px; text-align: center;
+  font-family: var(--font-display); font-size: clamp(1.3rem, 6vw, 1.8rem); line-height: 1.1; color: #FFF6D8;
+  text-shadow: 0 0 14px rgba(255, 236, 170, .8), 0 2px 0 rgba(13, 10, 42, .6);
+}
+.st-name:empty { display: none; }
+.st-sky.done .st-name { animation: st-name 1.1s var(--ease-spring) .5s both; }
+@keyframes st-name { from { opacity: 0; transform: translateY(14px) scale(.9); } }
+.st-prog { text-align: center; font-weight: 800; font-size: var(--fs-s); color: var(--ink-soft); min-height: 1.4em; }
+
+/* ---------- Ende ---------- */
+.st-end .res-masc { width: 120px; height: 120px; }
+
+/* ---------- Einstellungen: kleiner Himmel mit halbem Herz ---------- */
+.st-hero { width: min(240px, 66vw); margin-top: 6px; }
+.st-hero svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.st-hero path { fill: none; stroke: #FF8CC6; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; opacity: .85; }
+.st-dot { position: absolute; left: var(--x); top: var(--y); width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: #FFF6D8; box-shadow: 0 0 6px 2px rgba(255, 246, 216, .5); }
+.st-dot.d { opacity: .7; animation: st-tw 3.4s ease-in-out var(--tw, 0s) infinite; }
+.st-dot.lit { transform: scale(1.5); background: #fff; }
+.st-hero .st-hero-m { position: absolute; right: 4%; bottom: 2%; width: 34%; height: 34%; }
+
+html[data-motion="reduced"] .st-star.hint::before { transform: scale(2.2); box-shadow: 0 0 14px 6px rgba(255, 236, 170, .8); }

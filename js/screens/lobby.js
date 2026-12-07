@@ -3,7 +3,7 @@ import { h, esc } from '../core/dom.js';
 import { icon } from '../art/icons.js';
 import { logo, miniHalf, fullHeart, HEART } from '../art/heart.js';
 import { mascot, setMood } from '../art/mascots.js';
-import { me, prefs, on, get } from '../core/store.js';
+import { me, prefs, on, get, set } from '../core/store.js';
 import { nameOf, other, pick, rint } from '../core/util.js';
 import { currentTheme, motionOK } from '../core/theme.js';
 import { buildScene } from '../core/scene.js';
@@ -20,9 +20,32 @@ import { openSettings } from './settings.js';
 import { resumeList } from './resume.js';
 import { isSolo, setPlay, rival, cpuLevel, CPU_LEVELS, levelInfo, soloTally, soloStats, CPU_GAMES, RIVALS } from '../core/solo.js';
 import { say, levelLine, levelHint, tailLine, zoomies, remark, schoolOf } from '../cpu/persona.js';
+import { VIEW } from '../games/registry.js';
+import { flowerSVG } from '../art/flowers.js';
+import { garden, giftPoints, worn, oscarMood } from '../core/garden.js';
+import { flowerDays, giftsFor } from '../core/garden-logic.js';
+import { isNight } from '../core/night.js';
+import { dailyGame, weightOf } from '../core/daily.js';
+import { dayKey } from '../games/hurdle.js';
 
+
+// Oscars Laune in Worten (Garten-Karte)
+const MOOD_TXT = {
+  purr: 'Ihr wart heute beide da – Oscar schnurrt.',
+  happy: 'Oscar passt auf eure Blumen auf.',
+  sulk: 'Oscar ist beleidigt. Spielt mal wieder zusammen!',
+  sleep: 'Psst … Oscar schläft zwischen den Blumen.',
+};
+// Antippen bei besonderer Laune (sonst die normalen Sprüche aus persona.js)
+const POKE = {
+  sleep: { kuro: ['Zzz … 💤', '*gähn* … schon so spät?', 'Psst … ich träum grad von Fisch 🐟', 'Gute Nacht, ihr zwei 🌙'], kiki: ['Zzz … 💤', '*gähn* … Regenbogenträume 🌈', 'Psst … ich schlaf schon fast', 'Gute Nacht, ihr zwei 🌙'] },
+  sulk: { kuro: ['Hmpf. 😾', 'Ich red nicht mit dir. … Okay, doch. Spielt was!', 'Pff. So lange kein Spiel …', 'Ich bin NICHT beleidigt. 😾'] },
+  purr: { kuro: ['*schnurr* 💗', 'Ihr zwei seid die Besten 🥰', '*kopfstups*', 'Heute war ein schöner Tag 😻'] },
+};
+const SPROUT = '<svg class="flower sprout" viewBox="0 0 40 64" aria-hidden="true"><path d="M20 64 V46" stroke="#5DB36F" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M20 50 Q10 40 6 46 Q12 54 20 50Z M20 48 Q30 36 34 42 Q28 52 20 48Z" fill="#7BD197"/></svg>';
 
 function greeting() {
+  if (isNight()) return 'Zeit für ein Gute-Nacht-Spiel?';
   const hr = new Date().getHours();
   if (hr >= 5 && hr < 11) return 'Guten Morgen! Was spielen wir?';
   if (hr >= 11 && hr < 17) return 'Was spielen wir heute?';
@@ -43,6 +66,9 @@ export function mount(root) {
   const s = h('section', { class: 'screen lobby stack' + (solo ? ' solo' : '') + (sessionStorage.getItem('kk-lobby-seen') ? '' : ' enter') });
   sessionStorage.setItem('kk-lobby-seen', '1');
   let mk = theme === 'lila' ? 'kuro' : 'kiki';
+  // Grundlaune: nachts schlafen beide; Oscar (Lila) zeigt außerdem seine Laune und trägt seine Geschenke
+  const helloBase = () => (isNight() ? 'sleep' : mk === 'kuro' ? ({ purr: 'purr', sulk: 'sulk' })[oscarMood()] || 'idle' : 'idle');
+  const helloMascot = (mood) => mascot(mk, mood || helloBase(), '', { acc: mk === 'kuro' ? worn() : [], base: helloBase() });
   const num = rint(1, 100);
   s.innerHTML = `
     <header class="lobby-top" style="--i:0">
@@ -52,7 +78,7 @@ export function mount(root) {
     </header>
     <div class="hello" style="--i:1">
       <div class="hello-text"><h1>Hallo ${nameOf(p)}!</h1><p>${greeting()}</p><button class="score-pill" type="button" data-a="score" data-slot="pill"></button></div>
-      ${mascot(mk, 'idle')}
+      ${helloMascot()}
     </div>
     ${solo ? `
     <div class="mode-box rival-box panel" style="--i:2">
@@ -74,8 +100,9 @@ export function mount(root) {
       <div data-slot="link"></div>
       <button class="rv-solo" type="button" data-a="solo">${mascot(rv.kind, 'happy', 'rv-mini')}<span>Allein gegen ${esc(rv.name)} spielen</span></button>
     </div>`}
-    <div data-slot="resume" style="--i:3"></div>
-    <div class="toys" style="--i:4">
+    <div data-slot="garden" style="--i:3"></div>
+    <div data-slot="resume" style="--i:4"></div>
+    <div class="toys" style="--i:5">
       <button class="toy jump" type="button" data-game="jump">
         <span class="t-text">
           <span class="t-badge duel" data-slot="jp-badge"></span>
@@ -186,14 +213,14 @@ export function mount(root) {
         <span class="mini-sea" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => `<i class="${[3, 4, 13].includes(i) ? 'hit' : [7, 10, 17, 20].includes(i) ? 'miss' : ''}"></i>`).join('')}</span>
       </button>
     </div>
-    <button class="toy portal" type="button" style="--i:5" data-a="adventures" aria-label="Abenteuer öffnen: Escape-Abenteuer und Krimi für zwei">
+    <button class="toy portal" type="button" style="--i:6" data-a="adventures" aria-label="Abenteuer öffnen: Escape-Abenteuer und Krimi für zwei">
       <span class="t-text">
         <span class="t-title">Abenteuer</span>
         <span class="t-sub">Escape und Krimi: zusammen statt gegeneinander, jeder am eigenen Handy.</span>
       </span>
       <span class="portal-door" aria-hidden="true"><span class="pd-light"></span><span class="pd-wing l"></span><span class="pd-wing r"></span></span>
     </button>
-    <section class="panel score" style="--i:6" aria-label="Duell-Bilanz" data-slot="score"></section>`;
+    <section class="panel score" style="--i:7" aria-label="Duell-Bilanz" data-slot="score"></section>`;
   root.append(s);
 
   // ---------- Modus ----------
@@ -231,7 +258,7 @@ export function mount(root) {
       ? `${icon('sparkle')}<span>Es ist 23 Uhr: Oscar hat Zoomies 💨 und spielt extra schnell.</span>`
       : `${icon('sparkle')}<span>${esc(rv.name)} ist „${esc(l.title)}“: ${esc(levelHint(rv.kind, l.id) || l.sub)}.</span>`;
   }
-  function renderSolo() {
+  function renderRivalScore() {
     const b = s.querySelector('[data-slot="solo-score"]');
     if (!b) return;
     const t = soloTally();
@@ -339,27 +366,35 @@ export function mount(root) {
         <div class="hrt">${fullHeart()}</div>
         <div class="score-side joh"><b class="tnum">${t.joh}</b><span>${esc(nameOf('joh'))}</span></div>
       </div>
-      ${total ? `<div class="score-games">${per}${t.draw ? `<span>Unentschieden ${t.draw}</span>` : ''}</div>` : '<p class="score-empty">Noch keine Runde gespielt. Wer holt sich den ersten Punkt?</p>'}`;
+      ${total ? `<div class="score-games">${per}${t.draw ? `<span>Unentschieden ${t.draw}</span>` : ''}</div>` : '<p class="score-empty">Noch keine Runde gespielt. Wer holt sich den ersten Punkt?</p>'}
+      ${dailyGame() ? `<p class="score-daily">${icon('star')}<span>Heute ist <b>${esc(gameTitle(dailyGame()))}</b> das Spiel des Tages: ${GAMES[dailyGame()]?.solo ? 'jede Hürde' : 'jeder Sieg'} zählt doppelt.</span></p>` : ''}`;
   };
   let scoreSheet = null;
   // Himmelhüpfer-Karte: heutige Hürde und Punkte (die Hürde beginnt jeden Tag wieder bei 100 m)
   // Einzelspiele mit Tages-Hürde: Punkte heute und die nächste Hürde
+  // (w = Duell-Punkte je Hürde: am Spiel des Tages 2)
+  const one = (n, w) => (w === 2 ? (n ? 'noch zwei' : 'zwei') : (n ? 'noch ein' : 'ein'));
   const SOLO_SUB = {
-    jump: (v, n) => `Allein hüpfen: Schaffst du heute ${v} m, gibt’s ${n ? 'noch einen' : 'einen'} Punkt fürs Duell.`,
-    block: (v, n) => `Kissen aufs Sofa: ab ${v.toLocaleString('de-DE')} Punkten ${n ? 'noch ein' : 'ein'} Duell-Punkt.`,
-    bells: (v, n) => `Oscar wirft Wolle: ab ${v.toLocaleString('de-DE')} Punkten ${n ? 'noch ein' : 'ein'} Duell-Punkt.`,
-    flap: (v, n) => `Tippen zum Flattern: ab ${v} Toren ${n ? 'noch ein' : 'ein'} Duell-Punkt.`,
+    jump: (v, n, w) => `Allein hüpfen: Schaffst du heute ${v} m, gibt’s ${w === 2 ? (n ? 'noch zwei Punkte' : 'zwei Punkte') : (n ? 'noch einen Punkt' : 'einen Punkt')} fürs Duell.`,
+    block: (v, n, w) => `Kissen aufs Sofa: ab ${v.toLocaleString('de-DE')} Punkten ${one(n, w)} Duell-${w === 2 ? 'Punkte' : 'Punkt'}.`,
+    bells: (v, n, w) => `Oscar wirft Wolle: ab ${v.toLocaleString('de-DE')} Punkten ${one(n, w)} Duell-${w === 2 ? 'Punkte' : 'Punkt'}.`,
+    flap: (v, n, w) => `Tippen zum Flattern: ab ${v} Toren ${one(n, w)} Duell-${w === 2 ? 'Punkte' : 'Punkt'}.`,
   };
-  function renderSolo() {
+  function renderHurdles() {
     for (const [game, H] of Object.entries(HURDLES)) {
       const n = H.today(get('stats', []) || [], p);
+      const w = weightOf(game);
       const badge = s.querySelector(game === 'jump' ? '[data-slot="jp-badge"]' : `[data-slot="badge-${game}"]`);
       const sub = s.querySelector(game === 'jump' ? '[data-slot="jp-sub"]' : `[data-slot="sub-${game}"]`);
-      if (badge) badge.innerHTML = `${icon('trophy')}<span>${n ? `Heute ${n} ${n === 1 ? 'Punkt' : 'Punkte'}` : 'Punkte fürs Duell'}</span>`;
-      if (sub && SOLO_SUB[game]) sub.textContent = SOLO_SUB[game](H.at(n), n);
+      if (badge) {
+        badge.classList.toggle('t-daily', w === 2);
+        badge.innerHTML = w === 2
+          ? `${icon('star')}<span>Spiel des Tages ×2${n ? ` · heute ${n * w}` : ''}</span>`
+          : `${icon('trophy')}<span>${n ? `Heute ${n} ${n === 1 ? 'Punkt' : 'Punkte'}` : 'Punkte fürs Duell'}</span>`;
+      }
+      if (sub && SOLO_SUB[game]) sub.textContent = SOLO_SUB[game](H.at(n), n, w);
     }
   }
-  renderSolo();
 
   function renderScore() {
     const t = tally();
@@ -403,40 +438,115 @@ export function mount(root) {
       </span>
       <span class="ag-score" aria-hidden="true"><b class="jos tnum">${v.jos}</b>${fullHeart()}<b class="joh tnum">${v.joh}</b></span>
       <span class="sr-only">Stand in diesem Spiel: ${esc(nameOf('jos'))} ${v.jos}, ${esc(nameOf('joh'))} ${v.joh}</span>`;
-    toysEl.prepend(card);
+    const nt = toysEl.querySelector('.toy.night-t'); // nachts bleibt das Gute-Nacht-Spiel ganz oben
+    if (nt) nt.after(card); else toysEl.prepend(card);
   }
 
   // ---------- Laufende Partien ----------
   const resumeEl = s.querySelector('[data-slot="resume"]');
   const renderResume = () => resumeEl.replaceChildren(...resumeList({ cpu: solo, title: solo ? `Laufende Partien gegen ${rv.name}` : undefined }));
 
+  // ---------- Spiel des Tages: goldenes Abzeichen auf der Karte ----------
+  function renderDaily() {
+    s.querySelectorAll('.toy.daily').forEach((el) => el.classList.remove('daily'));
+    s.querySelectorAll('.t-badge.t-daily:not([data-slot])').forEach((el) => el.remove());
+    s.querySelectorAll('[data-new][data-hide-daily]').forEach((el) => { delete el.dataset.hideDaily; el.style.display = ''; });
+    const dg = dailyGame();
+    if (solo && CPU_GAMES.includes(dg)) return; // gegen Oscar/Kiki zählt nichts fürs Duell
+    const card = toysEl.querySelector(`.toy[data-game="${dg}"]:not([data-feat])`);
+    if (!card) return;
+    card.classList.add('daily');
+    if (HURDLES[dg]) return; // Einzelspiele: steht im Abzeichen der Tages-Hürde
+    const nw = card.querySelector('[data-new]');
+    if (nw) { nw.dataset.hideDaily = '1'; nw.style.display = 'none'; }
+    card.querySelector('.t-title').insertAdjacentHTML('beforebegin', `<span class="t-badge t-daily">${icon('star')}<span>Spiel des Tages ×2</span></span>`);
+  }
+
+  // ---------- Nachts: Gute-Nacht-Spiel ganz oben ----------
+  function renderNight() {
+    toysEl.querySelector('.toy.night-t')?.remove();
+    if (!isNight() || solo) return;
+    const card = h('button', { class: 'toy night-t', type: 'button', 'data-game': 'stars' });
+    card.innerHTML = `
+      <span class="t-text">
+        <span class="t-badge">🌙 Nur nachts</span>
+        <span class="t-title">${GAMES.stars.title}</span>
+        <span class="t-sub">Das Gute-Nacht-Spiel für euch zwei: abwechselnd tippen, bis ein Sternbild leuchtet.</span>
+      </span>
+      <svg class="nt-art" viewBox="0 0 100 100" aria-hidden="true">
+        <path d="M50 34 L35 21 L18 30 L21 51 L50 82 L79 51 L82 30 L65 21 Z" pathLength="1"/>
+        ${[[50, 34], [35, 21], [18, 30], [21, 51], [50, 82], [79, 51], [82, 30], [65, 21]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.2"/>`).join('')}
+      </svg>`;
+    toysEl.prepend(card);
+  }
+
+  // ---------- Euer Garten (mit Oscar und seiner Laune) ----------
+  const gardenEl = s.querySelector('[data-slot="garden"]');
+  function renderGarden() {
+    const G = garden();
+    const days = flowerDays(G.days);
+    const mood = isNight() ? 'sleep' : oscarMood();
+    const nGifts = giftsFor(giftPoints()).length;
+    const today = dayKey();
+    const fresh = days.at(-1) === today && get('gardenSeen') !== today;
+    const flowers = days.slice(-16).map((d) => flowerSVG(G.days[d].g, { both: G.days[d].w === 3, cls: fresh && d === today ? 'grow' : '' })).join('');
+    if (fresh) set('gardenSeen', today);
+    const count = days.length ? `${days.length} ${days.length === 1 ? 'Blume' : 'Blumen'}${nGifts ? ` · ${nGifts} ${nGifts === 1 ? 'Geschenk' : 'Geschenke'}` : ''}` : '';
+    const sub = days.length ? MOOD_TXT[mood] : 'Spielt etwas – dann wächst hier eure erste Blume.';
+    gardenEl.innerHTML = `
+      <button class="toy garden-t m-${mood}" type="button" data-a="garden" aria-label="Euer Garten öffnen. ${esc(count)} ${esc(sub)}">
+        <span class="gd-text">
+          <span class="t-title">Euer Garten</span>
+          <span class="t-sub">${esc(sub)}</span>
+          ${count ? `<span class="gd-count">${esc(count)}</span>` : ''}
+        </span>
+        <span class="gd-bed" aria-hidden="true"><span class="gd-flowers">${flowers || SPROUT}</span></span>
+        <span class="gd-oscar" aria-hidden="true">${mascot('kuro', mood === 'happy' ? 'idle' : mood, 'gd-masc', { acc: worn() })}</span>
+        ${mood === 'sulk' ? '<span class="gd-hmpf" aria-hidden="true">Hmpf. 😾</span>' : ''}
+      </button>`;
+  }
+  function refreshHello() {
+    const key = `${mk}|${helloBase()}|${mk === 'kuro' ? worn().join() : ''}`;
+    if (masc.dataset.key === key) return;
+    swapMascot(currentTheme(), true);
+    masc.dataset.key = key;
+  }
+
   renderMode();
   renderLevel();
-  renderSolo();
+  renderRivalScore();
+  renderHurdles();
   renderScore();
   renderFeat();
+  renderDaily();
+  renderNight();
+  renderGarden();
   renderResume();
 
   // ---------- Aktionen ----------
   let masc = s.querySelector('.hello .masc');
+  masc.dataset.key = `${mk}|${helloBase()}|${mk === 'kuro' ? worn().join() : ''}`;
   let bubbleT;
-  // Design gewechselt → passendes Maskottchen (Kiki ↔ Oscar)
-  function swapMascot(t) {
+  // Design gewechselt → passendes Maskottchen (Kiki ↔ Oscar); quiet: nur neu anziehen (Geschenk, Laune, Nacht)
+  function swapMascot(t, quiet = false) {
     mk = t === 'lila' ? 'kuro' : 'kiki';
-    const fresh = document.createRange().createContextualFragment(mascot(mk, 'happy')).firstElementChild;
+    const fresh = document.createRange().createContextualFragment(helloMascot(quiet ? null : 'happy')).firstElementChild;
     masc.replaceWith(fresh);
     masc = fresh;
+    masc.dataset.key = `${mk}|${helloBase()}|${mk === 'kuro' ? worn().join() : ''}`;
     masc.addEventListener('click', poke);
-    setTimeout(() => setMood(masc, 'idle'), 1200);
+    if (!quiet) setTimeout(() => setMood(masc, masc.dataset.base || 'idle'), 1200);
   }
   masc.addEventListener('click', poke);
   function poke() {
     const r = masc.getBoundingClientRect();
-    setMood(masc, 'cheer', 1400);
+    const base = masc.dataset.base || 'idle';
+    setMood(masc, base === 'sleep' ? 'happy' : 'cheer', 1400);
     burst(r.left + r.width / 2, r.top + r.height * .3, { count: 16, emoji: true });
     sfx.sparkle(); haptic(10);
     s.querySelector('.hello .bubble')?.remove();
-    const b = h('div', { class: 'bubble', role: 'status' }, say(mk, 'poke', p));
+    const lines = POKE[base]?.[mk];
+    const b = h('div', { class: 'bubble', role: 'status' }, lines ? pick(lines) : say(mk, 'poke', p));
     s.querySelector('.hello').append(b);
     clearTimeout(bubbleT);
     bubbleT = setTimeout(() => b.remove(), 2600);
@@ -460,6 +570,7 @@ export function mount(root) {
     }
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (a === 'adventures') openDoor(e.target.closest('[data-a]'));
+    else if (a === 'garden') { sfx.pop(); haptic(10); const c = e.target.closest('[data-a]'); anticipate(c).then(() => nav('#/garten', { origin: c, sel: '[data-a="garden"]' })); }
     else if (a === 'score') showScore();
     else if (a === 'soloscore') showSoloScore();
     else if (a === 'rival') pokeRival();
@@ -473,6 +584,8 @@ export function mount(root) {
     } else if (a === 'code') saveCode();
   });
   s.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'kk-code') saveCode(); });
+  // Schon beim Berühren der Karte das Spiel laden – bis der Finger loslässt, ist es meist da
+  s.addEventListener('pointerdown', (e) => { const g = e.target.closest('[data-game]'); if (g) VIEW[g.dataset.game]?.().catch(() => {}); }, { passive: true });
   // Die Tür geht auf, Licht fällt heraus – dann wächst der Abenteuer-Bereich aus der Karte
   let opening = false;
   async function openDoor(card) {
@@ -500,14 +613,18 @@ export function mount(root) {
   const offs = [
     on('net', renderLink),
     on('theme', swapMascot),
-    on('stats', () => { renderScore(); renderFeat(); renderSolo(); }),
+    on('stats', () => { renderScore(); renderFeat(); renderHurdles(); renderDaily(); }),
     on('session', renderResume),
-    on('soloStats', renderSolo),
+    on('soloStats', renderRivalScore),
+    on('garden', () => { renderGarden(); refreshHello(); }),
+    on('night', () => { renderNight(); renderGarden(); refreshHello(); s.querySelector('.hello p').textContent = greeting(); }),
     on('prefs', ({ k }) => {
       if (k === 'code' || k === 'mode') { seg.setValue(prefs.get('mode')); renderMode(); }
       if (k === 'play' || k === 'rivalKind') nav('#/lobby', { replace: true });
       if (k === 'nicks') nav('#/lobby', { replace: true, vt: false });
     }),
   ];
-  return () => { offs.forEach((f) => f()); clearTimeout(bubbleT); clearTimeout(rvBubbleT); };
+  // Laune und Spiel des Tages ändern sich auch ohne Ereignis (Mitternacht, 48 Stunden ohne Spiel)
+  const tick = setInterval(() => { renderGarden(); refreshHello(); renderDaily(); renderHurdles(); }, 5 * 60e3);
+  return () => { offs.forEach((f) => f()); clearTimeout(bubbleT); clearTimeout(rvBubbleT); clearInterval(tick); };
 }

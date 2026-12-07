@@ -1,5 +1,5 @@
 // Kuschelblock – Oberfläche. Ein Einzelspiel: Kissen-Teile aufs Sofa ziehen, volle Reihen/Spalten räumen ab.
-// Punkte für die Duell-Bilanz über die Tages-Hürde (hurdle.js): 5.000 Punkte in einem Lauf, dann 7.500, 10.000 …
+// Punkte für die Duell-Bilanz über die Tages-Hürde (hurdle.js): 8.000 Punkte in einem Lauf, dann 12.000, 16.000 …
 // Startbildschirm mit „Heute“-Leiter, Vollbild-Bühne (Ziehen mit Vorschau, Combo, Fisch-Überraschungen, Oscar)
 // und Ergebnis mit „Nochmal“. Spielregeln: logic.js
 import { h } from '../../core/dom.js';
@@ -14,7 +14,7 @@ import { sfx, haptic } from '../../core/sound.js';
 import { nav } from '../../core/router.js';
 import { shell } from '../common.js';
 import { HURDLES, dayKey } from '../hurdle.js';
-import { todayOf, todayHTML, award, resultLine, countUp, stageFrame, fmtNum, pts } from '../solo-ui.js';
+import { todayOf, todayHTML, award, resultLine, countUp, stageFrame, fmtNum, pts, dw, plusDuel } from '../solo-ui.js';
 import { makeGame, botMove, SIZE, CELLS, FISH, COMBO_KEEP, COMBO_MAX, fits, wouldClear, lineCells, spots, idx } from './logic.js';
 
 const H = HURDLES.block;
@@ -22,7 +22,7 @@ const RULES = [
   'Zieh die Kissen-Teile unten aufs Sofa. Ist eine Reihe oder Spalte voll, verschwindet sie und bringt Punkte – mehrere auf einmal bringen viel mehr.',
   '<b>Combo:</b> Räumst du innerhalb von 3 Zügen wieder etwas ab, steigt der Multiplikator (×2, ×3 … bis ×5). Drei Züge ohne Abräumen, und die Combo ist weg.',
   '🐟 <b>Fisch-Kissen:</b> Räumst du eins ab, gibt es eine Überraschung: ein Leckerli (+250), doppelte Punkte oder Oscar wälzt sich über die vollste Reihe.',
-  '<b>Tages-Hürde:</b> Schaffst du in einem Lauf 5.000 Punkte, bekommst du einen Punkt fürs Duell. Jede weitere Hürde liegt 2.500 höher – so oft du willst. Jeden Tag beginnt sie wieder bei 5.000.',
+  '<b>Tages-Hürde:</b> Schaffst du in einem Lauf 8.000 Punkte, bekommst du einen Punkt fürs Duell. Jede weitere Hürde liegt 4.000 höher – so oft du willst. Jeden Tag beginnt sie wieder bei 8.000.',
   'Passt kein Teil mehr, ist der Lauf vorbei. Einmal pro Lauf hilft dir Oscar und macht Platz.',
 ];
 const recKey = (p) => `blockRecord_${p}`;
@@ -184,10 +184,10 @@ function stage({ p, onClose }) {
     while (g.score >= nextH) {
       award(H, p, day, n0 + got);
       got++;
-      F.got(got);
+      F.got(got * dw('block'));
       sfx.win(); haptic([20, 40, 20]);
-      F.say(`${fmtNum(nextH)} geschafft! +1 Punkt fürs Duell`, 'pass', 2400);
-      announce(`Hürde ${fmtNum(nextH)} geschafft. Ein Punkt für ${nameOf(p)}.`);
+      F.say(`${fmtNum(nextH)} geschafft! ${plusDuel('block')}`, 'pass', 2400);
+      announce(`Hürde ${fmtNum(nextH)} geschafft. ${dw('block') === 2 ? 'Zwei Punkte' : 'Ein Punkt'} für ${nameOf(p)}.`);
       if (motionOK()) { const rr = boardEl.getBoundingClientRect(); burst(rr.left + rr.width / 2, rr.top + rr.height * 0.4, { count: 30 }); }
       nextH = H.at(n0 + got);
     }
@@ -410,7 +410,7 @@ function stage({ p, onClose }) {
     sfx.bad(); haptic([30, 30, 60]);
     if (!g.rescued) {
       F.card(`<h2>Kein Kissen passt mehr</h2>
-        <p class="soft">${got ? `Schon +${got} ${pts(got)} fürs Duell in diesem Lauf.` : `Noch <b>${fmtNum(Math.max(0, nextH - g.score))}</b> Punkte bis zur Hürde.`}</p>
+        <p class="soft">${got ? `Schon +${got * dw('block')} ${pts(got * dw('block'))} fürs Duell in diesem Lauf.` : `Noch <b>${fmtNum(Math.max(0, nextH - g.score))}</b> Punkte bis zur Hürde.`}</p>
         <div class="ku-help-osc">${mascot('kuro', 'happy', 'ku-osc big')}<span>Oscar kann einmal pro Lauf Platz machen.</span></div>
         <div class="sg-res-acts">
           <button class="btn primary big block" type="button" data-a="rescue">${icon('sparkle')}<span>Oscar, hilf mir!</span></button>
@@ -435,7 +435,7 @@ function stage({ p, onClose }) {
   // ---------- Pause, Ergebnis ----------
   function showPause() {
     if (closed || !F.over.hidden || !started) return;
-    F.card(`<h2>Pause</h2><p class="soft">${got ? `Schon ${got === 1 ? 'ein Punkt' : got + ' Punkte'} fürs Duell in diesem Lauf – sie sind sicher.` : 'Das Sofa wartet auf dich.'}</p>
+    F.card(`<h2>Pause</h2><p class="soft">${got ? `Schon ${got * dw('block') === 1 ? 'ein Punkt' : got * dw('block') + ' Punkte'} fürs Duell in diesem Lauf – sie sind sicher.` : 'Das Sofa wartet auf dich.'}</p>
       <div class="sg-res-acts"><button class="btn primary big block" type="button" data-a="go">${icon('next')}<span>Weiterspielen</span></button>
       <button class="btn quiet block" type="button" data-a="end">${icon('flag')}<span>Lauf beenden</span></button></div>`);
   }
@@ -458,10 +458,10 @@ function stage({ p, onClose }) {
     F.card(`
       <p class="sg-res-k">${why === 'stop' ? 'Lauf beendet' : 'Das Sofa ist voll'}</p>
       <p class="sg-res-h"><b class="tnum">${fmtNum(g.score)}</b><span>Punkte</span></p>
-      ${resultLine(got, g.score, t.next)}
+      ${resultLine(got * dw('block'), g.score, t.next)}
       ${isRec ? `<p class="sg-res-all">${icon('crown')}<span>Neuer Rekord!</span></p>` : allTime ? `<p class="soft">Dein Rekord: ${fmtNum(allTime)}</p>` : ''}
       <p class="soft">${g.lines} ${g.lines === 1 ? 'Reihe' : 'Reihen'} abgeräumt${g.bestCombo >= 2 ? ` · beste Combo ×${Math.min(g.bestCombo, COMBO_MAX)}${g.bestCombo > COMBO_MAX ? ` (${g.bestCombo} am Stück)` : ''}` : ''}${g.fish ? ` · 🐟 × ${g.fish}` : ''}</p>
-      <p class="sg-res-day">Heute: <b>${t.n}</b> ${pts(t.n)} fürs Duell · nächste Hürde <b>${fmtNum(t.next)}</b></p>
+      <p class="sg-res-day">Heute: <b>${t.n * dw('block')}</b> ${pts(t.n * dw('block'))} fürs Duell · nächste Hürde <b>${fmtNum(t.next)}</b></p>
       <div class="sg-res-acts">
         <button class="btn primary big block" type="button" data-a="again">${icon('refresh')}<span>Nochmal spielen</span></button>
         <button class="btn quiet block" type="button" data-a="close">${icon('check')}<span>Fertig</span></button>

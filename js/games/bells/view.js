@@ -15,7 +15,7 @@ import { makeRng } from '../escape/rng.js';
 import { glowDisc, gradCache } from '../glow.js';
 import { shell } from '../common.js';
 import { HURDLES, dayKey } from '../hurdle.js';
-import { todayOf, todayHTML, award, resultLine, countUp, stageFrame, fmtNum, pts } from '../solo-ui.js';
+import { todayOf, todayHTML, award, resultLine, countUp, stageFrame, fmtNum, pts, dw, plusDuel } from '../solo-ui.js';
 import { makeRun, botAim, W, H as FH, R, BR, LAUNCH, BASKET, BUCKETS, basketX, aimVec, START_BALLS, LEVEL_BALLS } from './logic.js';
 
 const HU = HURDLES.bells;
@@ -170,10 +170,10 @@ function stage({ p, onClose }) {
     while (S.score >= nextH) {
       award(HU, p, day, n0 + got);
       got++;
-      F.got(got);
+      F.got(got * dw('bells'));
       sfx.win(); haptic([20, 40, 20]);
-      F.say(`${fmtNum(nextH)} geschafft! +1 Punkt fürs Duell`, 'pass', 2400);
-      announce(`Hürde ${fmtNum(nextH)} geschafft. Ein Punkt für ${nameOf(p)}.`);
+      F.say(`${fmtNum(nextH)} geschafft! ${plusDuel('bells')}`, 'pass', 2400);
+      announce(`Hürde ${fmtNum(nextH)} geschafft. ${dw('bells') === 2 ? 'Zwei Punkte' : 'Ein Punkt'} für ${nameOf(p)}.`);
       if (motionOK()) { const r = field.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height * 0.3, { count: 30 }); }
       nextH = HU.at(n0 + got);
     }
@@ -474,7 +474,7 @@ function stage({ p, onClose }) {
   function showPause() {
     if (closed || !F.over.hidden || !started || ended) return;
     paused = true;
-    F.card(`<h2>Pause</h2><p class="soft">${got ? `Schon ${got === 1 ? 'ein Punkt' : got + ' Punkte'} fürs Duell in diesem Lauf – sie sind sicher.` : 'Oscar putzt sich kurz die Pfoten.'}</p>
+    F.card(`<h2>Pause</h2><p class="soft">${got ? `Schon ${got * dw('bells') === 1 ? 'ein Punkt' : got * dw('bells') + ' Punkte'} fürs Duell in diesem Lauf – sie sind sicher.` : 'Oscar putzt sich kurz die Pfoten.'}</p>
       <div class="sg-res-acts"><button class="btn primary big block" type="button" data-a="go">${icon('next')}<span>Weiterspielen</span></button>
       <button class="btn quiet block" type="button" data-a="end">${icon('flag')}<span>Lauf beenden</span></button></div>`);
   }
@@ -496,10 +496,10 @@ function stage({ p, onClose }) {
     F.card(`
       <p class="sg-res-k">${why === 'stop' ? 'Lauf beendet' : 'Keine Knäuel mehr'}</p>
       <p class="sg-res-h"><b class="tnum">${fmtNum(S.score)}</b><span>Punkte</span></p>
-      ${resultLine(got, S.score, t.next)}
+      ${resultLine(got * dw('bells'), S.score, t.next)}
       ${isRec ? `<p class="sg-res-all">${icon('crown')}<span>Neuer Rekord!</span></p>` : allTime ? `<p class="soft">Dein Rekord: ${fmtNum(allTime)}</p>` : ''}
       <p class="soft">Level ${S.level}${S.levels ? ` · ${S.levels} geschafft` : ''} · bester Wurf ${fmtNum(S.bestShot)}</p>
-      <p class="sg-res-day">Heute: <b>${t.n}</b> ${pts(t.n)} fürs Duell · nächste Hürde <b>${fmtNum(t.next)}</b></p>
+      <p class="sg-res-day">Heute: <b>${t.n * dw('bells')}</b> ${pts(t.n * dw('bells'))} fürs Duell · nächste Hürde <b>${fmtNum(t.next)}</b></p>
       <div class="sg-res-acts">
         <button class="btn primary big block" type="button" data-a="again">${icon('refresh')}<span>Nochmal spielen</span></button>
         <button class="btn quiet block" type="button" data-a="close">${icon('check')}<span>Fertig</span></button>

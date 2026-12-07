@@ -14,6 +14,7 @@ import { nav } from '../../core/router.js';
 import { shareStats } from '../../core/sync.js';
 import { addRecord } from '../../core/stats.js';
 import { shell } from '../common.js';
+import { dw, plusDuel } from '../solo-ui.js';
 import { startRun } from './engine.js';
 import { hurdleAt, dayKey, pointId, pointsToday, STEP } from './daily.js';
 
@@ -79,10 +80,10 @@ export function setup(root) {
   function render() {
     const t = today(p), tq = today(q);
     todayEl.innerHTML = `
-      <div class="jp-t-head"><h2>Heute</h2><span class="jp-t-pts ${t.n ? 'on' : ''}">${icon('trophy')}<b class="tnum">${t.n}</b> ${t.n === 1 ? 'Punkt' : 'Punkte'} fürs Duell</span></div>
+      <div class="jp-t-head"><h2>Heute</h2><span class="jp-t-pts ${t.n ? 'on' : ''}">${icon('trophy')}<b class="tnum">${t.n * dw('jump')}</b> ${t.n * dw('jump') === 1 ? 'Punkt' : 'Punkte'} fürs Duell</span></div>
       ${ladder(t.n)}
       <p class="jp-t-next">Nächste Hürde: <b>${t.next} m</b> in einem Lauf</p>
-      <p class="jp-t-partner">${halfSVG(q)}<span>${esc(nameOf(q))} heute: ${tq.n ? `${tq.n} ${tq.n === 1 ? 'Punkt' : 'Punkte'} (bis ${hurdleAt(tq.n - 1)} m)` : 'noch kein Punkt'}</span></p>`;
+      <p class="jp-t-partner">${halfSVG(q)}<span>${esc(nameOf(q))} heute: ${tq.n ? `${tq.n * dw('jump')} ${tq.n * dw('jump') === 1 ? 'Punkt' : 'Punkte'} (bis ${hurdleAt(tq.n - 1)} m)` : 'noch kein Punkt'}</span></p>`;
     const rec = get(recKey(p), 0) || 0;
     recEl.hidden = !rec;
     recEl.innerHTML = rec ? `${icon('crown')}<span>Dein Rekord: <b>${rec} m</b></span>` : '';
@@ -160,16 +161,16 @@ function stage({ p, onClose }) {
     addRecord({ id: pointId(p, day, n), game: 'jump', winner: p, ts: Date.now(), mode: 'solo' });
     shareStats();
     gotEl.hidden = false;
-    gotEl.querySelector('b').textContent = `+${got}`;
+    gotEl.querySelector('b').textContent = `+${got * dw('jump')}`;
     gotEl.classList.remove('pop'); void gotEl.offsetWidth; gotEl.classList.add('pop');
     sfx.win(); haptic([20, 40, 20]);
-    say(`${m} m geschafft! +1 Punkt fürs Duell`, 'pass', 2300);
-    announce(`Hürde ${m} Meter geschafft. Ein Punkt für ${nameOf(p)}.`);
+    say(`${m} m geschafft! ${plusDuel('jump')}`, 'pass', 2300);
+    announce(`Hürde ${m} Meter geschafft. ${dw('jump') === 2 ? 'Zwei Punkte' : 'Ein Punkt'} für ${nameOf(p)}.`);
     if (motionOK()) { const r = field.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height * 0.35, { count: 30 }); }
   }
 
   const api = startRun(field, {
-    input: el, seed: uid(8), theme: currentTheme(), me: p, best, hurdle: nextH, step: STEP, bot: bot(), tilt: !!get('jumpTilt', false),
+    input: el, seed: uid(8), theme: currentTheme(), me: p, best, hurdle: nextH, step: STEP, w: dw('jump'), bot: bot(), tilt: !!get('jumpTilt', false),
     onHud: ({ h: m, meter, boost, hurdle }) => {
       hEl.textContent = m;
       hNow = m; nextH = hurdle;
@@ -228,7 +229,7 @@ function stage({ p, onClose }) {
     if (closed || !over.hidden) return;
     api.pause();
     over.hidden = false;
-    over.innerHTML = `<div class="jp-card"><h2>Pause</h2><p class="soft">${got ? `Schon ${got === 1 ? 'ein Punkt' : got + ' Punkte'} in diesem Lauf – sie sind sicher.` : 'Atme kurz durch.'}</p>
+    over.innerHTML = `<div class="jp-card"><h2>Pause</h2><p class="soft">${got ? `Schon ${got * dw('jump') === 1 ? 'ein Punkt' : got * dw('jump') + ' Punkte'} in diesem Lauf – sie sind sicher.` : 'Atme kurz durch.'}</p>
       <button class="btn primary big block" type="button" data-a="go">${icon('next')}<span>Weiterhüpfen</span></button>
       <button class="btn quiet block" type="button" data-a="stop">${icon('flag')}<span>Lauf beenden</span></button></div>`;
     over.querySelector('[data-a="go"]').focus({ preventScroll: true });
@@ -250,7 +251,7 @@ function stage({ p, onClose }) {
     const missing = t.next - res.h;
     // „Fast geschafft“ zählt: sagen, wie knapp es war
     const line = got
-      ? `<p class="jp-res-pts">${icon('trophy')}<span>+${got} ${got === 1 ? 'Punkt' : 'Punkte'} fürs Duell</span></p>`
+      ? `<p class="jp-res-pts">${icon('trophy')}<span>+${got * dw('jump')} ${got * dw('jump') === 1 ? 'Punkt' : 'Punkte'} fürs Duell</span></p>`
       : missing <= 15 ? `<p class="jp-res-near">Nur <b>${missing} m</b> bis zur Hürde – so knapp!</p>`
         : missing <= 40 ? `<p class="jp-res-near">Noch ${missing} m bis zur Hürde bei ${t.next} m.</p>`
           : `<p class="soft">Die Hürde hängt bei ${t.next} m.</p>`;
@@ -261,7 +262,7 @@ function stage({ p, onClose }) {
       ${line}
       ${isRec ? `<p class="jp-res-all">${icon('crown')}<span>Neuer Rekord!</span></p>` : allTime ? `<p class="soft">Dein Rekord: ${allTime} m</p>` : ''}
       ${res.fish ? `<p class="soft">🐟 × ${res.fish} gefangen</p>` : ''}
-      <p class="jp-res-day">Heute: <b>${t.n}</b> ${t.n === 1 ? 'Punkt' : 'Punkte'} · nächste Hürde <b>${t.next} m</b></p>
+      <p class="jp-res-day">Heute: <b>${t.n * dw('jump')}</b> ${t.n * dw('jump') === 1 ? 'Punkt' : 'Punkte'} · nächste Hürde <b>${t.next} m</b></p>
       <div class="jp-res-acts">
         <button class="btn primary big block" type="button" data-a="again">${icon('refresh')}<span>Nochmal hüpfen</span></button>
         <button class="btn quiet block" type="button" data-a="close">${icon('check')}<span>Fertig</span></button>

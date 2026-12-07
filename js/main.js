@@ -7,6 +7,8 @@ import { unlockAudio } from './core/sound.js';
 import { startRouter } from './core/router.js';
 import './core/sync.js';
 import './core/notify.js';
+import './core/night.js';
+import './core/garden.js';
 import { connect } from './core/net.js';
 import { mountChat } from './core/chat-ui.js';
 import { latestNews } from './data/news.js';

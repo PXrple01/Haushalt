@@ -16,6 +16,7 @@ import { netState } from '../core/net.js';
 import { GAMES, homeOf, homeLabel } from './info.js';
 import { cpuActive, activeRival, levelInfo, cpuLevel, rivalOf } from '../core/solo.js';
 import { say, thinkLine, MOOD } from '../cpu/persona.js';
+import { isDaily } from '../core/daily.js';
 
 // Allein gespielt (Computer-Gegner aktiv) sehen Einstellungen und Partien aus wie „Weit weg“: jeder sieht nur seine Seite
 export const modeOf = (sid) => (sid ? getSession(sid)?.meta.mode : cpuActive() ? 'remote' : prefs.get('mode')) || 'couch';
@@ -40,6 +41,10 @@ export function shell({ root, game, sid, rules = [], mode: forced, solo = false 
   root.append(s);
   const sub = s.querySelector('[data-slot="sub"]');
   const cpu = !solo && cpuOf(sid) ? cpuRival() : null;
+  // Spiel des Tages: zählt heute doppelt (nicht gegen Oscar/Kiki – das zählt nie fürs Duell)
+  if (!cpu && isDaily(game)) {
+    s.querySelector('.g-top').insertAdjacentHTML('afterend', `<p class="g-daily">${icon('star')}<span><b>Spiel des Tages</b> · ${GAMES[game].solo ? 'jede Hürde zählt heute doppelt' : 'ein Sieg zählt heute doppelt'}</span></p>`);
+  }
   const lvl = levelInfo(sid ? getSession(sid)?.meta.lvl : cpuLevel());
   const gl = lvl.id === 'leicht' ? ' no-glasses' : ''; // Verspielt: Oscar ohne Brille
   let thinking = false, thinkTxt = '', said = null, saidT = 0;

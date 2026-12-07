@@ -32,6 +32,7 @@ const hash = (n) => { let x = Math.imul(n ^ 0x9E3779B9, 0x85EBCA6B); x ^= x >>> 
 
 export function startRun(host, o) {
   const theme = o.theme === 'lila' ? 'lila' : 'baby';
+  const PW = o.w === 2 ? 2 : 1; // Spiel des Tages: Hürde zählt doppelt
   const cv = document.createElement('canvas');
   cv.className = 'jp-canvas';
   cv.setAttribute('aria-hidden', 'true');
@@ -513,7 +514,7 @@ export function startRun(host, o) {
       g.beginPath(); g.moveTo(x - s * 2.4, yy); g.lineTo(x + s * 2.4, yy); g.lineTo(x, yy + s * 4.2); g.closePath(); g.fill();
     }
     // Schild in der Mitte
-    const txt = done ? 'Geschafft!' : `${m} m · +1 Punkt`;
+    const txt = done ? 'Geschafft!' : `${m} m · +${PW} ${PW === 1 ? 'Punkt' : 'Punkte'}`;
     g.font = `800 ${Math.round(Math.max(12, s * 3.4))}px ${font}`;
     const tw = g.measureText(txt).width + s * 5, th = Math.max(22, s * 6.2);
     g.fillStyle = theme === 'lila' ? 'rgba(20,10,50,.85)' : 'rgba(255,255,255,.92)';

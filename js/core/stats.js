@@ -1,7 +1,9 @@
 // Duell-Bilanz: Liste der beendeten Partien. Im Fern-Modus führen beide Geräte ihre Listen zusammen.
 import { get, set, emit } from './store.js';
+import { isDaily } from './daily.js';
 
-// Eintrag: { id, game, winner: 'jos' | 'joh' | 'draw', ts, mode }
+// Eintrag: { id, game, winner: 'jos' | 'joh' | 'draw', ts, mode, x2? }
+// x2: am „Spiel des Tages“ entstanden – zählt in der Bilanz doppelt (wird beim Eintragen festgehalten)
 export function records() {
   const resetAt = get('statsReset', 0);
   return (get('stats', []) || []).filter((r) => r.ts >= resetAt);
@@ -10,6 +12,7 @@ export function records() {
 export function addRecord(r) {
   const list = get('stats', []) || [];
   if (list.some((x) => x.id === r.id)) return false;
+  if (r.winner !== 'draw' && isDaily(r.game, r.ts)) r = { ...r, x2: 1 };
   list.push(r);
   set('stats', list.slice(-600));
   emit('stats');
@@ -43,9 +46,10 @@ export function statsPayload() {
 export function tally() {
   const t = { jos: 0, joh: 0, draw: 0, games: {} };
   for (const r of records()) {
-    t[r.winner]++;
+    const w = r.x2 ? 2 : 1; // Spiel des Tages: doppelt
+    t[r.winner] += w;
     const g = (t.games[r.game] ||= { jos: 0, joh: 0, draw: 0 });
-    g[r.winner]++;
+    g[r.winner] += w;
   }
   return t;
 }

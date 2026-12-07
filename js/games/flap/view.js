@@ -17,7 +17,7 @@ import { makeRng } from '../escape/rng.js';
 import { glowShape, gradCache } from '../glow.js';
 import { shell } from '../common.js';
 import { HURDLES, dayKey } from '../hurdle.js';
-import { todayOf, todayHTML, award, resultLine, stageFrame, fmtNum, pts } from '../solo-ui.js';
+import { todayOf, todayHTML, award, resultLine, stageFrame, fmtNum, pts, dw, plusDuel } from '../solo-ui.js';
 import { makeRun, makeBot, gapY, W, H as FH, PX, PR, FLOOR, POST, SHIELD_EVERY } from './logic.js';
 
 const HU = HURDLES.flap;
@@ -119,6 +119,7 @@ function stage({ p, onClose }) {
   let closed = false, scale = 1, dpr = 1;
 
   // ---------- ein Flug ----------
+  let PW = 1; // Duell-Punkte je Hürde (Spiel des Tages: 2)
   let S, bot, n0, got, nextH, best, seed, deadT = 0, slowT = 0, shownCard = false;
   const parts = [], texts = [], rings = [];
   function newRun() {
@@ -126,6 +127,7 @@ function stage({ p, onClose }) {
     S = makeRun(seed);
     bot = isBot ? makeBot(0.92, makeRng(`flapbot:${seed}`)) : null;
     n0 = todayOf(HU, p, day).n;
+    PW = dw('flap');
     got = 0;
     nextH = HU.at(n0);
     best = get(recKey(p), 0) || 0;
@@ -190,10 +192,10 @@ function stage({ p, onClose }) {
         while (S.score >= nextH) {
           award(HU, p, day, n0 + got);
           got++;
-          F.got(got);
+          F.got(got * dw('flap'));
           sfx.win(); haptic([20, 40, 20]);
-          F.say(`${nextH} Tore! +1 Punkt fürs Duell`, 'pass', 2400);
-          announce(`Hürde ${nextH} Tore geschafft. Ein Punkt für ${nameOf(p)}.`);
+          F.say(`${nextH} Tore! ${plusDuel('flap')}`, 'pass', 2400);
+          announce(`Hürde ${nextH} Tore geschafft. ${dw('flap') === 2 ? 'Zwei Punkte' : 'Ein Punkt'} für ${nameOf(p)}.`);
           if (motionOK()) { const [x, y] = toPx(PX, S.y); burst(x, y, { count: 30 }); }
           nextH = HU.at(n0 + got);
         }
@@ -342,7 +344,7 @@ function stage({ p, onClose }) {
       }
       drawPost(gx, -2, top - 5, top, true);
       drawPost(gx, bot + 5, FLOOR, bot, false);
-      if (isH) label(`${g.n} · +1 Punkt`, gx, Math.max(6, top - 11), '#FFC94D', '#4A2A00');
+      if (isH) label(`${g.n} · +${PW} ${PW === 1 ? 'Punkt' : 'Punkte'}`, gx, Math.max(6, top - 11), '#FFC94D', '#4A2A00');
       else if (isRec) label('Rekord', gx, Math.max(6, top - 11), 'rgba(20,10,50,.6)', '#fff');
       if (g.fish && !g.fish.got) {
         ctx.font = '4.6px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -446,7 +448,7 @@ function stage({ p, onClose }) {
   function showPause() {
     if (closed || !F.over.hidden || S.phase !== 'fly') return;
     paused = true;
-    F.card(`<h2>Pause</h2><p class="soft">${got ? `Schon ${got === 1 ? 'ein Punkt' : got + ' Punkte'} fürs Duell in diesem Flug – sie sind sicher.` : `${S.score} ${S.score === 1 ? 'Tor' : 'Tore'} bisher.`}</p>
+    F.card(`<h2>Pause</h2><p class="soft">${got ? `Schon ${got * dw('flap') === 1 ? 'ein Punkt' : got * dw('flap') + ' Punkte'} fürs Duell in diesem Flug – sie sind sicher.` : `${S.score} ${S.score === 1 ? 'Tor' : 'Tore'} bisher.`}</p>
       <div class="sg-res-acts"><button class="btn primary big block" type="button" data-a="go">${icon('next')}<span>Weiterfliegen</span></button>
       <button class="btn quiet block" type="button" data-a="close">${icon('flag')}<span>Aufhören</span></button></div>`);
   }
@@ -467,10 +469,10 @@ function stage({ p, onClose }) {
     F.card(`
       <p class="sg-res-k">${why}</p>
       <p class="sg-res-h"><b class="tnum">${S.score}</b><span>${S.score === 1 ? 'Tor' : 'Tore'}</span></p>
-      ${resultLine(got, S.score, t.next, 'Tore')}
+      ${resultLine(got * dw('flap'), S.score, t.next, 'Tore')}
       ${isRec && S.score ? `<p class="sg-res-all">${icon('crown')}<span>Neuer Rekord!</span></p>` : allTime ? `<p class="soft">Dein Rekord: ${allTime} Tore</p>` : ''}
       <p class="soft">${S.perfects ? `${S.perfects}× Perfekt${S.bestChain >= 2 ? ` · beste Serie ${S.bestChain}` : ''}` : 'Tipp: mitten durch die Lücke = Perfekt'}${S.fishTotal ? ` · 🐟 × ${S.fishTotal}` : ''}</p>
-      <p class="sg-res-day">Heute: <b>${t.n}</b> ${pts(t.n)} fürs Duell · nächste Hürde <b>${t.next} Tore</b></p>
+      <p class="sg-res-day">Heute: <b>${t.n * dw('flap')}</b> ${pts(t.n * dw('flap'))} fürs Duell · nächste Hürde <b>${t.next} Tore</b></p>
       <div class="sg-res-acts">
         <button class="btn primary big block" type="button" data-a="again">${icon('refresh')}<span>Nochmal fliegen</span></button>
         <button class="btn quiet block" type="button" data-a="close">${icon('check')}<span>Fertig</span></button>

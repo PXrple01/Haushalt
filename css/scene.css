@@ -132,3 +132,27 @@
 .sc-duo .sc-baby { -webkit-mask-image: linear-gradient(100deg, #000 38%, transparent 62%); mask-image: linear-gradient(100deg, #000 38%, transparent 62%); }
 .sc-duo .sc-lila { -webkit-mask-image: linear-gradient(100deg, transparent 38%, #000 62%); mask-image: linear-gradient(100deg, transparent 38%, #000 62%); }
 .sc-duo .sc-lila .moon { top: calc(var(--safe-t) + 24px); }
+
+/* ================= Oscars Traumwelt (html.night, 22–6 Uhr) =================
+   Baby: pastelliger Abendhimmel – hell genug, dass alle Texte gut lesbar bleiben – mit Sternchen und Mond.
+   Kein Regenbogen, keine aufsteigenden Herzchen. Lila: ruhiger, ohne Sternschnuppen. */
+html.night .sc-baby .sky {
+  background:
+    radial-gradient(90% 55% at 15% 0%, rgba(176, 160, 240, .9) 0%, transparent 70%),
+    radial-gradient(80% 50% at 100% 30%, rgba(206, 180, 255, .75) 0%, transparent 70%),
+    radial-gradient(90% 60% at 30% 100%, rgba(255, 214, 236, .8) 0%, transparent 70%),
+    linear-gradient(180deg, #C8C0F0 0%, #D9CCF6 40%, #EAD8F4 72%, #F6E2EE 100%);
+}
+html.night .sc-baby .dots {
+  background-image: radial-gradient(circle, #fff 1.2px, transparent 1.7px), radial-gradient(circle, rgba(255, 255, 255, .8) 1px, transparent 1.5px);
+  background-size: 47px 61px, 83px 71px; background-position: 0 0, 23px 31px;
+}
+html.night .sc-baby :is(.rainbow, .float) { display: none; }
+html.night .sc-baby .cloud { opacity: calc(var(--o, .95) * .6); }
+html.night .sc-baby::after {
+  content: ""; position: absolute; right: 30px; top: calc(var(--safe-t) + 78px);
+  width: 54px; height: 54px; border-radius: 50%; box-shadow: inset -13px 5px 0 0 #FFF6D8;
+  filter: drop-shadow(0 0 12px rgba(255, 246, 216, .9)); transform: rotate(-18deg);
+}
+html.night .sc-lila .shoot { display: none; }
+html.night .sc-lila .nebula { opacity: calc(var(--o, .5) * .7); }

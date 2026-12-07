@@ -20,7 +20,11 @@ export async function openPage(browser, o = {}) {
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
-  const ns = o.ns ? `?ns=${o.ns}${o.query ? '&' + o.query : ''}` : (o.query ? '?' + o.query : '');
+  // Tests laufen tagsüber und ohne „Spiel des Tages“ (sonst hinge das Ergebnis von Uhrzeit und Datum ab) –
+  // außer der Test setzt night= oder daily= selbst
+  const q = o.query || '';
+  const qs = [o.ns ? `ns=${o.ns}` : '', q, /(^|&)night=/.test(q) ? '' : 'night=0', /(^|&)daily=/.test(q) ? '' : 'daily=none'].filter(Boolean).join('&');
+  const ns = qs ? '?' + qs : '';
   const prefix = 'kk' + (o.ns ? '-' + o.ns : '') + ':';
   await page.addInitScript(([prefix, store]) => {
     if (sessionStorage.getItem('__kk_init')) return;

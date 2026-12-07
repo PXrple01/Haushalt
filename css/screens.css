@@ -41,6 +41,33 @@
 .masc[data-mood="shock"] { animation: kk-jolt .4s ease-out; }
 @keyframes kk-hop { 30% { transform: translateY(-14px) scale(1.04, .96); } 60% { transform: translateY(0) scale(.97, 1.03); } }
 @keyframes kk-jolt { 20% { transform: translateX(-5px) rotate(-3deg); } 50% { transform: translateX(5px) rotate(3deg); } }
+/* Oscars Launen: schnurren (Herzchen, sanftes Wiegen), schmollen, schlafen (Zzz, ruhiges Atmen) */
+.masc .e-sleep, .masc .e-sulk, .masc .m-zzz, .masc .m-hearts { display: none; }
+.masc[data-mood="sleep"] :is(.e-open, .m-spark) { display: none; }
+.masc[data-mood="sleep"] :is(.e-sleep, .m-zzz) { display: inline; }
+.masc[data-mood="sulk"] :is(.e-open, .mo-smile, .m-spark) { display: none; }
+.masc[data-mood="sulk"] :is(.e-sulk, .mo-sad) { display: inline; }
+.masc[data-mood="purr"] .e-open { display: none; }
+.masc[data-mood="purr"] :is(.e-happy, .m-hearts) { display: inline; }
+.masc[data-mood="purr"] { transform-origin: 50% 92%; animation: kk-purr 2.6s ease-in-out infinite; }
+.masc[data-mood="sleep"] { transform-origin: 50% 96%; animation: kk-breathe 4.2s ease-in-out infinite; }
+.masc[data-mood="sleep"] .m-tail, .masc[data-mood="sulk"] .m-tail { animation: none; }
+.masc .m-hearts path, .masc .m-zzz path { transform-box: fill-box; transform-origin: center; }
+.masc[data-mood="purr"] .m-hearts path { animation: kk-heart-up 2.8s ease-in infinite; }
+.masc[data-mood="purr"] .m-hearts path:nth-child(2) { animation-delay: -1s; }
+.masc[data-mood="purr"] .m-hearts path:nth-child(3) { animation-delay: -1.9s; }
+.masc[data-mood="sleep"] .m-zzz path { animation: kk-zzz 3.6s ease-in-out infinite; }
+.masc[data-mood="sleep"] .m-zzz path:nth-child(2) { animation-delay: -1.2s; }
+.masc[data-mood="sleep"] .m-zzz path:nth-child(3) { animation-delay: -2.4s; }
+@keyframes kk-purr { 50% { transform: rotate(-2.5deg) scale(1.015); } }
+@keyframes kk-breathe { 50% { transform: scale(1.025, .985); } }
+@keyframes kk-heart-up { 0% { transform: translateY(6px) scale(.6); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(-22px) scale(1); opacity: 0; } }
+@keyframes kk-zzz { 0%, 100% { opacity: .25; transform: translateY(3px); } 50% { opacity: 1; transform: translateY(-3px); } }
+/* Geschenke: mit Halsband-Geschenk verschwindet die Marke; Glitzersternchen funkeln */
+.masc.acc-neck .m-tag { display: none; }
+.masc .acc-glitzer path { transform-box: fill-box; transform-origin: center; animation: kk-twinkle 3.6s ease-in-out infinite; }
+.masc .acc-glitzer path:nth-child(even) { animation-delay: -1.8s; }
+html[data-motion="reduced"] .masc .m-hearts path, html[data-motion="reduced"] .masc .m-zzz path { opacity: 1; transform: none; }
 
 /* Sprechblase */
 .bubble {

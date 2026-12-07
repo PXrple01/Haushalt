@@ -11,11 +11,15 @@ import { sfx } from '../core/sound.js';
 import { addRecord } from '../core/stats.js';
 import { shareStats } from '../core/sync.js';
 import { dayKey } from './hurdle.js';
+import { weightOf } from '../core/daily.js';
 
 // Zahlen mit Tausenderpunkt (12.000). Der Formatierer wird nur einmal gebaut – beim Hochzählen der Punkte läuft das in jedem Bild.
 const NF = new Intl.NumberFormat('de-DE');
 export const fmtNum = (n) => NF.format(Math.round(n));
 export const pts = (n) => (n === 1 ? 'Punkt' : 'Punkte');
+// Spiel des Tages: jede Hürde zählt doppelt (dw = Duell-Punkte je Hürde)
+export const dw = (game) => weightOf(game);
+export const plusDuel = (game) => { const w = weightOf(game); return `+${w} ${pts(w)} fürs Duell`; };
 const allStats = () => get('stats', []) || [];
 
 // Stand heute (aus der Duell-Bilanz, auch was vom anderen Handy kam)
@@ -39,12 +43,12 @@ export function ladderHTML(H, n) {
   return `<ol class="sg-ladder" aria-label="Hürden heute">${out}</ol>`;
 }
 export function todayHTML(H, p, q, what = 'Punkte') {
-  const t = todayOf(H, p), tq = todayOf(H, q);
+  const t = todayOf(H, p), tq = todayOf(H, q), w = weightOf(H.game);
   return `
-    <div class="sg-t-head"><h2>Heute</h2><span class="sg-t-pts ${t.n ? 'on' : ''}">${icon('trophy')}<b class="tnum">${t.n}</b> ${pts(t.n)} fürs Duell</span></div>
+    <div class="sg-t-head"><h2>Heute</h2><span class="sg-t-pts ${t.n ? 'on' : ''}">${icon('trophy')}<b class="tnum">${t.n * w}</b> ${pts(t.n * w)} fürs Duell</span></div>
     ${ladderHTML(H, t.n)}
     <p class="sg-t-next">Nächste Hürde: <b>${fmtNum(t.next)} ${what}</b> in einem Lauf</p>
-    <p class="sg-t-partner"><span class="sg-mini">${miniHalf(q)}</span><span>${esc(nameOf(q))} heute: ${tq.n ? `${tq.n} ${pts(tq.n)} (bis ${fmtNum(H.at(tq.n - 1))})` : 'noch kein Punkt'}</span></p>`;
+    <p class="sg-t-partner"><span class="sg-mini">${miniHalf(q)}</span><span>${esc(nameOf(q))} heute: ${tq.n ? `${tq.n * w} ${pts(tq.n * w)} (bis ${fmtNum(H.at(tq.n - 1))})` : 'noch kein Punkt'}</span></p>`;
 }
 
 // Ergebnis: Punkte fürs Duell – oder wie knapp es war
