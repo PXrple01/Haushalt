@@ -30,6 +30,9 @@ import { isNight } from '../core/night.js';
 import { dailyGame, weightOf } from '../core/daily.js';
 import { dayKey } from '../games/hurdle.js';
 
+// Wirklich neue Spiele: bis zu diesem Tag „Neu“ und ganz oben (danach wieder in ihrer Gruppe)
+const NEW_UNTIL = { foto: '2026-12-21' };
+
 
 // Oscars Laune in Worten (Garten-Karte)
 const MOOD_TXT = {
@@ -103,8 +106,17 @@ export function mount(root) {
       <button class="rv-solo" type="button" data-a="solo">${mascot(rv.kind, 'happy', 'rv-mini')}<span>Allein gegen ${esc(rv.name)} spielen</span></button>
     </div>`}
     <div data-slot="garden" style="--i:3"></div>
+    <button class="toy portal" type="button" style="--i:3" data-a="adventures" aria-label="Abenteuer öffnen: Escape-Abenteuer und Krimi für zwei">
+      <span class="t-text">
+        <span class="t-title">Abenteuer</span>
+        <span class="t-sub">Escape und Krimi: zusammen statt gegeneinander, jeder am eigenen Handy.</span>
+      </span>
+      <span class="portal-door" aria-hidden="true"><span class="pd-light"></span><span class="pd-wing l"></span><span class="pd-wing r"></span></span>
+    </button>
     <div data-slot="resume" style="--i:4"></div>
+    <nav class="toy-jump" style="--i:5" aria-label="Zu den Spielen springen"><button type="button" data-a="jump-to" data-g="solo">Hürden</button><button type="button" data-a="jump-to" data-g="kurz">Kurz</button><button type="button" data-a="jump-to" data-g="raten">Raten</button><button type="button" data-a="jump-to" data-g="malen">Malen</button></nav>
     <div class="toys" style="--i:5">
+      <h2 class="toy-h" data-g="solo"><span>Tages-Hürden</span><small>Allein spielen – jede geschaffte Hürde ist ein Punkt fürs Duell.</small></h2>
       <button class="toy jump" type="button" data-game="jump">
         <span class="t-text">
           <span class="t-badge duel" data-slot="jp-badge"></span>
@@ -140,11 +152,32 @@ export function mount(root) {
           <span class="flt-h"><i class="flt-w"></i><svg class="${p}" viewBox="${p === 'jos' ? '8 12 140 200' : '100 12 140 200'}"><path d="${p === 'jos' ? HEART.left : HEART.right}"/></svg></span>
         </span>
       </button>
-        <button class="toy cute" type="button" data-game="cutepresso">
+      <h2 class="toy-h" data-g="kurz"><span>Kurz &amp; knackig</span><small>${solo ? 'Schnelle Runden.' : 'Schnelle Runden zu zweit.'}</small></h2>
+      <button class="toy meld" type="button" data-game="meld">
+        <svg class="t-art mlt" viewBox="0 0 240 220" aria-hidden="true"><path class="l" d="${HEART.left}"/><path class="r" d="${HEART.right}"/></svg>
+        <span class="t-title">${GAMES.meld.title}</span><span class="t-sub">Findet gleichzeitig dasselbe Wort.</span>
+      </button>
+      <button class="toy wave" type="button" data-game="wave">
+        <svg class="t-art wvt" viewBox="0 0 120 66" aria-hidden="true">
+          ${['#FF9DCB', '#FFC48A', '#FFE27A', '#8EE6C1', '#8FD3FF'].map((c, i) => `<path class="arc" style="--c:${c}" d="M${8 + i * 8} 62 A${52 - i * 8} ${52 - i * 8} 0 0 1 ${112 - i * 8} 62"/>`).join('')}
+          <path class="tg" d="M60 62 L84 16 A52 52 0 0 1 96 26 Z"/>
+          <g class="nd"><path d="M60 62 L60 16"/><circle cx="60" cy="15" r="5"/></g><circle class="pv" cx="60" cy="62" r="6"/>
+        </svg>
+        <span class="t-title">${GAMES.wave.title}</span><span class="t-sub">Ein Hinweis, ein Zeiger.</span>
+      </button>
+      <button class="toy ttt" type="button" data-game="ttt">
+        <span class="t-text">
+          <span class="t-title"><span class="nw">Super-</span><span class="nw">Tic-Tac-Toe</span></span>
+          <span class="t-sub">Neun Felder in einem – jeder Zug schickt weiter.</span>
+        </span>
+        <span class="ttt-mini" aria-hidden="true">${Array.from({ length: 9 }, (_, b) => `<span class="${b === 4 ? 'won' : b === 2 ? 'on' : ''}">${b === 4 ? `<svg viewBox="6 8 142 204"><path d="${HEART.left}"/></svg>` : Array.from({ length: 9 }, (_, c) => `<i class="${({ 0: [0, 8], 1: [4], 3: [2], 5: [6], 6: [4], 7: [0], 8: [8] })[b]?.includes(c) ? (b + c) % 2 ? 'j' : 'o' : ''}"></i>`).join('')}</span>`).join('')}</span>
+      </button>
+      <h2 class="toy-h" data-g="raten"><span>Raten &amp; Rätseln</span><small>Wörter, Sprüche, Zahlen und Ranglisten.</small></h2>
+      <button class="toy cute" type="button" data-game="cutepresso">
           <span class="t-text">
-            <span class="t-badge" data-slot="cute-new">Neu</span>
+            <span class="t-badge" data-slot="cute-new" hidden>Neu</span>
             <span class="t-title">${GAMES.cutepresso.title}</span>
-            <span class="t-sub">${GAMES.cutepresso.sub}</span>
+            <span class="t-sub">Erratet die Redewendung in sechs Versuchen.</span>
           </span>
           <span class="cute-tiles" aria-hidden="true"><span><i class="g">H</i><i class="y">A</i><i class="g">L</i><i class="p">S</i></span><span><i class="x">Ü</i><i class="g">B</i><i class="p">E</i><i class="g">R</i></span><span><i class="g">K</i><i class="y">O</i><i class="g">P</i><i class="g">F</i></span></span>
         </button>
@@ -153,7 +186,7 @@ export function mount(root) {
           <path d="M8 102 Q50 95 92 102"/><path d="M28 101 V10"/><path d="M28 10 H74"/><path d="M28 30 L47 10"/><path d="M74 10 V23"/>
           <circle cx="74" cy="33" r="10"/><path d="M74 43 V70"/><path d="M74 52 L62 63 M74 52 L86 63"/><path d="M74 70 L64 88 M74 70 L84 88"/>
         </svg>
-        <span class="t-text"><span class="t-title">${GAMES.hangman.title}</span><span class="t-sub">${GAMES.hangman.sub}</span>
+        <span class="t-text"><span class="t-title">${GAMES.hangman.title}</span><span class="t-sub">Wort raten, Buchstabe für Buchstabe.</span>
           <span class="t-blanks" aria-hidden="true"><i class="f"></i><i></i><i class="f"></i><i></i><i></i><i class="f"></i></span></span>
       </button>
       <button class="toy who" type="button" data-game="whoami">
@@ -162,48 +195,27 @@ export function mount(root) {
       </button>
       <button class="toy num" type="button" data-game="number">
         <span class="t-big" aria-hidden="true">${num}?</span>
-        <span class="t-title">${GAMES.number.title}</span><span class="t-sub">Von 1 bis 100</span>
+        <span class="t-title">${GAMES.number.title}</span><span class="t-sub">Erratet die Zahl von 1 bis 100.</span>
       </button>
       <button class="toy blind" type="button" data-game="blind">
         <span class="t-text">
-          <span class="t-badge" data-new="blind">Neu</span>
           <span class="t-title"><span class="nw">Blind-</span><span class="nw">Rangliste</span></span>
-          <span class="t-sub">Zahlen, Essen, Filme oder eure Soulwatch-Liste: blind sortieren, zu zweit oder allein.</span>
+          <span class="t-sub">Blind sortieren: Zahlen, Essen, Filme und mehr.</span>
         </span>
         <span class="blt" aria-hidden="true"><span class="blt-ball">?</span><span class="blt-lad"><i><b>7</b></i><i class="nx"></i><i><b>42</b></i><i></i><i><b>96</b></i></span></span>
       </button>
+      <h2 class="toy-h" data-g="malen"><span>Malen, Spielen, Knipsen</span><small>Kritzeln, Darstellen, Verstecken und Fotografieren.</small></h2>
+      <i class="toy-home" data-home="foto" hidden></i>
       <button class="toy foto" type="button" data-game="foto">
         <span class="t-text">
           <span class="t-badge" data-new="foto">Neu</span>
           <span class="t-title">${GAMES.foto.title}</span>
-          <span class="t-sub">${solo ? 'Jag Farben mit der Kamera – wie nah kommst du ran?' : 'Mit der Kamera auf Jagd: Blitzjagd, Farbjagd, Zoom-Rätsel und Nachstellen.'}</span>
+          <span class="t-sub">${solo ? 'Jag Farben mit der Kamera.' : 'Mit der Kamera auf Jagd – vier Spielarten.'}</span>
         </span>
         <span class="fjt" aria-hidden="true">
           <span class="fjt-p a"><i></i></span><span class="fjt-p b"><i></i></span>
           <svg class="fjt-cam" viewBox="0 0 64 52"><rect class="b" x="3" y="12" width="58" height="37" rx="9"/><path class="t" d="M20 12l4-7h16l4 7"/><rect class="f" x="47" y="17" width="9" height="6" rx="2"/><circle class="l1" cx="32" cy="30" r="13"/><circle class="l2" cx="32" cy="30" r="8"/><circle class="l3" cx="28.5" cy="26.5" r="2.6"/></svg>
         </span>
-      </button>
-      <button class="toy meld" type="button" data-game="meld">
-        <svg class="t-art mlt" viewBox="0 0 240 220" aria-hidden="true"><path class="l" d="${HEART.left}"/><path class="r" d="${HEART.right}"/></svg>
-        <span class="t-badge" data-new="meld">Neu</span>
-        <span class="t-title">${GAMES.meld.title}</span><span class="t-sub">Sagt gleichzeitig ein Wort.</span>
-      </button>
-      <button class="toy wave" type="button" data-game="wave">
-        <svg class="t-art wvt" viewBox="0 0 120 66" aria-hidden="true">
-          ${['#FF9DCB', '#FFC48A', '#FFE27A', '#8EE6C1', '#8FD3FF'].map((c, i) => `<path class="arc" style="--c:${c}" d="M${8 + i * 8} 62 A${52 - i * 8} ${52 - i * 8} 0 0 1 ${112 - i * 8} 62"/>`).join('')}
-          <path class="tg" d="M60 62 L84 16 A52 52 0 0 1 96 26 Z"/>
-          <g class="nd"><path d="M60 62 L60 16"/><circle cx="60" cy="15" r="5"/></g><circle class="pv" cx="60" cy="62" r="6"/>
-        </svg>
-        <span class="t-badge" data-new="wave">Neu</span>
-        <span class="t-title">${GAMES.wave.title}</span><span class="t-sub">Ein Hinweis, ein Zeiger.</span>
-      </button>
-      <button class="toy ttt" type="button" data-game="ttt">
-        <span class="t-text">
-          <span class="t-badge" data-new="ttt">Neu</span>
-          <span class="t-title"><span class="nw">Super-</span><span class="nw">Tic-Tac-Toe</span></span>
-          <span class="t-sub">Neun Felder in einem. Jeder Zug schickt den anderen weiter.</span>
-        </span>
-        <span class="ttt-mini" aria-hidden="true">${Array.from({ length: 9 }, (_, b) => `<span class="${b === 4 ? 'won' : b === 2 ? 'on' : ''}">${b === 4 ? `<svg viewBox="6 8 142 204"><path d="${HEART.left}"/></svg>` : Array.from({ length: 9 }, (_, c) => `<i class="${({ 0: [0, 8], 1: [4], 3: [2], 5: [6], 6: [4], 7: [0], 8: [8] })[b]?.includes(c) ? (b + c) % 2 ? 'j' : 'o' : ''}"></i>`).join('')}</span>`).join('')}</span>
       </button>
       <button class="toy draw" type="button" data-game="draw">
         <svg class="t-art" viewBox="0 0 100 70" aria-hidden="true">
@@ -222,17 +234,10 @@ export function mount(root) {
         <span class="t-title">${GAMES.mime.title}</span><span class="t-sub">Darstellen ohne Worte.</span>
       </button>
       <button class="toy ships" type="button" data-game="ships">
-        <span class="t-text"><span class="t-title">${GAMES.ships.title}</span><span class="t-sub">Versteckt Einhörner, Wolken und Katzen – und findet die des anderen.</span></span>
+        <span class="t-text"><span class="t-title">${GAMES.ships.title}</span><span class="t-sub">Versteckt Einhörner, Wolken und Katzen.</span></span>
         <span class="mini-sea" aria-hidden="true">${Array.from({ length: 24 }, (_, i) => `<i class="${[3, 4, 13].includes(i) ? 'hit' : [7, 10, 17, 20].includes(i) ? 'miss' : ''}"></i>`).join('')}</span>
       </button>
     </div>
-    <button class="toy portal" type="button" style="--i:6" data-a="adventures" aria-label="Abenteuer öffnen: Escape-Abenteuer und Krimi für zwei">
-      <span class="t-text">
-        <span class="t-title">Abenteuer</span>
-        <span class="t-sub">Escape und Krimi: zusammen statt gegeneinander, jeder am eigenen Handy.</span>
-      </span>
-      <span class="portal-door" aria-hidden="true"><span class="pd-light"></span><span class="pd-wing l"></span><span class="pd-wing r"></span></span>
-    </button>
     <section class="panel score" style="--i:7" aria-label="Duell-Bilanz" data-slot="score"></section>`;
   root.append(s);
 
@@ -387,11 +392,12 @@ export function mount(root) {
   // Einzelspiele mit Tages-Hürde: Punkte heute und die nächste Hürde
   // (w = Duell-Punkte je Hürde: am Spiel des Tages 2)
   const one = (n, w) => (w === 2 ? (n ? 'noch zwei' : 'zwei') : (n ? 'noch ein' : 'ein'));
+  // Kurz: worum es geht + die Hürde heute (dass es Duell-Punkte gibt, sagt die Überschrift der Gruppe)
   const SOLO_SUB = {
-    jump: (v, n, w) => `Allein hüpfen: Schaffst du heute ${v} m, gibt’s ${w === 2 ? (n ? 'noch zwei Punkte' : 'zwei Punkte') : (n ? 'noch einen Punkt' : 'einen Punkt')} fürs Duell.`,
-    block: (v, n, w) => `Kissen aufs Sofa: ab ${v.toLocaleString('de-DE')} Punkten ${one(n, w)} Duell-${w === 2 ? 'Punkte' : 'Punkt'}.`,
-    bells: (v, n, w) => `Oscar wirft Wolle: ab ${v.toLocaleString('de-DE')} Punkten ${one(n, w)} Duell-${w === 2 ? 'Punkte' : 'Punkt'}.`,
-    flap: (v, n, w) => `Tippen zum Flattern: ab ${v} Toren ${one(n, w)} Duell-${w === 2 ? 'Punkte' : 'Punkt'}.`,
+    jump: (v) => `Hüpf in den Himmel. Hürde heute: ${v} m.`,
+    block: (v) => `Kissen aufs Sofa. Hürde heute: ${v.toLocaleString('de-DE')} Punkte.`,
+    bells: (v) => `Oscar wirft Wolle. Hürde heute: ${v.toLocaleString('de-DE')} Punkte.`,
+    flap: (v) => `Tippen zum Flattern. Hürde heute: ${v} Tore.`,
   };
   function renderHurdles() {
     for (const [game, H] of Object.entries(HURDLES)) {
@@ -403,7 +409,8 @@ export function mount(root) {
         badge.classList.toggle('t-daily', w === 2);
         badge.innerHTML = w === 2
           ? `${icon('star')}<span>Spiel des Tages ×2${n ? ` · heute ${n * w}` : ''}</span>`
-          : `${icon('trophy')}<span>${n ? `Heute ${n} ${n === 1 ? 'Punkt' : 'Punkte'}` : 'Punkte fürs Duell'}</span>`;
+          : `${icon('trophy')}<span>Heute ${n} ${n === 1 ? 'Punkt' : 'Punkte'}</span>`;
+        badge.hidden = !n && w !== 2; // „Punkte fürs Duell“ steht schon in der Überschrift der Gruppe
       }
       if (sub && SOLO_SUB[game]) sub.textContent = SOLO_SUB[game](H.at(n), n, w);
     }
@@ -435,10 +442,24 @@ export function mount(root) {
     const recent = records().filter((r) => GAMES[r.game] && !ADVENTURES.includes(r.game) && !GAMES[r.game].solo && Date.now() - r.ts < 14 * 864e5);
     const last = recent.reduce((a, r) => (!a || r.ts > a.ts ? r : a), null);
     const t = tally();
-    s.querySelector('[data-slot="cute-new"]').hidden = !!t.games.cutepresso;
-    // „Neu“, bis das Spiel einmal gestartet wurde (gemeinsame Spiele haben keine Bilanz – darum auch Partien zählen)
+    // „Neu“ nur für wirklich neue Spiele (NEW_UNTIL) und nur, bis es einmal gestartet wurde.
+    // Solange steht das Spiel ganz oben unter „Neu dazugekommen“, danach wieder in seiner Gruppe.
     const played = new Set(allSessions().map((x) => x.meta.game));
-    s.querySelectorAll('[data-new]').forEach((b) => { b.hidden = played.has(b.dataset.new) || !!t.games[b.dataset.new]; });
+    const fresh = (g) => !played.has(g) && !t.games[g] && dayKey() <= (NEW_UNTIL[g] || '');
+    s.querySelectorAll('[data-new]').forEach((b) => { b.hidden = !fresh(b.dataset.new); });
+    toysEl.querySelector('.toy-h[data-g="neu"]')?.remove();
+    const newCards = [];
+    for (const g of Object.keys(NEW_UNTIL)) {
+      const card = toysEl.querySelector(`.toy[data-game="${g}"]:not([data-feat])`);
+      if (!card) continue;
+      if (fresh(g)) newCards.push(card);
+      else toysEl.querySelector(`[data-home="${g}"]`)?.after(card);
+    }
+    if (newCards.length) {
+      const nh = h('h2', { class: 'toy-h', 'data-g': 'neu' });
+      nh.innerHTML = '<span>Neu dazugekommen</span><small>Probiert’s aus!</small>';
+      toysEl.querySelector('.toy-h[data-g="solo"]').before(nh, ...newCards);
+    }
     if (!last || solo) return;
     const v = t.games[last.game] || { jos: 0, joh: 0 };
     const line = last.winner === 'draw' ? 'Zuletzt unentschieden – wer holt sich die Revanche?' : `${nameOf(last.winner)} hat zuletzt gewonnen – Revanche?`;
@@ -607,6 +628,10 @@ export function mount(root) {
     }
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (a === 'adventures') openDoor(e.target.closest('[data-a]'));
+    else if (a === 'jump-to') {
+      const g = e.target.closest('[data-a]').dataset.g;
+      s.querySelector(`.toy-h[data-g="${g}"]`)?.scrollIntoView({ behavior: motionOK() ? 'smooth' : 'auto', block: 'start' });
+    }
     else if (a === 'garden') { sfx.pop(); haptic(10); const c = e.target.closest('[data-a]'); anticipate(c).then(() => nav('#/garten', { origin: c, sel: '[data-a="garden"]' })); }
     else if (a === 'schrank') { sfx.pop(); haptic(10); nav('#/schrank', { origin: e.target.closest('[data-a]'), sel: '.gd-closet' }); }
     else if (a === 'tagebuch') { sfx.pop(); haptic(10); nav('#/tagebuch', { origin: e.target.closest('[data-a]'), sel: '.gd-diary' }); }

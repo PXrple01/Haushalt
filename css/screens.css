@@ -945,15 +945,11 @@ html[data-motion="reduced"] .pd-wing, html[data-motion="reduced"] .toy.portal::b
   .blt-lad { width: 54px; }
   .ttt-mini { width: 84px; height: 84px; }
 }
-/* Großer Bildschirm: eigene Reihenfolge im 6er-Raster, damit jede Reihe aufgeht
-   (Handy: Reihenfolge wie im Code, Paare nebeneinander) */
+/* Großer Bildschirm: Reihenfolge wie im Code (nach Gruppen), Breiten so, dass jede Reihe aufgeht */
 @media (min-width: 960px) {
-  .toys > .toy.cute { order: 1; } .toys > .toy.hang { order: 2; }
-  .toys > .toy.who { order: 3; } .toys > .toy.num { order: 4; } .toys > .toy.mime { order: 5; }
-  .toys > .toy.blind { order: 6; grid-column: span 4; } .toys > .toy.meld { order: 7; }
-  .toys > .toy.wave { order: 8; } .toys > .toy.ttt { order: 9; grid-column: span 4; }
-  .toys > .toy.draw { order: 10; } .toys > .toy.ships { order: 11; }
-  .toys > .toy.foto { order: 12; grid-column: 1 / -1; }
+  .toys > :is(.toy.meld, .toy.wave, .toy.who, .toy.num, .toy.draw, .toy.mime) { grid-column: span 3; }
+  .toys > :is(.toy.ttt, .toy.blind, .toy.foto, .toy.ships) { grid-column: 1 / -1; }
+}
 }
 
 /* ---------------- Lobby allein: Gegner-Karte ---------------- */
@@ -972,6 +968,9 @@ html[data-motion="reduced"] .pd-wing, html[data-motion="reduced"] .toy.portal::b
   display: inline-flex; align-items: center; gap: 8px; align-self: center;
   padding: 6px 12px; border-radius: 99px; font-weight: 800; font-size: var(--fs-s); color: var(--ink-soft);
 }
+/* „Allein gegen Oscar spielen“: ein richtiger kleiner Knopf statt eines Links */
+.rv-solo { min-height: 44px; padding: 6px 16px 6px 10px; background: var(--surface-2); border: 2px solid var(--line-strong, var(--line)); color: var(--ink); }
+.mode-box .rv-solo > span { text-decoration: none; }
 .rv-duo svg { width: 14px; height: 18px; flex: none; }
 .rv-duo svg + svg { margin-left: -8px; }
 .rv-duo span, .rv-solo span { text-decoration: underline; text-underline-offset: 3px; }
@@ -1153,3 +1152,20 @@ html[data-motion="reduced"] :is(.flt-h, .flt-w) { animation: none; }
   :where([data-theme="lila"]) .toys > .toy.flt { --tw: 6.1; }
   .toys > .toy.flt .flt-art { position: absolute; top: 10px; right: 14px; transform: scale(.6); transform-origin: top right; }
 }
+
+/* =====================================================================
+   Lobby: Gruppen-Überschriften im Raster und Sprungleiste darüber
+   ===================================================================== */
+.toy-h { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 2px; margin: 14px 2px -4px; scroll-margin-top: 16px;
+  font-family: var(--font-display); font-weight: 400; font-size: var(--fs-l); line-height: 1.15; color: var(--ink); }
+.toy-h:first-child { margin-top: 0; }
+.toy-h small { font-family: var(--font-body); font-weight: 700; font-size: var(--fs-s); line-height: 1.35; color: var(--ink-soft); }
+:where([data-theme="baby"]) .toy-h span { color: #B0246A; }
+:where([data-theme="lila"]) .toy-h span { color: #FFB3D9; text-shadow: 0 0 12px rgba(255, 111, 181, .45); }
+.toy-jump { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 2px -2px -2px; padding: 2px; }
+.toy-jump::-webkit-scrollbar { display: none; }
+.toy-jump button { flex: none; min-height: 40px; padding: 6px 16px; border-radius: 99px; font-weight: 800; font-size: var(--fs-s);
+  background: var(--surface-2); color: var(--ink); border: 2px solid var(--line); }
+.toy-jump button:active { transform: scale(.96); }
+.toy-jump button:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+@media (min-width: 960px) { .lobby > .toy-jump { display: none; } }

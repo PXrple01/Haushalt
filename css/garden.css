@@ -93,9 +93,9 @@
 @media (min-width: 960px) {
   .screen.lobby { grid-template-rows: auto auto auto auto auto auto auto 1fr; }
   .lobby > [data-slot="garden"] { grid-column: 1; grid-row: 4; }
-  .lobby > [data-slot="resume"] { grid-row: 5; }
-  .lobby > .score { grid-row: 6; }
-  .lobby > .toy.portal { grid-row: 7; }
+  .lobby > .toy.portal { grid-row: 5; } /* Abenteuer direkt unter dem Garten */
+  .lobby > [data-slot="resume"] { grid-row: 6; }
+  .lobby > .score { grid-row: 7; }
 }
 
 /* =====================================================================
