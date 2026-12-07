@@ -49,6 +49,6 @@ on('route', (hash) => {
 
 // Offline-Start (nicht auf dem lokalen Test-Server, damit Änderungen sofort sichtbar sind)
 if ('serviceWorker' in navigator && !/^(localhost|127\.)/.test(location.hostname)) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {}));
 }
 watchUpdates(); // neue Version erkennen und in einem ruhigen Moment übernehmen

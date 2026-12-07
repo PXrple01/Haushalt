@@ -1,7 +1,7 @@
 // Offline-Start für die Kicherkiste.
 // Immer zuerst aus dem Netz laden (neue Versionen kommen sofort an). Ohne Netz startet die zuletzt gespeicherte Version.
 // Die Dateiliste wird mit `node tests/update-sw.mjs` neu erzeugt (Version hochzählen bei jeder Veröffentlichung).
-const CACHE = 'kicherkiste-v28';
+const CACHE = 'kicherkiste-v29';
 const FILES = [
   "./",
   "./index.html",
@@ -205,7 +205,7 @@ const FILES = [
 ]; // AUTO
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => Promise.all(FILES.map((f) => c.add(f).catch(() => {})))));
+  e.waitUntil(caches.open(CACHE).then((c) => Promise.all(FILES.map((f) => c.add(new Request(f, { cache: 'reload' })).catch(() => {})))));
   self.skipWaiting();
 });
 
@@ -226,7 +226,8 @@ self.addEventListener('fetch', (e) => {
   const fromCache = () => caches.match(e.request, { ignoreSearch: true })
     .then((r) => r || (e.request.mode === 'navigate' ? caches.match('./index.html') : undefined));
   e.respondWith(
-    fetch(e.request)
+    // no-cache: immer beim Server nachfragen (GitHub erlaubt sonst 10 Min. alte Kopien) – unverändert kostet das fast nichts
+    fetch(e.request.mode === 'navigate' ? new Request(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }) : new Request(e.request, { cache: 'no-cache' }))
       .then((r) => {
         if (r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); return r; }
         if (r.status >= 500) return fromCache().then((x) => x || r);
