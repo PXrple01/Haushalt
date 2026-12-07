@@ -172,6 +172,17 @@ export function mount(root) {
         </span>
         <span class="blt" aria-hidden="true"><span class="blt-ball">?</span><span class="blt-lad"><i><b>7</b></i><i class="nx"></i><i><b>42</b></i><i></i><i><b>96</b></i></span></span>
       </button>
+      <button class="toy foto" type="button" data-game="foto">
+        <span class="t-text">
+          <span class="t-badge" data-new="foto">Neu</span>
+          <span class="t-title">${GAMES.foto.title}</span>
+          <span class="t-sub">${solo ? 'Jag Farben mit der Kamera – wie nah kommst du ran?' : 'Mit der Kamera auf Jagd: Blitzjagd, Farbjagd, Zoom-Rätsel und Nachstellen.'}</span>
+        </span>
+        <span class="fjt" aria-hidden="true">
+          <span class="fjt-p a"><i></i></span><span class="fjt-p b"><i></i></span>
+          <svg class="fjt-cam" viewBox="0 0 64 52"><rect class="b" x="3" y="12" width="58" height="37" rx="9"/><path class="t" d="M20 12l4-7h16l4 7"/><rect class="f" x="47" y="17" width="9" height="6" rx="2"/><circle class="l1" cx="32" cy="30" r="13"/><circle class="l2" cx="32" cy="30" r="8"/><circle class="l3" cx="28.5" cy="26.5" r="2.6"/></svg>
+        </span>
+      </button>
       <button class="toy meld" type="button" data-game="meld">
         <svg class="t-art mlt" viewBox="0 0 240 220" aria-hidden="true"><path class="l" d="${HEART.left}"/><path class="r" d="${HEART.right}"/></svg>
         <span class="t-badge" data-new="meld">Neu</span>
@@ -575,7 +586,7 @@ export function mount(root) {
       sfx.pop(); haptic(10);
       const vsCpu = solo && CPU_GAMES.includes(g.dataset.game);
       // Einzelspiele (Himmelhüpfer, Kuschelblock, Glöckchenregen, Flatterherz) brauchen nie einen Code
-      if (!vsCpu && !GAMES[g.dataset.game]?.solo && prefs.get('mode') === 'remote' && !prefs.get('code')) {
+      if (!vsCpu && !GAMES[g.dataset.game]?.solo && !(solo && g.dataset.game === 'foto') && prefs.get('mode') === 'remote' && !prefs.get('code')) {
         toast('Gebt zuerst euren gemeinsamen Code ein.', { icon: 'link' });
         s.querySelector('#kk-code')?.focus();
         return;

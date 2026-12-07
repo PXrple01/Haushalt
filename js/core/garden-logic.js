@@ -11,7 +11,7 @@ import { dayKey } from '../games/hurdle.js';
 const BIT = { jos: 1, joh: 2 };
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const HURDLE_RE = /^(jump|block|bells|flap):(jos|joh):(\d{4}-\d{2}-\d{2}):(\d{1,4})$/;
-export const GARDEN_GAMES = ['hangman', 'whoami', 'number', 'mime', 'draw', 'ships', 'escape', 'krimi', 'cutepresso', 'blind', 'meld', 'wave', 'ttt', 'jump', 'block', 'bells', 'flap', 'stars'];
+export const GARDEN_GAMES = ['hangman', 'whoami', 'number', 'mime', 'draw', 'ships', 'escape', 'krimi', 'cutepresso', 'blind', 'meld', 'wave', 'ttt', 'jump', 'block', 'bells', 'flap', 'stars', 'foto'];
 
 export const emptyGarden = () => ({ days: {}, hurdles: {} });
 export const prevDay = (day) => { const [y, m, d] = day.split('-').map(Number); return dayKey(new Date(y, m - 1, d - 1, 12)); };

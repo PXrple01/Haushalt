@@ -17,6 +17,7 @@ export const GAMES = {
   bells: { id: 'bells', title: 'Glöckchenregen', sub: 'Oscar wirft Wollknäuel durch Glöckchen – ab 20.000 Punkten gibt’s Punkte fürs Duell.', solo: true },
   flap: { id: 'flap', title: 'Flatterherz', sub: 'Tippen zum Flattern – ab 16 Toren gibt’s Punkte fürs Duell.', solo: true },
   krimi: { id: 'krimi', title: 'Krimi für zwei', sub: 'Ein blutiger Fall, zwei Handys, eine lange Nacht.', coop: true },
+  foto: { id: 'foto', title: 'Fotojagd', sub: 'Blitzjagd, Farbjagd, Zoom-Rätsel und Nachstellen – mit eurer Kamera.' },
   stars: { id: 'stars', title: 'Sterne verbinden', sub: 'Das Gute-Nacht-Spiel: Tippt abwechselnd, bis ein Sternbild leuchtet.', coop: true, night: true },
 };
 export const gameTitle = (id) => GAMES[id]?.title ?? 'Spiel';

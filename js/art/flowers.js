@@ -62,6 +62,7 @@ export const FLOWERS = {
   block: { name: 'Rose', kind: 'rose', c: '#FF5F8F', c2: '#D93A6E' },
   bells: { name: 'Glockenblume', kind: 'bell', c: '#9C8BFF', c2: '#7A66F0' },
   flap: { name: 'Sonnenblume', kind: 'sun' },
+  foto: { name: 'Gerbera', kind: 'daisy', c: '#FF8A5B', c2: '#FFD23F', n: 16, len: 9, wid: 2.4 },
   stars: { name: 'Mondblume', kind: 'star', c: '#FFF4B8', c2: '#FFD36E', n: 6, R: 13.5, r: 6 },
 };
 const FALLBACK = FLOWERS.hangman;
