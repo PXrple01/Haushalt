@@ -8,6 +8,7 @@ import { garden } from './garden.js';
 import { wardrobe } from './wardrobe.js';
 import { messages } from './chat.js';
 import { allSessions } from './sync.js';
+import { FRESH_DAY } from './fresh.js';
 import { factsOf, writeEntry, writePaper, addDays, dayKeyOf, dateLine } from './diary-logic.js';
 
 export const WRITE_HOUR = 18;
@@ -36,7 +37,8 @@ function firstDay(s) {
   for (const o of Object.values(s.own)) if (real(o?.t)) t = Math.min(t, o.t);
   let day = Number.isFinite(t) ? dayKeyOf(new Date(t)) : null;
   for (const k of Object.keys(s.days)) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && s.days[k]?.g && (!day || k < day)) day = k;
-  return day;
+  // Neustart (fresh.js): Das Tagebuch beginnt frühestens am Stichtag
+  return day && day < FRESH_DAY ? FRESH_DAY : day;
 }
 
 function welcome(day) {
@@ -72,7 +74,9 @@ export function entries(now = Date.now()) {
     const stable = addDays(newest, -2); // Ältere Tage ändern sich nicht mehr (der andere Handy hatte Zeit zum Abgleichen)
     const start = [first, addDays(newest, -(KEEP - 1))].sort()[1];
     const facts = new Map();
-    const fx = (d) => { if (!facts.has(d)) facts.set(d, factsOf(d, s)); return facts.get(d); };
+    const none = { records: [], days: {}, own: {}, chat: [], sessions: [] };
+    // Tage bis zum Neustart zählen für den Kurier als ruhig
+    const fx = (d) => { if (!facts.has(d)) facts.set(d, factsOf(d, d <= FRESH_DAY ? none : s)); return facts.get(d); };
     list = [];
     let prevQuiet = false;
     let lastFmt = '';
@@ -81,11 +85,12 @@ export function entries(now = Date.now()) {
       let e = d <= stable ? cache.e[d] : undefined;
       if (e === undefined) {
         const f = fx(d);
-        if (f.wd === 0) {
+        if (f.wd === 0 && d !== FRESH_DAY) {
           const week = [6, 5, 4, 3, 2, 1, 0].map((k) => fx(addDays(d, -k)));
           if (week.some((w) => !w.quiet)) e = writePaper(d, week);
         }
-        if (!e) e = f.quiet && prevQuiet && d !== newest ? 0 : writeEntry(f, lastFmt ? [lastFmt] : []);
+        // Am Stichtag des Neustarts steht nur Oscars Vorstellung (was vorher am Tag war, zählt nicht)
+        if (!e) e = d === FRESH_DAY || (f.quiet && prevQuiet && d !== newest) ? 0 : writeEntry(f, lastFmt ? [lastFmt] : []);
         if (d <= stable) { cache.e[d] = e; dirty = true; }
       }
       prevQuiet = e ? e.kind === 'entry' && e.mood === 'sulk' && e.fmt !== 'hallo' : true;

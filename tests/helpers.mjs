@@ -23,7 +23,7 @@ export async function openPage(browser, o = {}) {
   // Tests laufen tagsüber und ohne „Spiel des Tages“ (sonst hinge das Ergebnis von Uhrzeit und Datum ab) –
   // außer der Test setzt night= oder daily= selbst
   const q = o.query || '';
-  const qs = [o.ns ? `ns=${o.ns}` : '', q, /(^|&)night=/.test(q) ? '' : 'night=0', /(^|&)daily=/.test(q) ? '' : 'daily=none'].filter(Boolean).join('&');
+  const qs = [o.ns ? `ns=${o.ns}` : '', q, /(^|&)night=/.test(q) ? '' : 'night=0', /(^|&)daily=/.test(q) ? '' : 'daily=none', /(^|&)fresh=/.test(q) ? '' : 'fresh=0'].filter(Boolean).join('&');
   const ns = qs ? '?' + qs : '';
   const prefix = 'kk' + (o.ns ? '-' + o.ns : '') + ':';
   await page.addInitScript(([prefix, store]) => {

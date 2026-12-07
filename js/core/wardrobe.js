@@ -10,8 +10,9 @@ import { garden, giftPoints } from './garden.js';
 import { wornGifts, flowerDays } from './garden-logic.js';
 import { dayKey } from '../games/hurdle.js';
 import { reduce as starsReduce, CIDS } from '../games/stars/logic.js';
+import { FRESH_T, FRESH_DAY, freshDays, freshHurdles } from './fresh.js';
 import {
-  ITEM, SECRET, SHINY_CHANCE, emptyWard, validWard, mergeWard, fitIds, initWard, newMilestones, secretsMet, recordFacts,
+  ITEM, SECRET, SHINY_CHANCE, emptyWard, validWard, wardSince, mergeWard, fitIds, initWard, newMilestones, secretsMet, recordFacts,
   streakOf, flameTier, coinsEarned, spent, shopFor, rollDrop, pigeonChance, PIGEON, setOf, SLOT_IDS,
 } from './wardrobe-logic.js';
 
@@ -40,7 +41,19 @@ if (!W) {
   L.pend.push({ id: 'herz', src: 'start', t: Date.now() });
   set('wardrobe', W);
   set('wardLocal', L);
+  set('wardFresh', FRESH_T);
 }
+// Neustart (fresh.js): einmal alles vor dem Stichtag wegräumen – nur das Halbe Herz bleibt
+if (get('wardFresh', 0) !== FRESH_T) {
+  W = { ...emptyWard(), ...wardSince(W, FRESH_T, FRESH_DAY) };
+  if (!W.own.herz) W.own.herz = { t: 1, src: 'start' };
+  if (!W.fit.hals) W.fit.hals = { id: 'herz', t: FRESH_T || 1 };
+  L = { ...L, pend: [], pokes: 0, cst: [], seen: [] };
+  set('wardrobe', W);
+  set('wardLocal', L);
+  set('wardFresh', FRESH_T);
+}
+const freshG = () => { const g = garden(); return { days: freshDays(g.days), hurdles: freshHurdles(g.hurdles) }; };
 
 let shareT = 0;
 function share() {
@@ -75,12 +88,12 @@ function checkNow() {
   for (const id of newMilestones(W, giftPoints())) if (grant(id, 'ms')) ch = true;
   const p = me.get();
   if (PIDS.includes(p)) {
-    const recs = (get('stats', []) || []).filter((r) => r && (r.mode !== 'solo' || r.winner === p));
+    const recs = (get('stats', []) || []).filter((r) => r && r.ts >= FRESH_T && (r.mode !== 'solo' || r.winner === p));
     const c = {
       ...recordFacts(recs, p),
       pokes: L.pokes,
-      chat: messages().length,
-      flowers: flowerDays(garden().days).length,
+      chat: messages().filter((m) => m && m.t >= FRESH_T).length,
+      flowers: flowerDays(freshG().days).length,
       stars: L.cst.length,
     };
     for (const id of secretsMet(c)) if (grant(id, 'secret', {})) ch = true;
@@ -92,7 +105,7 @@ function checkNow() {
 function scanStars() {
   let ch = false;
   for (const s of allSessions()) {
-    if (s?.meta?.game !== 'stars') continue;
+    if (s?.meta?.game !== 'stars' || !(s.meta.created >= FRESH_T)) continue;
     const st = starsReduce(s.meta, s.evs || []);
     if (st.phase === 'end' && !st.aborted && !L.cst.includes(st.c)) { L.cst.push(st.c); ch = true; }
   }
@@ -127,8 +140,9 @@ onMsg('wardrobe', (m) => {
   // Fehlt dem anderen Handy etwas, das wir haben? Dann schicken wir unseren Stand zurück.
   // So werden beide gleich, auch wenn eine Nachricht kam, bevor dieser Teil der App geladen war.
   const theirs = emptyWard();
-  mergeWard(theirs, m.d);
-  const { ch, added } = mergeWard(W, m.d);
+  mergeWard(theirs, wardSince(m.d, FRESH_T, FRESH_DAY));
+  const d = wardSince(m.d, FRESH_T, FRESH_DAY); // Altes vom anderen Handy (vor dem Neustart) nicht übernehmen
+  const { ch, added } = mergeWard(W, d);
   if (mergeWard(theirs, W).ch) share();
   if (!ch) return;
   for (const a of added) addPend({ ...a, by: a.by || (PIDS.includes(m.from) ? m.from : undefined) });
@@ -155,8 +169,8 @@ check();
 export const wardrobe = () => W;
 export const owned = (id) => !!W.own[id];
 export const isShiny = (id) => !!W.own[id]?.s;
-export const streak = () => streakOf(garden().days, today());
-export const coins = () => coinsEarned(garden(), W.bonus) - spent(W.buy);
+export const streak = () => streakOf(freshG().days, today());
+export const coins = () => coinsEarned(freshG(), W.bonus) - spent(W.buy);
 export const shop = () => shopFor(today(), W.own);
 export const worn = () => fitIds(W);
 export const wornIn = (slot) => { const id = W.fit[slot]?.id; return id && W.own[id] ? id : null; };

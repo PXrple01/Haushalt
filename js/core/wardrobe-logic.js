@@ -276,6 +276,16 @@ export function rollDrop(rnd, owned = {}, streak = 0, now = new Date()) {
 const PIDS = ['jos', 'joh'];
 const SRC = ['ms', 'drop', 'shop', 'secret', 'start'];
 export const emptyWard = () => ({ own: {}, fit: {}, buy: {}, bonus: {} });
+// Nur was ab t0 (Zeit) bzw. day0 (Tag) dazukam – für den Neustart des Schranks. Das Halbe Herz bleibt immer.
+export function wardSince(W, t0, day0) {
+  const pick = (o, ok) => Object.fromEntries(Object.entries(o || {}).filter(([k, v]) => ok(k, v)));
+  return {
+    own: pick(W?.own, (id, o) => id === 'herz' || (o && o.t >= t0)),
+    fit: pick(W?.fit, (slot, f) => f && (f.t >= t0 || f.id === 'herz')),
+    buy: pick(W?.buy, (id, b) => b && b.t >= t0),
+    bonus: pick(W?.bonus, (k) => { const m = /^dup-(\d{4}-\d{2}-\d{2})-/.exec(k); return !m || m[1] >= day0; }),
+  };
+}
 export function validWard(w) {
   return w && typeof w === 'object' && w.own && w.fit && w.buy && w.bonus ? w : null;
 }

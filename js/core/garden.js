@@ -1,6 +1,7 @@
 // Euer Garten und Oscars Laune im Browser: sammelt aus Bilanz und Partien, speichert („garden“) und gleicht
 // mit dem anderen Handy ab (Partien nebeneinander oder gegen Oscar/Kiki entstehen ja nur auf einem Handy).
 // Die eigentliche Logik steht in garden-logic.js (ohne Browser testbar).
+import { freshHurdles } from './fresh.js';
 import { get, set, on, emit } from './store.js';
 import { send, onMsg } from './net.js';
 import { allSessions } from './sync.js';
@@ -53,7 +54,7 @@ on('net-online', share);
 refresh(true);
 
 export const garden = () => g;
-export const giftPoints = () => hurdleCount(g.hurdles);
+export const giftPoints = () => hurdleCount(freshHurdles(g.hurdles)); // Meilensteine zählen ab dem Neustart (fresh.js)
 export const worn = () => wornGifts(giftPoints());
 export const lastChat = () => messages().reduce((a, m) => Math.max(a, m.t || 0), 0);
 export const oscarMood = (now = Date.now()) => moodOf(g.days, now, lastChat());
