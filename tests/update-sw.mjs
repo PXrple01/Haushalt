@@ -20,6 +20,9 @@ let sw = readFileSync('sw.js', 'utf8');
 sw = sw.replace(/const FILES = .*?; \/\/ AUTO/s, `const FILES = ${JSON.stringify(files, null, 2)}; // AUTO`);
 if (process.argv.includes('--bump')) sw = sw.replace(/kicherkiste-v(\d+)/, (_, n) => `kicherkiste-v${+n + 1}`);
 writeFileSync('sw.js', sw);
+const build = +sw.match(/kicherkiste-v(\d+)/)[1];
+const vf = readFileSync('js/version.js', 'utf8');
+writeFileSync('js/version.js', vf.replace(/BUILD = \d+/, `BUILD = ${build}`));
 console.log(files.length, 'Dateien eingetragen;', sw.match(/kicherkiste-v\d+/)[0]);
 
 // ---------- Modulepreload ----------

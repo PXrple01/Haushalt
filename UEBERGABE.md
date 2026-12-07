@@ -13,7 +13,7 @@ Stand: 07.12.2026, Version 4.3: **Oscars Kleiderschrank** (92 Teile, Brieftaube,
 - Arbeiten auf einem `claude/…`-Branch; veröffentlichen mit `git push origin HEAD:main` (nach Freigabe durch den Nutzer).
 - Alte Branches `haushaltsbuch` und `julipod` sind Altlasten (Nutzer wollte sie löschen; Claude darf das per Proxy nicht).
 - Commit-Nachrichten auf Deutsch, mit den Attribution-Zeilen aus dem System-Hinweis. Keine Modellnamen in Commits/Code.
-- Vor jeder Veröffentlichung: `node tests/update-sw.mjs --bump` (Dateiliste + Cache-Version in `sw.js`).
+- Vor jeder Veröffentlichung: `node tests/update-sw.mjs --bump` (Dateiliste + Cache-Version in `sw.js` und `js/version.js`, die Version steht unten in den Einstellungen).
 
 ## 3. Aufbau
 - Kein Build-Schritt. ES-Module, `index.html` lädt `js/main.js`.

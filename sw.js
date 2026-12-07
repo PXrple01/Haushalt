@@ -1,7 +1,7 @@
 // Offline-Start für die Kicherkiste.
 // Immer zuerst aus dem Netz laden (neue Versionen kommen sofort an). Ohne Netz startet die zuletzt gespeicherte Version.
 // Die Dateiliste wird mit `node tests/update-sw.mjs` neu erzeugt (Version hochzählen bei jeder Veröffentlichung).
-const CACHE = 'kicherkiste-v26';
+const CACHE = 'kicherkiste-v27';
 const FILES = [
   "./",
   "./index.html",
@@ -191,6 +191,7 @@ const FILES = [
   "./js/screens/setup.js",
   "./js/screens/tagebuch.js",
   "./js/screens/wer.js",
+  "./js/version.js",
   "./assets/fonts/anton.woff2",
   "./assets/fonts/caveat.woff2",
   "./assets/fonts/mochiy-pop-one.woff2",

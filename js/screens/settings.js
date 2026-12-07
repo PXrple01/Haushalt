@@ -10,6 +10,7 @@ import { sheet, segmented, toast, confirmBox } from '../core/ui.js';
 import { sfx } from '../core/sound.js';
 import { nav } from '../core/router.js';
 import { resetStats } from '../core/stats.js';
+import { VERSION, BUILD } from '../version.js';
 
 export function openSettings() {
   const p = me.get();
@@ -37,7 +38,7 @@ export function openSettings() {
       <button class="btn block" type="button" data-a="who">${icon('users')}<span>Person wechseln</span></button>
       <button class="btn quiet block" type="button" data-a="reset">${icon('trash')}<span>Duell-Bilanz zurücksetzen</span></button>
     </div>
-    <p class="ver">Kicherkiste 4.1 – gemacht für ${esc(nameOf('jos'))} und ${esc(nameOf('joh'))}</p>`;
+    <p class="ver">Kicherkiste ${VERSION} (Version ${BUILD}) – gemacht für ${esc(nameOf('jos'))} und ${esc(nameOf('joh'))}</p>`;
   body.querySelector('[data-slot="code"]').value = prefs.get('code') || '';
 
   const themeSeg = segmented({
