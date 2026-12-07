@@ -110,6 +110,7 @@ check(fl.gap >= 4 && fl.gap <= 14 && fl.dy <= 2, `B: im Flatterherz neben „Pau
 await a.click('.chat-fab'); await a.waitForTimeout(300);
 await a.fill('.kc-in', 'flieg schön 💗'); await a.keyboard.press('Enter');
 check(await until(async () => (await badge(b)) === '2' && await visible(b, '.chat-peek')), `B: im Spiel rote Zahl (2, eine war noch ungelesen) + Vorschau (${await badge(b)})`);
+await b.waitForTimeout(500); // Einblend-Animation der Vorschau abwarten (sonst misst man sie mitten im Sprung)
 const pk = await b.evaluate(() => { const f = document.querySelector('.chat-fab').getBoundingClientRect(); const k = document.querySelector('.chat-peek').getBoundingClientRect(); return { below: Math.round(k.top - f.bottom), inside: k.left >= 0 && k.right <= innerWidth }; });
 check(pk.below >= 4 && pk.inside, `B: Vorschau erscheint unter dem angedockten Bläschen ${JSON.stringify(pk)}`);
 await shot(b, '6a-angedockt');
