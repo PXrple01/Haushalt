@@ -26,11 +26,14 @@ export function newestDay(now = Date.now()) {
 const src = () => ({ records: records(), days: garden().days || {}, own: wardrobe().own || {}, chat: messages(), sessions: allSessions() });
 
 // Erster Tag mit irgendwelchen Daten (vorher gibt es nichts zu erzählen)
+// (Zeiten vor 2024 zählen nicht: Oscars Startgeschenk im Schrank hat zum Beispiel die Zeit 1)
+const SINCE = Date.UTC(2024, 0, 1);
+const real = (t) => Number.isFinite(t) && t >= SINCE;
 function firstDay(s) {
   let t = Infinity;
-  for (const r of s.records) if (Number.isFinite(r?.ts)) t = Math.min(t, r.ts);
-  for (const m of s.chat) if (Number.isFinite(m?.t)) t = Math.min(t, m.t);
-  for (const o of Object.values(s.own)) if (Number.isFinite(o?.t)) t = Math.min(t, o.t);
+  for (const r of s.records) if (real(r?.ts)) t = Math.min(t, r.ts);
+  for (const m of s.chat) if (real(m?.t)) t = Math.min(t, m.t);
+  for (const o of Object.values(s.own)) if (real(o?.t)) t = Math.min(t, o.t);
   let day = Number.isFinite(t) ? dayKeyOf(new Date(t)) : null;
   for (const k of Object.keys(s.days)) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && s.days[k]?.g && (!day || k < day)) day = k;
   return day;

@@ -152,12 +152,15 @@ export function pigeonFly(target, onLand) {
     { transform: `translate(${-120}px, ${ty - 160}px) rotate(-10deg)` },
   ], { duration: 2600, easing: 'cubic-bezier(.3,.1,.3,1)' });
   setTimeout(() => {
+    // Schon zu einer anderen Seite gewechselt? Dann fliegt die Taube still weg (das Paket bleibt in der Lobby)
+    if (!target.isConnected) { a.cancel(); bird.remove(); return; }
     bird.classList.add('drop');
     sfx.pop(); haptic(10);
     burst(r.left + r.width / 2, r.top + r.height / 2, { count: 14, speed: [80, 220], shapes: ['sparkle', 'star'] });
     onLand?.();
   }, 1950);
   a.onfinish = () => bird.remove();
+  addEventListener('hashchange', () => { a.cancel(); bird.remove(); }, { once: true });
 }
 const PIGEON_SVG = `<svg viewBox="0 0 72 72" width="72" height="72">
   <g class="pg-pack"><path d="M33 52 V60" stroke="#8B7FA8" stroke-width="1.6"/><rect x="25" y="58" width="16" height="13" rx="2.5" fill="#FF8CC6" stroke="#D94F92" stroke-width="1.6"/><path d="M33 58 V71 M25 64 H41" stroke="#FFE27A" stroke-width="2.4"/></g>

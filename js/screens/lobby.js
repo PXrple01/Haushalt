@@ -518,19 +518,28 @@ export function mount(root) {
         <span class="gd-oscar" aria-hidden="true">${mascot('kuro', mood === 'happy' ? 'idle' : mood, 'gd-masc', { look: look() })}</span>
         ${mood === 'sulk' ? '<span class="gd-hmpf" aria-hidden="true">Hmpf. 😾</span>' : ''}
       </button>
-      ${pk ? `<button class="gd-closet pkg" type="button" data-a="pkg"><span aria-hidden="true">📦</span> ${pk} ${pk === 1 ? 'Paket' : 'Pakete'}</button>`
-    : '<button class="gd-closet" type="button" data-a="schrank" aria-label="Oscars Schrank öffnen"><span aria-hidden="true">🧥</span> Schrank</button>'}`;
+      <span class="gd-pills">
+        ${pk ? `<button class="gd-closet pkg" type="button" data-a="pkg"><span aria-hidden="true">📦</span> ${pk} ${pk === 1 ? 'Paket' : 'Pakete'}</button>`
+    : '<button class="gd-closet" type="button" data-a="schrank" aria-label="Oscars Schrank öffnen"><span aria-hidden="true">🧥</span> Schrank</button>'}
+        <button class="gd-closet gd-diary${diaryNew ? ' new' : ''}" type="button" data-a="tagebuch" aria-label="Oscars Tagebuch öffnen${diaryNew ? ' – neuer Eintrag' : ''}"><span aria-hidden="true">📔</span> Tagebuch</button>
+      </span>`;
     // Neues Paket? Dann bringt es die Brieftaube (einmal je Paket)
     const due = pigeonDue();
     if (due && !pigeonT) pigeonT = setTimeout(() => {
       pigeonT = 0;
-      const pill = gardenEl.querySelector('.gd-closet');
+      const pill = gardenEl.querySelector('.gd-closet:not(.gd-diary)');
       if (!pill || !s.isConnected || document.hidden) return;
       pigeonShown(due);
       pigeonFly(pill, () => pill.classList.add('land'));
     }, 900);
   }
   let pigeonT = 0;
+  // Tagebuch: roter Punkt, wenn Oscar etwas Neues geschrieben hat (Modul lädt erst nach dem Anzeigen der Lobby)
+  let diaryNew = false;
+  const checkDiary = () => import('../core/diary.js').then((D) => {
+    const n = D.unread();
+    if (n !== diaryNew && s.isConnected) { diaryNew = n; renderGarden(); }
+  }).catch(() => {});
   function refreshHello() {
     const key = `${mk}|${helloBase()}|${mk === 'kuro' ? lookKey() : ''}`;
     if (masc.dataset.key === key) return;
@@ -547,6 +556,7 @@ export function mount(root) {
   renderDaily();
   renderNight();
   renderGarden();
+  setTimeout(checkDiary, 700);
   renderResume();
 
   // ---------- Aktionen ----------
@@ -599,6 +609,7 @@ export function mount(root) {
     if (a === 'adventures') openDoor(e.target.closest('[data-a]'));
     else if (a === 'garden') { sfx.pop(); haptic(10); const c = e.target.closest('[data-a]'); anticipate(c).then(() => nav('#/garten', { origin: c, sel: '[data-a="garden"]' })); }
     else if (a === 'schrank') { sfx.pop(); haptic(10); nav('#/schrank', { origin: e.target.closest('[data-a]'), sel: '.gd-closet' }); }
+    else if (a === 'tagebuch') { sfx.pop(); haptic(10); nav('#/tagebuch', { origin: e.target.closest('[data-a]'), sel: '.gd-diary' }); }
     else if (a === 'pkg') { sfx.pop(); haptic(10); unbox(null, () => { renderGarden(); refreshHello(); }); }
     else if (a === 'score') showScore();
     else if (a === 'soloscore') showSoloScore();
@@ -642,7 +653,8 @@ export function mount(root) {
   const offs = [
     on('net', renderLink),
     on('theme', swapMascot),
-    on('stats', () => { renderScore(); renderFeat(); renderHurdles(); renderDaily(); }),
+    on('stats', () => { renderScore(); renderFeat(); renderHurdles(); renderDaily(); checkDiary(); }),
+    on('diary', checkDiary),
     on('session', renderResume),
     on('soloStats', renderRivalScore),
     on('garden', () => { renderGarden(); refreshHello(); }),
@@ -657,6 +669,6 @@ export function mount(root) {
     }),
   ];
   // Laune und Spiel des Tages ändern sich auch ohne Ereignis (Mitternacht, 48 Stunden ohne Spiel)
-  const tick = setInterval(() => { renderGarden(); refreshHello(); renderDaily(); renderHurdles(); }, 5 * 60e3);
+  const tick = setInterval(() => { renderGarden(); refreshHello(); renderDaily(); renderHurdles(); checkDiary(); }, 5 * 60e3);
   return () => { offs.forEach((f) => f()); clearTimeout(bubbleT); clearTimeout(rvBubbleT); clearInterval(tick); clearTimeout(pigeonT); };
 }

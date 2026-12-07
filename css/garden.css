@@ -15,7 +15,8 @@
   display: block; width: 100%; min-height: 178px; padding: 16px 18px 78px; overflow: hidden; isolation: isolate;
   --tfs: clamp(1.35rem, 6vw, 1.75rem); --tw: 4.6;
 }
-.gd-text { display: block; position: relative; z-index: 2; padding-right: 92px; }
+.gd-text { display: block; position: relative; z-index: 2; padding-right: 100px; }
+.toy.garden-t .gd-text .t-sub { display: block; padding-right: 18px; } /* zweiter Knopf (Tagebuch) ist etwas breiter */
 .toy.garden-t .t-sub { font-size: var(--fs-s); margin-top: 6px; }
 .gd-count { display: inline-block; margin-top: 8px; padding: 3px 10px; border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: 800; }
 .gd-bed { position: absolute; left: 0; right: 0; bottom: 0; height: 52px; z-index: 0; }

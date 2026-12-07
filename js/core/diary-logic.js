@@ -718,7 +718,7 @@ export function writePaper(day, week) {
       : sum.n ? R.pick([`GLEICHSTAND ${sum.jos}:${sum.joh}! KATER RATLOS`, 'UNENTSCHIEDEN! DAS SOFA BLEIBT NEUTRAL']) : R.pick(['WOCHE OHNE SPIELE – ABER MIT LIEBE', 'KATER MELDET: ALLES RUHIG, NAPF LEER']);
   const lead1 = [];
   if (sum.n) lead1.push(`Diese Woche wurden ${partien(sum.n)} gespielt${top ? `, am liebsten „${title(top)}“` : ''}.`);
-  if (best) lead1.push(`Der wildeste Tag war der ${T.WEEKDAYS[best.wd]} mit ${partien(best.n)}.`);
+  if (best && best.n >= 2) lead1.push(`Der wildeste Tag war der ${T.WEEKDAYS[best.wd]} mit ${num(best.n)} Partien.`);
   if (sum.both) lead1.push(`${sum.both === 1 ? 'An einem Tag' : `An ${num(sum.both)} Tagen`} wart ihr beide da. Der Kater bestätigt: Das ist gut so.`);
   if (sum.flowers) lead1.push(sum.flowers === 1 ? 'Im Garten ist eine neue Blume gewachsen.' : `Im Garten sind ${num(sum.flowers)} neue Blumen gewachsen.`);
   if (!lead1.length) lead1.push('Es war eine ruhige Woche. Unser Reporter hat sie größtenteils verschlafen und bittet um Verständnis.');
