@@ -12,6 +12,7 @@ import './core/garden.js';
 import { connect } from './core/net.js';
 import { mountChat } from './core/chat-ui.js';
 import { latestNews } from './data/news.js';
+import { watchUpdates, takeReturnHash } from './core/update.js';
 
 setNicks(prefs.get('nicks'));
 on('prefs', ({ k, v }) => { if (k === 'nicks') setNicks(v); });
@@ -21,8 +22,11 @@ setTheme(themeForMe());
 unlockAudio();
 
 // Jeder Start beginnt mit „Wer spielt?“ – außer man lädt mitten in einer laufenden Partie neu.
+// (Hat die App sich gerade selbst neu geladen – neue Version –, geht es dorthin zurück, wo man war.)
 const startHash = location.hash;
-if (!(me.get() && /^#\/spiel\//.test(startHash)) && startHash !== '#/dev') history.replaceState(null, '', '#/wer');
+const back = me.get() ? takeReturnHash() : null;
+if (back) history.replaceState(null, '', back);
+else if (!(me.get() && /^#\/spiel\//.test(startHash)) && startHash !== '#/dev') history.replaceState(null, '', '#/wer');
 startRouter(document.getElementById('app'));
 connect(); // Weit weg: Verbindung sofort aufbauen (auch beim Neuladen mitten in einer Partie)
 mountChat(); // Chat-Bläschen (nur bei „Weit weg“ mit Code sichtbar)
@@ -46,3 +50,4 @@ on('route', (hash) => {
 if ('serviceWorker' in navigator && !/^(localhost|127\.)/.test(location.hostname)) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
+watchUpdates(); // neue Version erkennen und in einem ruhigen Moment übernehmen

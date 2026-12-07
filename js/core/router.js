@@ -10,6 +10,7 @@
 import { me, emit } from './store.js';
 import { motionOK } from './theme.js';
 import { clearOverlays } from './ui.js';
+import { reloadIfStale, recoverFrom } from './update.js';
 
 const ROUTES = [
   { re: /^#\/wer$/, load: () => import('../screens/wer.js') },
@@ -69,11 +70,14 @@ async function render(o = {}) {
     route = ROUTES[0];
   }
   const params = hash.match(route.re).slice(1);
+  // Neue Version da und gerade ein ruhiger Moment (z. B. zurück in die Lobby)? Dann jetzt sauber neu laden
+  if (reloadIfStale(hash)) return;
   let mod;
   try {
     mod = await route.load();
   } catch (e) {
     console.error(e);
+    if (recoverFrom(e)) return;
     app.innerHTML = '<div class="screen center"><p class="panel">Das hat nicht geklappt. Bitte die Seite neu laden.</p></div>';
     return;
   }
@@ -91,7 +95,7 @@ async function render(o = {}) {
     clearOverlays();
     app.replaceChildren();
     let res = null;
-    try { res = await mod.mount(app, ...params); } catch (e) { console.error(e); }
+    try { res = await mod.mount(app, ...params); } catch (e) { console.error(e); recoverFrom(e); }
     current = typeof res === 'function' ? res : null;
     window.scrollTo(0, restore);
     // Tastatur und Screenreader: der angetippte Knopf ist weg – Fokus an den Anfang der neuen Seite
