@@ -82,7 +82,7 @@ const before = (await stats(b, 'block')).length;
 await b.waitForTimeout(500);
 check((await stats(b, 'block')).length === before, 'Kein Punkt doppelt');
 await b.waitForTimeout(300);
-check(/Punkte fürs Duell/.test(await txt(b, '.toy.kub [data-slot="badge-block"]')), 'B: eigene Kuschelblock-Karte ohne Punkte von A');
+check(!(await txt(b, '.toy.kub [data-slot="badge-block"]')).trim(), 'B: eigene Kuschelblock-Karte ohne Punkte von A');
 const pill = await b.textContent('.score-pill').catch(() => '');
 check(/\d/.test(pill || ''), `B: Bilanz-Knopf zeigt die Punkte (${(pill || '').replace(/\s+/g, ' ').trim()})`);
 

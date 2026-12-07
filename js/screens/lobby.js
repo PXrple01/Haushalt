@@ -409,7 +409,7 @@ export function mount(root) {
         badge.classList.toggle('t-daily', w === 2);
         badge.innerHTML = w === 2
           ? `${icon('star')}<span>Spiel des Tages ×2${n ? ` · heute ${n * w}` : ''}</span>`
-          : `${icon('trophy')}<span>Heute ${n} ${n === 1 ? 'Punkt' : 'Punkte'}</span>`;
+          : n ? `${icon('trophy')}<span>Heute ${n} ${n === 1 ? 'Punkt' : 'Punkte'}</span>` : '';
         badge.hidden = !n && w !== 2; // „Punkte fürs Duell“ steht schon in der Überschrift der Gruppe
       }
       if (sub && SOLO_SUB[game]) sub.textContent = SOLO_SUB[game](H.at(n), n, w);

@@ -14,7 +14,7 @@ const fails = [];
 const check = (ok, text) => { console.log(`${ok ? '✓' : '✗'} ${text}`); if (!ok) fails.push(text); };
 await pickWho(a, 'jos'); await pickWho(b, 'joh'); await a.waitForTimeout(2200);
 const card = (await a.textContent('.toy.jump')).replace(/\s+/g, ' ');
-check(/Punkte fürs Duell/.test(card) && /100 m/.test(card), `Lobby-Karte: „${card.trim().slice(0, 90)}“`);
+check(/Hürde heute: 100 m/.test(card) && !/Heute \d/.test(card), `Lobby-Karte: „${card.trim().slice(0, 90)}“`);
 await a.click('.toy.jump'); await a.waitForTimeout(1200);
 check((await a.textContent('.jp-t-next')).includes('100 m'), 'Startbildschirm: nächste Hürde 100 m');
 await shot(a, '1-start');

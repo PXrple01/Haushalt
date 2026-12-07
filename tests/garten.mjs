@@ -76,7 +76,7 @@ const toLobby = async (page) => { await page.evaluate(() => { location.hash = '#
   const { page } = await openPage(browser, { query: 'daily=block', store: { me: 'jos', prefs: { mode: 'couch' } } });
   await toLobby(page);
   check((await text(page, '[data-slot="badge-block"]')).includes('Spiel des Tages ×2'), 'Kuschelblock: ' + await text(page, '[data-slot="badge-block"]'));
-  check((await text(page, '[data-slot="sub-block"]')).includes('zwei Duell-Punkte'), 'Kuschelblock: ' + await text(page, '[data-slot="sub-block"]'));
+  check((await text(page, '[data-slot="sub-block"]')).includes('Hürde heute'), 'Kuschelblock: ' + await text(page, '[data-slot="sub-block"]'));
   await page.close();
 }
 
