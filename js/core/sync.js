@@ -4,7 +4,7 @@
 import { get, set, emit, on, me } from './store.js';
 import { uid } from './util.js';
 import { send, onMsg } from './net.js';
-import { mergeRecords, statsPayload } from './stats.js';
+import { mergeRecords, statsPayload, diffMonths, monthMessages, mergeMonth } from './stats.js';
 import { isSolo, CPU_GAMES, rival, cpuLevel } from './solo.js';
 
 const KEY = 'sessions';
@@ -105,13 +105,19 @@ function hello(reply = false) {
 
 // Bilanz-Einträge, die nur auf einem Handy entstehen (Himmelhüpfer-Hürden), sofort zum anderen schicken
 export function shareStats() { send('stats', statsPayload()); }
-onMsg('stats', (m) => { const d = m.d || {}; mergeRecords(d.records || [], d.resetAt || 0); });
+onMsg('stats', (m) => { const d = m.d || {}; mergeRecords(d.records || [], d.resetAt || 0); sendMonths(d.dig); });
+// Bilanz vollständig abgleichen: Monate, deren Prüfsumme beim anderen Handy anders ist, ganz schicken
+// (der andere tut dasselbe → danach haben beide die Vereinigung; ältere Versionen schicken keine Prüfsumme)
+function sendMonths(dig) {
+  for (const m of diffMonths(dig)) for (const d of monthMessages(m)) send('statsMonth', d);
+}
+onMsg('statsMonth', (m) => mergeMonth(m.d));
 
 onMsg('ev', (m) => merge(m.d?.meta, m.d?.evs));
 onMsg('sync', (m) => merge(m.d?.meta, m.d?.evs));
 onMsg('hello', (m) => {
   const d = m.d || {};
-  if (d.stats) mergeRecords(d.stats.records || [], d.stats.resetAt || 0);
+  if (d.stats) { mergeRecords(d.stats.records || [], d.stats.resetAt || 0); sendMonths(d.stats.dig); }
   const theirs = d.s || {};
   for (const x of recentRemote()) {
     if ((theirs[x.meta.id] ?? -1) >= x.evs.length) continue;
