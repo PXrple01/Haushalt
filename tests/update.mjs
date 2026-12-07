@@ -51,8 +51,18 @@ const hide = (page, v) => page.evaluate((v) => {
   await stale(page); await hide(page, true); await page.waitForTimeout(500);
   check(await kept(page), 'Beim Tippen: kein Neuladen');
   await page.evaluate(() => document.getElementById('__t').remove());
-  await hide(page, false); await hide(page, true); await page.waitForTimeout(2000);
-  check(!(await kept(page)) && await page.evaluate(() => location.hash) === '#/lobby', 'App im Hintergrund in der Lobby: neu geladen, wieder Lobby');
+  await hide(page, false).catch(() => {}); await page.waitForTimeout(2000);
+  check(!(await kept(page)) && await page.evaluate(() => location.hash) === '#/lobby', 'Fertig getippt, zurück in der App: neu geladen, wieder Lobby');
+  await page.close();
+}
+
+// ---------- Offene Lobby (sichtbar): neue Version wird nach kurzer Zeit von selbst übernommen ----------
+{
+  const { page } = await openPage(browser, { store: { me: 'jos', prefs: { mode: 'couch' } } });
+  await pickWho(page, 'jos'); await page.waitForTimeout(1500);
+  await mark(page);
+  await stale(page).catch(() => {}); await page.waitForTimeout(3000);
+  check(!(await kept(page)) && await page.evaluate(() => location.hash) === '#/lobby', 'Offene Lobby: von selbst neu geladen, wieder Lobby');
   await page.close();
 }
 

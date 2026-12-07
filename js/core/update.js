@@ -4,7 +4,7 @@
 // zusammen, startet ein Spiel nicht.
 // Lösung:
 // 1. Neue Version erkennen: Der Service Worker übernimmt die Seite („controllerchange“). Damit das auch bei lange
-//    offener App passiert, wird beim Zurückkommen in die App nach einer neuen Version gefragt (höchstens alle 10 Min.).
+//    offener App passiert, wird beim Zurückkommen in die App nach einer neuen Version gefragt, außerdem beim Start und alle 5 Minuten (höchstens einmal pro Minute).
 // 2. In einem ruhigen Moment neu laden: Lobby, Garten, Abenteuer-Auswahl – nie mitten im Spiel, nie beim Tippen,
 //    nicht bei offenen Dialogen. Am liebsten, während die App im Hintergrund ist (dann sieht man es gar nicht).
 //    Danach geht es direkt wieder dorthin, wo man war (nicht zurück zu „Wer spielt?“).
@@ -15,7 +15,8 @@ const SAFE = /^(#\/(lobby|garten|schrank|tagebuch|abenteuer|wer)?)?$/;
 const MODULE_ERR = /does not provide an export named|import not found|Importing binding name|Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i;
 
 let stale = false;
-let lastCheck = Date.now();
+let lastCheck = 0;
+const EVERY = 60e3; // höchstens einmal pro Minute nachfragen
 
 const ss = {
   get: (k) => { try { return sessionStorage.getItem(k); } catch { return null; } },
@@ -47,7 +48,9 @@ export function reloadIfStale(target = location.hash) {
 
 export function markStale() {
   stale = true;
+  // Im Hintergrund sofort, sonst kurz warten (die neue Version speichert sich noch) und auf ruhiger Seite neu laden
   if (document.visibilityState === 'hidden') reloadIfStale();
+  else setTimeout(() => reloadIfStale(), 1500);
 }
 
 // Teil der App ließ sich nicht laden → einmal neu laden (nie in einer Schleife)
@@ -69,7 +72,8 @@ export function takeReturnHash() {
 
 // Nach einer neuen Version fragen (die App selbst lädt keine Seite neu – der Browser fragt sonst nur beim Öffnen)
 function checkForUpdate() {
-  if (!('serviceWorker' in navigator) || Date.now() - lastCheck < 10 * 60e3) return;
+  if (stale) { reloadIfStale(); return; }
+  if (!('serviceWorker' in navigator) || Date.now() - lastCheck < EVERY) return;
   lastCheck = Date.now();
   navigator.serviceWorker.getRegistration().then((r) => r?.update()).catch(() => {});
 }
@@ -87,6 +91,11 @@ export function watchUpdates() {
     if (document.visibilityState === 'hidden') reloadIfStale();
     else checkForUpdate();
   });
+  // Gleich beim Start und dann alle 5 Minuten fragen, solange die App offen ist
+  setTimeout(checkForUpdate, 5000);
+  setInterval(() => { if (document.visibilityState === 'visible') checkForUpdate(); }, 5 * 60e3);
+  window.addEventListener('focus', checkForUpdate);
+  window.addEventListener('pageshow', checkForUpdate);
   window.addEventListener('unhandledrejection', (e) => recoverFrom(e.reason));
   window.addEventListener('error', (e) => recoverFrom(e.error || e.message));
 }
