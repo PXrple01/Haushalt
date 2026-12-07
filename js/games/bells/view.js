@@ -16,6 +16,7 @@ import { glowDisc, gradCache } from '../glow.js';
 import { shell } from '../common.js';
 import { HURDLES, dayKey } from '../hurdle.js';
 import { todayOf, todayHTML, award, resultLine, countUp, stageFrame, fmtNum, pts, dw, plusDuel } from '../solo-ui.js';
+import { canvasDpr, frameWatch } from '../quality.js';
 import { makeRun, botAim, W, H as FH, R, BR, LAUNCH, BASKET, BUCKETS, basketX, aimVec, START_BALLS, LEVEL_BALLS } from './logic.js';
 
 const HU = HURDLES.bells;
@@ -135,7 +136,7 @@ function stage({ p, onClose }) {
     const w = Math.max(120, Math.min(r.width - 8, (r.height - 4) * W / FH));
     field.style.width = `${w}px`;
     field.style.height = `${w * FH / W}px`;
-    dpr = Math.min(2, window.devicePixelRatio || 1);
+    dpr = canvasDpr();
     cv.width = Math.round(w * dpr);
     cv.height = Math.round(w * FH / W * dpr);
     scale = w / W;
@@ -144,6 +145,7 @@ function stage({ p, onClose }) {
   const ro = new ResizeObserver(fit);
   ro.observe(wrap);
   fit();
+  const watch = frameWatch(fit); // Sparmodus: ruckelt es, wird etwas weniger scharf gezeichnet
 
   // ---------- Anzeige oben ----------
   let lastMult = 1;
@@ -415,6 +417,7 @@ function stage({ p, onClose }) {
     if (f) { zx += (f.x - zx) * 0.1; zy += (f.y - zy) * 0.1; }
     else if (zoom < 1.02) { zx += (50 - zx) * 0.1; zy += (75 - zy) * 0.1; }
     if (!started) { draw(); return; } // vor dem Countdown-Ende steht alles still (auch das Körbchen)
+    if (!isBot) watch.tick(t);
     const dt = isBot ? (1 / 60) * fast : real * ts;
     const evs = S.step(dt);
     if (evs.length) handle(evs);

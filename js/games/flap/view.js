@@ -18,6 +18,7 @@ import { glowShape, gradCache } from '../glow.js';
 import { shell } from '../common.js';
 import { HURDLES, dayKey } from '../hurdle.js';
 import { todayOf, todayHTML, award, resultLine, stageFrame, fmtNum, pts, dw, plusDuel } from '../solo-ui.js';
+import { canvasDpr, frameWatch } from '../quality.js';
 import { makeRun, makeBot, gapY, W, H as FH, PX, PR, FLOOR, POST, SHIELD_EVERY } from './logic.js';
 
 const HU = HURDLES.flap;
@@ -146,7 +147,7 @@ function stage({ p, onClose }) {
     const w = Math.max(120, Math.min(r.width, r.height * W / FH));
     field.style.width = `${w}px`;
     field.style.height = `${w * FH / W}px`;
-    dpr = Math.min(2, window.devicePixelRatio || 1);
+    dpr = canvasDpr();
     cv.width = Math.round(w * dpr);
     cv.height = Math.round(w * FH / W * dpr);
     scale = w / W;
@@ -155,6 +156,7 @@ function stage({ p, onClose }) {
   const ro = new ResizeObserver(fit);
   ro.observe(wrap);
   fit();
+  const watch = frameWatch(fit); // Sparmodus: ruckelt es, wird etwas weniger scharf gezeichnet
 
   // ---------- Anzeige ----------
   function hud() {
@@ -418,6 +420,7 @@ function stage({ p, onClose }) {
     } else {
       // Zeitlupe beim Absturz
       if (slowT > 0) { slowT -= real; dt = real * 0.25; } else dt = real;
+      if (S.phase === 'fly') watch.tick(t);
     }
     const evs = S.step(dt);
     if (evs.length) handle(evs);

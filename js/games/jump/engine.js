@@ -5,6 +5,7 @@
 import { HEART } from '../../art/heart.js';
 import { makeWorld, xAt, wrapDist, U, G, JUMP, SPRING, zoneAt } from './world.js';
 import { glowShape, gradCache } from '../glow.js';
+import { canvasDpr, frameWatch } from '../quality.js';
 
 const STEP = 1 / 120;
 const PW = 7, PH = 12;              // Herzhälfte: Breite, Höhe (Einheiten)
@@ -42,7 +43,7 @@ export function startRun(host, o) {
   const font = getComputedStyle(document.body).fontFamily || 'sans-serif';
   function resize() {
     const r = host.getBoundingClientRect();
-    dpr = Math.min(2, window.devicePixelRatio || 1);
+    dpr = canvasDpr();
     W = Math.max(1, r.width); H = Math.max(1, r.height);
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     cv.style.width = W + 'px'; cv.style.height = H + 'px';
@@ -51,6 +52,7 @@ export function startRun(host, o) {
   resize();
   const ro = new ResizeObserver(resize);
   ro.observe(host);
+  const watch = frameWatch(resize); // Sparmodus: ruckelt es, wird etwas weniger scharf gezeichnet
 
   const world = makeWorld(o.seed);
   const me = o.me === 'joh' ? 'joh' : 'jos';
@@ -541,6 +543,7 @@ export function startRun(host, o) {
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
     last = now;
     if (running && !paused) {
+      if (!o.bot) watch.tick(now);
       acc += dt;
       while (acc >= STEP && !ended) { update(); acc -= STEP; }
     }

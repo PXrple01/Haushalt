@@ -1,6 +1,6 @@
 // Sterne verbinden – Oberfläche. Ein ruhiger Nachthimmel; jede Linie hat die Farbe der Person, die sie gezogen hat.
 // Am Ende leuchtet das Sternbild, sein Name erscheint, Oscar schläft ein. Der eine große Moment: das Aufleuchten.
-import { h, esc, centerOf } from '../../core/dom.js';
+import { h, esc } from '../../core/dom.js';
 import { icon } from '../../art/icons.js';
 import { mascot } from '../../art/mascots.js';
 import { me, on, get, set } from '../../core/store.js';

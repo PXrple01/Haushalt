@@ -48,9 +48,11 @@ html.sg-open, html.sg-open body { overflow: hidden; overscroll-behavior: none; }
 .sg-stage { position: fixed; inset: 0; z-index: 50; color: var(--ink); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .sg-col { position: absolute; top: 0; bottom: 0; left: 50%; width: min(100%, 64dvh); transform: translateX(-50%); display: flex; flex-direction: column; }
 .sg-hud { flex: none; display: flex; align-items: center; gap: 10px; padding: calc(var(--safe-t) + 10px) calc(var(--safe-r) + 12px) 0 calc(var(--safe-l) + 14px); }
-.sg-score { display: flex; align-items: baseline; gap: 3px; padding: 4px 14px 6px; border-radius: 99px; background: rgba(20, 10, 50, .38); color: #fff; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+/* ohne Milchglas (backdrop-filter): das müsste in jedem Bild das bewegte Spiel dahinter neu weichzeichnen */
+.sg-score { display: flex; align-items: baseline; gap: 3px; padding: 4px 14px 6px; border-radius: 99px; background: rgba(20, 10, 50, .56); color: #fff; }
 .sg-score b { font-family: var(--font-display); font-size: 1.75rem; line-height: 1; letter-spacing: var(--display-track); min-width: 2ch; }
 .sg-pause { margin-left: auto; }
+:where([data-theme="lila"]) .sg-pause { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(34, 17, 70, .88); }
 .sg-got { display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; border-radius: 99px; background: var(--gold); color: #4A2A00; font-weight: 900; box-shadow: 0 3px 0 var(--gold-ink); }
 .sg-got[hidden] { display: none; }
 .sg-got .ic { width: 16px; height: 16px; }

@@ -6,6 +6,17 @@
 // btn = Beschriftung des Weiter-Knopfs.
 export const NEWS = [
   {
+    id: '2026-12-oscar-garten',
+    slides: [
+      { kind: 'text', big: 'OSCAR HAT JETZT GEFÜHLE 🐱💭‼️', text: 'spielt ihr zusammen, schnurrt er und ist voll verschmust 🥰 lasst ihr ihn zu lange allein, sitzt er beleidigt in der ecke 😾', small: 'also kümmert euch gut um ihn, ja?? 🥺', btn: 'ich pass auf ihn auf 🫶' },
+      { kind: 'text', big: 'OSCAR KRIEGT GESCHENKE 🎀👑‼️', text: 'für jede geschaffte hürde gibt’s was für ihn: hütchen, schleifchen, spielzeug … und er trägt alles stolz in der lobby 😻', btn: 'modelkatze 💅' },
+      { kind: 'text', big: 'EUER EIGENER GARTEN 🌷🌻‼️', text: 'jeder tag, an dem ihr spielt, lässt eine blume wachsen – jedes spiel eine andere 🌸 mit der zeit wird daraus ein ganzer garten nur von euch zwei 💗', btn: 'wie romantisch 🥹' },
+      { kind: 'text', big: 'SPIEL DES TAGES 🎯✨‼️', text: 'jeden tag ist ein anderes spiel dran – und das gibt DOPPELTE punkte 😱 also schaut morgens rein!!', btn: 'doppelt?? 😤' },
+      { kind: 'text', big: 'NACHTS WIRD’S MAGISCH 🌙✨', text: 'ab 22 uhr schläft oscar und die lobby wird ganz ruhig und sternig 💫 dann wartet ein kleines gute-nacht-spiel nur für euch zwei', small: 'perfekt zum einschlafen nebeneinander (oder am handy) 🥱💗', btn: 'gute nacht oscar 😴' },
+      { kind: 'end', big: 'Zeig mir was du Kannst Gamergirl‼️🥹🫵', btn: 'LOS GEHT’S 💖' },
+    ],
+  },
+  {
     id: '2026-12-gespuer-herz',
     slides: [
       { kind: 'text', big: 'ALLES LÄUFT VIEL FLÜSSIGER 🚀💨‼️', text: 'flatterherz, himmelhüpfer, glöckchenregen und kuschelblock ruckeln nicht mehr so – sieht genauso schön aus, nur schneller ✨', btn: 'endlich 😮‍💨' },
