@@ -62,10 +62,11 @@
 /* ---------------- Spiel des Tages ---------------- */
 .toy.daily { outline: 3px solid #FFC94D; outline-offset: 3px; }
 :where([data-theme="lila"]) .toy.daily { outline-color: #FFD36E; outline-offset: 4px; }
-.t-badge.t-daily { display: inline-flex; align-items: center; gap: 4px; }
+.t-badge.t-daily { display: inline-flex; align-items: center; gap: 4px; position: relative; z-index: 2; max-width: 100%; white-space: nowrap; }
+.toys > .toy:not(.solo-t, .ttt, .hang) .t-badge.t-daily { padding: 3px 8px; gap: 3px; font-size: 11px; }
 .t-badge.t-daily .ic { width: 13px; height: 13px; flex: none; }
 :where([data-theme="baby"]) .t-badge.t-daily { background: #FFF1C2; color: #7A4A00; box-shadow: inset 0 0 0 1.5px #FFD873; }
-:where([data-theme="lila"]) .t-badge.t-daily { background: rgba(255, 211, 110, .14); color: #FFE39A; border: 1px solid rgba(255, 211, 110, .6); }
+:where([data-theme="lila"]) .t-badge.t-daily { background: #3A2C3A; color: #FFE39A; border: 1px solid rgba(255, 211, 110, .6); }
 .score-daily { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: var(--fs-xs); font-weight: 700; color: var(--ink-soft); line-height: 1.35; }
 .score-daily .ic { width: 16px; height: 16px; flex: none; color: #E0A23A; }
 

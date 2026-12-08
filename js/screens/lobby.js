@@ -408,7 +408,7 @@ export function mount(root) {
       if (badge) {
         badge.classList.toggle('t-daily', w === 2);
         badge.innerHTML = w === 2
-          ? `${icon('star')}<span>Spiel des Tages ×2${n ? ` · heute ${n * w}` : ''}</span>`
+          ? `${icon('star')}<span>Tagesspiel ×2${n ? ` · heute ${n * w}` : ''}</span>`
           : n ? `${icon('trophy')}<span>Heute ${n} ${n === 1 ? 'Punkt' : 'Punkte'}</span>` : '';
         badge.hidden = !n && w !== 2; // „Punkte fürs Duell“ steht schon in der Überschrift der Gruppe
       }
@@ -493,7 +493,7 @@ export function mount(root) {
     if (HURDLES[dg]) return; // Einzelspiele: steht im Abzeichen der Tages-Hürde
     const nw = card.querySelector('[data-new]');
     if (nw) { nw.dataset.hideDaily = '1'; nw.style.display = 'none'; }
-    card.querySelector('.t-title').insertAdjacentHTML('beforebegin', `<span class="t-badge t-daily">${icon('star')}<span>Spiel des Tages ×2</span></span>`);
+    card.querySelector('.t-title').insertAdjacentHTML('beforebegin', `<span class="t-badge t-daily">${icon('star')}<span>Tagesspiel ×2</span></span>`);
   }
 
   // ---------- Nachts: Gute-Nacht-Spiel ganz oben ----------

@@ -1,7 +1,7 @@
 // Offline-Start für die Kicherkiste.
 // Immer zuerst aus dem Netz laden (neue Versionen kommen sofort an). Ohne Netz startet die zuletzt gespeicherte Version.
 // Die Dateiliste wird mit `node tests/update-sw.mjs` neu erzeugt (Version hochzählen bei jeder Veröffentlichung).
-const CACHE = 'kicherkiste-v34';
+const CACHE = 'kicherkiste-v35';
 const FILES = {
   "./": "afc4bb744d",
   "./index.html": "afc4bb744d",
@@ -19,7 +19,7 @@ const FILES = {
   "./css/fonts.css": "a01d2c126c",
   "./css/foto.css": "09722496e0",
   "./css/games.css": "5de3c6ac9a",
-  "./css/garden.css": "a1cdc9d987",
+  "./css/garden.css": "5c3199a0f8",
   "./css/jump.css": "db835bd894",
   "./css/krimi.css": "cba74fdc5e",
   "./css/krimi2.css": "b235c13170",
@@ -184,7 +184,7 @@ const FILES = {
   "./js/screens/dev.js": "ffe3adfc03",
   "./js/screens/game.js": "d55b854da7",
   "./js/screens/garten.js": "0abd2dcf7b",
-  "./js/screens/lobby.js": "8d1e231cf2",
+  "./js/screens/lobby.js": "fdcf30a997",
   "./js/screens/news.js": "b21f2cd5d1",
   "./js/screens/resume.js": "77aeba2d39",
   "./js/screens/schrank.js": "ceca5ba3aa",
@@ -192,7 +192,7 @@ const FILES = {
   "./js/screens/setup.js": "74c11aeec9",
   "./js/screens/tagebuch.js": "c29be6e72d",
   "./js/screens/wer.js": "26c29df851",
-  "./js/version.js": "0842723c7d",
+  "./js/version.js": "f0d042edbd",
   "./assets/fonts/anton.woff2": "b9beea0804",
   "./assets/fonts/caveat.woff2": "e25ad33cc7",
   "./assets/fonts/mochiy-pop-one.woff2": "21e4d04218",
