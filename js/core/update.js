@@ -4,7 +4,7 @@
 // zusammen, startet ein Spiel nicht.
 // Lösung:
 // 1. Neue Version erkennen: Der Service Worker übernimmt die Seite („controllerchange“). Damit das auch bei lange
-//    offener App passiert, wird beim Zurückkommen in die App nach einer neuen Version gefragt, außerdem beim Start und alle 5 Minuten (höchstens einmal pro Minute).
+//    offener App passiert, wird beim Zurückkommen in die App nach einer neuen Version gefragt, außerdem beim Start und alle 15 Minuten (höchstens alle 3 Minuten).
 // 2. In einem ruhigen Moment neu laden: Lobby, Garten, Abenteuer-Auswahl – nie mitten im Spiel, nie beim Tippen,
 //    nicht bei offenen Dialogen. Am liebsten, während die App im Hintergrund ist (dann sieht man es gar nicht).
 //    Danach geht es direkt wieder dorthin, wo man war (nicht zurück zu „Wer spielt?“).
@@ -16,7 +16,7 @@ const MODULE_ERR = /does not provide an export named|import not found|Importing 
 
 let stale = false;
 let lastCheck = 0;
-const EVERY = 60e3; // höchstens einmal pro Minute nachfragen
+const EVERY = 3 * 60e3; // höchstens alle 3 Minuten nachfragen (GitHub drosselt sonst)
 
 const ss = {
   get: (k) => { try { return sessionStorage.getItem(k); } catch { return null; } },
@@ -91,9 +91,9 @@ export function watchUpdates() {
     if (document.visibilityState === 'hidden') reloadIfStale();
     else checkForUpdate();
   });
-  // Gleich beim Start und dann alle 5 Minuten fragen, solange die App offen ist
+  // Gleich beim Start und dann alle 15 Minuten fragen, solange die App offen ist
   setTimeout(checkForUpdate, 5000);
-  setInterval(() => { if (document.visibilityState === 'visible') checkForUpdate(); }, 5 * 60e3);
+  setInterval(() => { if (document.visibilityState === 'visible') checkForUpdate(); }, 15 * 60e3);
   window.addEventListener('focus', checkForUpdate);
   window.addEventListener('pageshow', checkForUpdate);
   window.addEventListener('unhandledrejection', (e) => recoverFrom(e.reason));

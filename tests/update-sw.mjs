@@ -5,6 +5,7 @@
 // Aufruf: node tests/update-sw.mjs [--bump]
 import { readdirSync, statSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname, normalize } from 'node:path';
+import { createHash } from 'node:crypto';
 
 const roots = ['css', 'js', 'assets', 'vendor'];
 const files = ['./', './index.html', './manifest.webmanifest'];
@@ -17,7 +18,9 @@ const walk = (d) => {
 };
 roots.forEach(walk);
 let sw = readFileSync('sw.js', 'utf8');
-sw = sw.replace(/const FILES = .*?; \/\/ AUTO/s, `const FILES = ${JSON.stringify(files, null, 2)}; // AUTO`);
+// Je Datei eine Prüfnummer des Inhalts: Beim Update lädt das Handy nur Dateien neu, deren Nummer sich geändert hat
+const hashOf = (f) => createHash('sha1').update(readFileSync(f === './' ? 'index.html' : f.slice(2))).digest('hex').slice(0, 10);
+
 if (process.argv.includes('--bump')) sw = sw.replace(/kicherkiste-v(\d+)/, (_, n) => `kicherkiste-v${+n + 1}`);
 writeFileSync('sw.js', sw);
 const build = +sw.match(/kicherkiste-v(\d+)/)[1];
@@ -46,3 +49,10 @@ html = /<!-- MODULEPRELOAD[\s\S]*?<!-- \/MODULEPRELOAD -->/.test(html)
   : html.replace('</head>', `  ${block}\n</head>`);
 writeFileSync('index.html', html);
 console.log(pre.length, 'Module zum Vorladen eingetragen');
+
+// Ganz am Ende (version.js und index.html sind jetzt fertig): Prüfnummern aller Dateien in sw.js
+{
+  const map = Object.fromEntries(files.map((f) => [f, hashOf(f)]));
+  const cur = readFileSync('sw.js', 'utf8');
+  writeFileSync('sw.js', cur.replace(/const FILES = .*?; \/\/ AUTO/s, `const FILES = ${JSON.stringify(map, null, 2)}; // AUTO`));
+}
