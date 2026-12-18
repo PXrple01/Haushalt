@@ -1,10 +1,12 @@
 // Herzchen versenken – reine Spiellogik.
-// 8×8-Meer. Vier Flotten: „Klassisch“ (gerade Figuren), „Kurvig“ (Regenbogen-Bogen, Seeschlange in S-Form, Raupe in L-Form),
+// 8×8-Meer. Vier feste Flotten: „Klassisch“ (gerade Figuren), „Kurvig“ (Regenbogen-Bogen, Seeschlange in S-Form, Raupe in L-Form),
 // „Mit Lücken“ (Pfotenspur, Sternbild, Seifenblasen – Felder nur über Eck verbunden) und „Winzlinge“ (sieben Figuren, drei aus einem Feld).
+// Dazu „Eigene Flotte“: Wer die Partie startet, sucht Figuren aus (jede Form in mindestens drei Designs, jedes Design einmal),
+// zusammen PICK_MIN bis PICK_MAX Felder. Beide spielen mit denselben Figuren (setup.pick).
 // Abwechselnd schießen, bei Treffer nochmal. Einmal pro Spiel ein Spezialschuss (3×3).
 // Spielarten (setup.rules): 'normal' · 'nebel' (ob eine Figur versenkt ist, verrät das Meer erst am Ende)
 //   · 'munition' (jeder hat nur AMMO Schüsse; sind alle verschossen, gewinnt, wer mehr getroffen hat).
-// Ereignisse: setup {first, fleet, rules} · fleet {p, f} (verschleiert) · shot {x, y, bomb} · abort
+// Ereignisse: setup {first, fleet, rules, pick?} · fleet {p, f} (verschleiert) · shot {x, y, bomb} · abort
 // Eine Figur auf dem Meer: { id, x, y, o } – (x, y) = linke obere Ecke, o = Ausrichtung (Index in orientsOf(id)).
 // Ältere Partien speichern { dir: 'h' | 'v' } – wird als o = 0 / 1 gelesen.
 import { nameOf, other } from '../../core/util.js';
@@ -31,6 +33,33 @@ const SHAPES = {
   muschel: [[0, 0]],
   bonbon: [[0, 0]],
 };
+// Weitere Designs (vor allem Tiere) – jede Form gibt es in mindestens drei Designs.
+// Jedes Design hat seine eigene Grundausrichtung (so wie die Grafik gezeichnet ist); die Form ist dieselbe.
+const LINE = (n) => Array.from({ length: n }, (_, i) => [i, 0]);
+const SQUARE = [[0, 0], [1, 0], [0, 1], [1, 1]];
+Object.assign(SHAPES, {
+  igel: LINE(2),
+  axolotl: LINE(3), reh: LINE(3),
+  dackel: LINE(4), krokodil: LINE(4),
+  panda: SQUARE, eule: SQUARE, frosch: SQUARE,
+  delfin: SHAPES.regenbogen, fuchs: SHAPES.regenbogen,
+  drache: SHAPES.schlange, otter: SHAPES.schlange,
+  giraffe: [[0, 0], [0, 1], [0, 2], [1, 2]],              // Hals hoch, Körper unten
+  faultier: SHAPES.raupe,                                  // Ast oben, Faultier hängt rechts darunter
+  enten: SHAPES.pfote, gluehwurm: SHAPES.pfote,
+  quallen: SHAPES.sternbild, fledermaus: SHAPES.sternbild,
+  voegel: SHAPES.blasen, schmetterling: SHAPES.blasen,
+  // Ecke (3): oben links, darunter zwei nebeneinander
+  schnecke: [[0, 0], [0, 1], [1, 1]], seepferd: [[0, 0], [0, 1], [1, 1]], eichhorn: [[0, 0], [0, 1], [1, 1]],
+  // T-Form (4): eins oben in der Mitte, drei darunter
+  krabbe: [[1, 0], [0, 1], [1, 1], [2, 1]], wal: [[1, 0], [0, 1], [1, 1], [2, 1]], maulwurf: [[1, 0], [0, 1], [1, 1], [2, 1]],
+  // Kreuz (5)
+  biene: [[1, 0], [0, 1], [1, 1], [2, 1], [1, 2]], schildkroete: [[1, 0], [0, 1], [1, 1], [2, 1], [1, 2]], pinguin: [[1, 0], [0, 1], [1, 1], [2, 1], [1, 2]],
+  // Gerade 5
+  hai: LINE(5), tausendfuss: LINE(5), frettchen: LINE(5),
+  // Rechteck 3×2 (6)
+  elefant: [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1]], nilpferd: [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1]], schaf: [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1]],
+});
 export const PIECES = {
   einhorn: { id: 'einhorn', name: 'Einhorn' },
   wolke: { id: 'wolke', name: 'Wolke' },
@@ -46,6 +75,41 @@ export const PIECES = {
   kaefer: { id: 'kaefer', name: 'Marienkäfer' },
   muschel: { id: 'muschel', name: 'Muschel' },
   bonbon: { id: 'bonbon', name: 'Bonbon' },
+  igel: { id: 'igel', name: 'Igel' },
+  axolotl: { id: 'axolotl', name: 'Axolotl' },
+  reh: { id: 'reh', name: 'Reh' },
+  dackel: { id: 'dackel', name: 'Dackel' },
+  krokodil: { id: 'krokodil', name: 'Krokodil' },
+  panda: { id: 'panda', name: 'Panda' },
+  eule: { id: 'eule', name: 'Eule' },
+  frosch: { id: 'frosch', name: 'Frosch' },
+  delfin: { id: 'delfin', name: 'Delfin', curvy: true },
+  fuchs: { id: 'fuchs', name: 'Fuchs', curvy: true },
+  drache: { id: 'drache', name: 'Glücksdrache', curvy: true },
+  otter: { id: 'otter', name: 'Otter', curvy: true },
+  giraffe: { id: 'giraffe', name: 'Giraffe', curvy: true },
+  faultier: { id: 'faultier', name: 'Faultier', curvy: true },
+  enten: { id: 'enten', name: 'Entenfamilie', curvy: true, gaps: true },
+  gluehwurm: { id: 'gluehwurm', name: 'Glühwürmchen', curvy: true, gaps: true },
+  quallen: { id: 'quallen', name: 'Quallen', curvy: true, gaps: true },
+  fledermaus: { id: 'fledermaus', name: 'Fledermäuse', curvy: true, gaps: true },
+  voegel: { id: 'voegel', name: 'Vogelschwarm', curvy: true, gaps: true },
+  schmetterling: { id: 'schmetterling', name: 'Schmetterlinge', curvy: true, gaps: true },
+  schnecke: { id: 'schnecke', name: 'Schnecke', curvy: true },
+  seepferd: { id: 'seepferd', name: 'Seepferdchen', curvy: true },
+  eichhorn: { id: 'eichhorn', name: 'Eichhörnchen', curvy: true },
+  krabbe: { id: 'krabbe', name: 'Krabbe', curvy: true },
+  wal: { id: 'wal', name: 'Wal', curvy: true },
+  maulwurf: { id: 'maulwurf', name: 'Maulwurf', curvy: true },
+  biene: { id: 'biene', name: 'Biene', curvy: true },
+  schildkroete: { id: 'schildkroete', name: 'Schildkröte', curvy: true },
+  pinguin: { id: 'pinguin', name: 'Pinguin', curvy: true },
+  hai: { id: 'hai', name: 'Hai' },
+  tausendfuss: { id: 'tausendfuss', name: 'Tausendfüßler' },
+  frettchen: { id: 'frettchen', name: 'Frettchen' },
+  elefant: { id: 'elefant', name: 'Elefant' },
+  nilpferd: { id: 'nilpferd', name: 'Nilpferd' },
+  schaf: { id: 'schaf', name: 'Schaf' },
 };
 for (const id of Object.keys(PIECES)) {
   PIECES[id].len = SHAPES[id].length;
@@ -59,6 +123,52 @@ export const FLEETS = {
   luecken: { id: 'luecken', title: 'Mit Lücken', sub: 'Nur über Eck verbunden – schwer', ids: ['pfote', 'sternbild', 'blasen', 'katze', 'herz'] },
   winzig: { id: 'winzig', title: 'Winzlinge', sub: 'Sieben Figuren, drei davon winzig – sehr schwer', ids: ['einhorn', 'wolke', 'herz', 'stern', 'kaefer', 'muschel', 'bonbon'] },
 };
+// Eigene Flotte: alle Designs, nach Form sortiert (Reihenfolge = Anzeige beim Aussuchen)
+export const FORMS = [
+  { id: 'g1', title: 'Winzig', ids: ['kaefer', 'muschel', 'bonbon'] },
+  { id: 'g2', title: 'Gerade', ids: ['herz', 'stern', 'igel'] },
+  { id: 'g3', title: 'Gerade', ids: ['wolke', 'katze', 'axolotl', 'reh'] },
+  { id: 'e3', title: 'Ecke', ids: ['schnecke', 'seepferd', 'eichhorn'] },
+  { id: 'g4', title: 'Gerade', ids: ['einhorn', 'dackel', 'krokodil'] },
+  { id: 'q4', title: 'Quadrat', ids: ['panda', 'eule', 'frosch'] },
+  { id: 't4', title: 'T-Form', ids: ['krabbe', 'wal', 'maulwurf'] },
+  { id: 's4', title: 'S-Kurve', ids: ['schlange', 'drache', 'otter'] },
+  { id: 'l4', title: 'L-Form', ids: ['raupe', 'giraffe', 'faultier'] },
+  { id: 'g5', title: 'Gerade', ids: ['hai', 'tausendfuss', 'frettchen'] },
+  { id: 'b5', title: 'Bogen', ids: ['regenbogen', 'delfin', 'fuchs'] },
+  { id: 'k5', title: 'Kreuz', ids: ['biene', 'schildkroete', 'pinguin'] },
+  { id: 'r6', title: 'Rechteck', ids: ['elefant', 'nilpferd', 'schaf'] },
+  { id: 'd4', title: 'Schräg, mit Lücken', ids: ['pfote', 'enten', 'gluehwurm'] },
+  { id: 'z4', title: 'Zickzack, mit Lücken', ids: ['sternbild', 'quallen', 'fledermaus'] },
+  { id: 'v3', title: 'V, mit Lücken', ids: ['blasen', 'voegel', 'schmetterling'] },
+];
+for (const f of FORMS) f.len = SHAPES[f.ids[0]].length;
+export const PICK_MIN = 14, PICK_MAX = 22;
+export const EIGEN = { id: 'eigen', title: 'Eigene Flotte', sub: `Selbst aussuchen – ${PICK_MIN} bis ${PICK_MAX} Felder` };
+export const pickCells = (ids) => (ids || []).reduce((a, id) => a + (SHAPES[id]?.length || 0), 0);
+// Gültige eigene Auswahl? (bekannte Designs, keins doppelt, PICK_MIN–PICK_MAX Felder)
+export function validPick(ids) {
+  if (!Array.isArray(ids) || !ids.length || ids.length > 30) return false;
+  if (ids.some((id) => typeof id !== 'string' || !PIECES[id]) || new Set(ids).size !== ids.length) return false;
+  const n = pickCells(ids);
+  return n >= PICK_MIN && n <= PICK_MAX;
+}
+// Zufällige eigene Auswahl: bunt gemischt, 14–18 Felder
+export function randomPick(rng = Math.random) {
+  for (let t = 0; t < 200; t++) {
+    const all = Object.keys(PIECES).map((id) => [rng(), id]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+    const out = [];
+    let n = 0;
+    for (const id of all) {
+      const l = SHAPES[id].length;
+      if (n + l <= 18) { out.push(id); n += l; }
+      if (n >= PICK_MIN && rng() < .5) break;
+    }
+    if (validPick(out)) return out;
+  }
+  return ['panda', 'axolotl', 'reh', 'igel', 'delfin'];
+}
+
 export const AMMO = 30;
 export const MODES = {
   normal: { id: 'normal', title: 'Normal', sub: 'Bei Treffer nochmal' },
@@ -66,7 +176,9 @@ export const MODES = {
   munition: { id: 'munition', title: 'Knapp', sub: `Nur ${AMMO} Schüsse` },
 };
 export const fleetOf = (kind) => FLEETS[kind] || FLEETS.klassisch;
-export const fleetPieces = (kind) => fleetOf(kind).ids.map((id) => PIECES[id]);
+// kind: Name einer festen Flotte – oder gleich die Liste der Figuren (eigene Flotte)
+const idsOf = (kind) => (Array.isArray(kind) ? kind : fleetOf(kind).ids);
+export const fleetPieces = (kind) => idsOf(kind).map((id) => PIECES[id]);
 export const pieceInfo = (id) => PIECES[id];
 // Für ältere Aufrufer: die klassische Flotte
 export const FLEET = fleetPieces('klassisch');
@@ -118,7 +230,7 @@ export function fits(pc, others = []) {
 }
 
 export function validFleet(f, kind = 'klassisch') {
-  const ids = fleetOf(kind).ids;
+  const ids = idsOf(kind);
   if (!Array.isArray(f) || f.length !== ids.length) return false;
   const have = new Set(f.map((p) => p?.id));
   if (have.size !== ids.length || ids.some((id) => !have.has(id))) return false;
@@ -134,7 +246,7 @@ export function randomFleet(rng = Math.random, kind = 'klassisch') {
   for (let attempt = 0; attempt < 300; attempt++) {
     const out = [];
     let ok = true;
-    for (const id of fleetOf(kind).ids) {
+    for (const id of idsOf(kind)) {
       let placed = false;
       const list = orientsFor(id);
       for (let t = 0; t < 120 && !placed; t++) {
@@ -163,7 +275,7 @@ export function bombCells(x, y) {
 export function reduce(meta, evs) {
   const st = {
     game: 'ships', id: meta.id, mode: meta.mode, phase: 'setup',
-    first: 'jos', turn: 'jos', fleetKind: 'klassisch', rules: 'normal', ammo: null,
+    first: 'jos', turn: 'jos', fleetKind: 'klassisch', fleetIds: FLEETS.klassisch.ids, rules: 'normal', ammo: null,
     used: { jos: 0, joh: 0 },            // abgegebene Schüsse (Spezialschuss zählt als einer)
     fleets: { jos: null, joh: null },
     shots: { jos: [], joh: [] },        // shots[p] = Schüsse VON p (auf das Meer des anderen)
@@ -179,7 +291,8 @@ export function reduce(meta, evs) {
     switch (e.ty) {
       case 'setup':
         st.first = st.turn = d.first === 'joh' ? 'joh' : 'jos';
-        st.fleetKind = FLEETS[d.fleet] ? d.fleet : 'klassisch';
+        if (d.fleet === 'eigen' && validPick(d.pick)) { st.fleetKind = 'eigen'; st.fleetIds = d.pick.slice(); }
+        else { st.fleetKind = FLEETS[d.fleet] ? d.fleet : 'klassisch'; st.fleetIds = FLEETS[st.fleetKind].ids; }
         st.rules = MODES[d.rules] ? d.rules : 'normal';
         st.ammo = st.rules === 'munition' ? AMMO : null;
         break;
@@ -188,7 +301,7 @@ export function reduce(meta, evs) {
         const p = meta.mode === 'remote' ? e.by : (d.p === 'joh' ? 'joh' : 'jos');
         let f = null;
         try { f = JSON.parse(dec(d.f, meta.id)); } catch { f = null; }
-        if (!validFleet(f, st.fleetKind)) break;
+        if (!validFleet(f, st.fleetIds)) break;
         st.fleets[p] = f.map((x) => ({ id: x.id, x: x.x, y: x.y, o: oIndex(x) }));
         if (st.fleets.jos && st.fleets.joh) { st.phase = 'play'; st.turn = st.first; }
         break;

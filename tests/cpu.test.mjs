@@ -46,6 +46,20 @@ for (const fleet of ['klassisch', 'kurvig', 'luecken', 'winzig']) {
     ok(st.phase === 'end' && !st.aborted, `ships ${fleet}/${rules} endet`);
   }
 }
+// Eigene Flotte: zufällige Auswahlen laufen mit allen Stufen durch
+{
+  const SH = await import('../js/games/ships/logic.js');
+  for (let i = 0; i < 6; i++) {
+    const pick = SH.randomPick();
+    const lv = ['leicht', 'mittel', 'schwer'][i % 3];
+    const { st } = await simulate('ships', { first: 'jos', fleet: 'eigen', pick, rules: i % 2 ? 'nebel' : 'normal' }, { levels: { jos: lv, joh: 'schwer' } });
+    ok(st.fleetKind === 'eigen' && st.phase === 'end' && !st.aborted && st.fleets.jos.length === pick.length, `ships eigen ${pick.join(',')} (${lv}) endet`);
+  }
+  // Schwerster Fall: lauter Figuren mit Lücken, 22 Felder
+  const worst = ['pfote', 'enten', 'gluehwurm', 'quallen', 'fledermaus', 'igel'];
+  const { st } = await simulate('ships', { first: 'joh', fleet: 'eigen', pick: worst }, { levels: { jos: 'schwer', joh: 'mittel' } });
+  ok(st.phase === 'end' && !st.aborted, 'ships eigen: 22 Felder mit Lücken endet');
+}
 {
   let shotsPro = 0, shotsEasy = 0;
   for (let i = 0; i < 4; i++) {

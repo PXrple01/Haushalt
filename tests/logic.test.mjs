@@ -399,6 +399,44 @@ test('Herzchen versenken kurvig: Ausrichtungen, Zufallsflotte, Treffer und Sieg'
   st = SH.reduce(m, evs);
   assert.equal(st.phase, 'end'); assert.equal(st.winner, 'jos'); assert.equal(st.sunk.jos.length, 5); assert.equal(st.hitsBy.jos, 19);
 });
+test('Herzchen versenken: eigene Flotte (14–22 Felder, jedes Design einmal, mind. 3 Designs je Form)', () => {
+  // Jede Form hat mindestens drei Designs, alle Designs einer Form haben dieselbe Form
+  const sig = (id) => SH.orientsOf(id).map((o) => o.cells.join(' ')).sort().join('|');
+  for (const f of SH.FORMS) {
+    assert.ok(f.ids.length >= 3, f.id);
+    for (const id of f.ids) { assert.equal(sig(id), sig(f.ids[0]), id); assert.equal(SH.pieceInfo(id).len, f.len, id); }
+  }
+  assert.equal(new Set(SH.FORMS.flatMap((f) => f.ids)).size, Object.keys(SH.PIECES).length, 'jedes Design genau einer Form');
+  // Grenzen
+  assert.equal(SH.validPick(['panda', 'axolotl', 'reh', 'igel', 'herz']), true);        // 4+3+3+2+2 = 14
+  assert.equal(SH.validPick(['panda', 'axolotl', 'reh', 'igel']), false);                // 12 – zu wenig
+  assert.equal(SH.validPick(['herz', 'stern', 'igel']), false);                          // nur Zweier
+  assert.equal(SH.validPick(['regenbogen', 'delfin', 'fuchs', 'panda', 'eule']), false); // 23 – zu viel
+  assert.equal(SH.validPick(['regenbogen', 'delfin', 'fuchs', 'panda', 'kaefer', 'muschel', 'bonbon']), true); // 22, nur 7 Figuren
+  assert.equal(SH.validPick(['regenbogen', 'delfin', 'fuchs']), true);                   // 15 – drei Figuren reichen
+  assert.equal(SH.validPick(['panda', 'panda', 'reh', 'igel', 'herz']), false);          // doppelt
+  assert.equal(SH.validPick(['panda', 'quatsch', 'reh', 'igel', 'herz', 'stern']), false);
+  for (let i = 0; i < 200; i++) assert.ok(SH.validPick(SH.randomPick()));
+  // Partie mit eigener Flotte
+  const m = meta('ships');
+  const pick = ['giraffe', 'panda', 'enten', 'axolotl'];                                // 4+4+4+3 = 15
+  const fj = SH.randomFleet(Math.random, pick), fh = SH.randomFleet(Math.random, pick);
+  const evs = [ev('jos', 'setup', { first: 'jos', fleet: 'eigen', pick }), ev('jos', 'fleet', { p: 'jos', f: enc(JSON.stringify(fj), m.id) }), ev('jos', 'fleet', { p: 'joh', f: enc(JSON.stringify(fh), m.id) })];
+  let st = SH.reduce(m, evs);
+  assert.equal(st.phase, 'play'); assert.equal(st.fleetKind, 'eigen'); assert.deepEqual(st.fleetIds, pick);
+  // Eine klassische Flotte passt nicht zur eigenen Auswahl
+  const wrong = [ev('jos', 'setup', { first: 'jos', fleet: 'eigen', pick }), ev('jos', 'fleet', { p: 'jos', f: enc(JSON.stringify(SH.randomFleet(Math.random, 'klassisch')), m.id) })];
+  assert.equal(SH.reduce(m, wrong).fleets.jos, null);
+  // Ungültige Auswahl → klassische Flotte
+  st = SH.reduce(m, [ev('jos', 'setup', { first: 'jos', fleet: 'eigen', pick: ['herz', 'stern'] })]);
+  assert.equal(st.fleetKind, 'klassisch'); assert.deepEqual(st.fleetIds, SH.FLEETS.klassisch.ids);
+  // Alles versenken → Sieg
+  const all = [...evs];
+  for (const pc of fh) for (const [x, y] of SH.cellsOf(pc)) all.push(ev('jos', 'shot', { x, y }));
+  st = SH.reduce(m, all);
+  assert.equal(st.winner, 'jos'); assert.equal(st.sunk.jos.length, 4);
+});
+
 
 test('Pools: groß, gültig, ohne Dopplungen', () => {
   assert.ok(WORDS.length > 3500, `Wörter: ${WORDS.length}`);
