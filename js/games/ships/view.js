@@ -9,7 +9,7 @@ import { burst, ring, flash, stamp, shake, trail } from '../../core/fx.js';
 import { sfx, haptic } from '../../core/sound.js';
 import { nav } from '../../core/router.js';
 import { createSession, addEvent, getSession } from '../../core/sync.js';
-import { reduce, N, FLEETS, MODES, AMMO, fleetPieces, pieceInfo, orientsOf, orientOf, cellsOf, fits, randomFleet, bombCells, FORMS, EIGEN, PICK_CELLS, pickCells, validPick, randomPick, PIECES } from './logic.js';
+import { reduce, N, FLEETS, MODES, AMMO, fleetPieces, pieceInfo, orientsOf, orientOf, cellsOf, fits, randomFleet, bombCells, FORMS, EIGEN, PICK_CELLS, pickCells, validPick, randomPick, PIECES, idsFor } from './logic.js';
 import { enc } from '../secret.js';
 import { pieceSVG } from './art.js';
 import { shell, partnerNote, whoSeg, resolveWho, radioCards, turnBanner, resultCard, finale, markCelebrated, waitCard } from '../common.js';
@@ -19,7 +19,7 @@ const RULES = [
   'Kurvig (kniffliger): Regenbogen als Bogen (5 Felder), Seeschlange in S-Form (4), Raupe in L-Form (4), Einhorn (4) und Herzchen (2). Nach dem ersten Treffer weißt du nicht, wohin die Figur weiterläuft!',
   'Mit Lücken (schwer): Pfotenspur (4 Felder schräg), Sternbild (4 im Zickzack) und Seifenblasen (3 im V) hängen nur über Eck zusammen – neben einem Treffer ist oft nichts! Dazu Katze und Herzchen.',
   'Winzlinge (sehr schwer): sieben Figuren – Einhorn, Wolke, Herzchen, Sternschnuppe und drei Winzlinge aus nur einem Feld: Marienkäfer, Muschel und Bonbon.',
-  `Eigene Flotte: Wer die Partie startet, sucht die Figuren selbst aus – zusammen genau ${PICK_CELLS} Felder. 16 Formen (auch Ecke, T, Kreuz und Rechteck), jede in mindestens drei Designs – Panda, Axolotl, Reh, Wal, Pinguin, Elefant … Jedes Design einmal. Beide spielen mit denselben Figuren.`,
+  `Eigene Flotte: Jeder sucht vor dem Verstecken seine eigenen Figuren aus – zusammen genau ${PICK_CELLS} Felder. 16 Formen (auch Ecke, T, Kreuz und Rechteck), jede in mindestens drei Designs – Panda, Axolotl, Reh, Wal, Pinguin, Elefant … Jedes Design einmal. Welche Figuren der andere hat, seht ihr oben beim Schießen – wo sie liegen, nicht.`,
   'Zum Platzieren ziehen, zum Drehen antippen (kurvige Figuren werden dabei auch gespiegelt) – oder einfach „Zufällig“.',
   'Abwechselnd schießt ihr aufs Meer des anderen. Bei einem Treffer darfst du nochmal.',
   'Einmal pro Spiel gibt es den Spezialschuss: Er trifft ein ganzes 3×3-Feld.',
@@ -72,91 +72,25 @@ export function setup(root) {
   let first = p;
   const savedFleet = get('shipsFleet', 'kurvig');
   let fleet = FLEETS[savedFleet] || savedFleet === 'eigen' ? savedFleet : 'kurvig';
-  // Eigene Flotte: zuletzt gewählte Figuren (nur bekannte, jede einmal)
-  let pick = [...new Set((get('shipsPick', null) || []).filter((id) => PIECES[id]))];
-  if (!pick.length) pick = ['panda', 'axolotl', 'reh', 'igel', 'delfin', 'kaefer'];
   let rules = MODES[get('shipsRules', 'normal')] ? get('shipsRules', 'normal') : 'normal';
   body.innerHTML = `
     <div class="setup stack">
       <div class="ships-hero" aria-hidden="true"><div class="sh-water"></div>${['einhorn', 'schlange', 'herz'].map((id, i) => `<div class="sh-bob b${i}">${pieceSVG(id)}</div>`).join('')}</div>
       <p class="lead measure">Versteckt eure Figuren und findet die des anderen. Bei Treffer darfst du nochmal!</p>
-      <section class="setup-sec stack"><h2 class="setup-h">Welche Figuren?</h2><div data-slot="fleet" class="ships-setup-cards"></div><div class="pick stack" data-slot="pick" hidden></div></section>
+      <section class="setup-sec stack"><h2 class="setup-h">Welche Figuren?</h2><div data-slot="fleet" class="ships-setup-cards"></div></section>
       <section class="setup-sec stack"><h2 class="setup-h">Wie schwer?</h2><div data-slot="rules" class="ships-mode-cards"></div><p class="hint" data-slot="rules-tx"></p></section>
       <section class="setup-sec stack"><h2 class="setup-h">Wer schießt zuerst?</h2><div data-slot="first"></div></section>
       ${partnerNote(mode)}
-      <p class="hint pk-start-hint" data-slot="start-hint" hidden></p>
       <button class="btn primary big block" type="button" data-a="start">${icon('sparkle')}<span>Los geht’s</span></button>
     </div>`;
   const fleetArt = (kind) => `<span class="fleet-art">${fleetPieces(kind).map((f) => `<span class="fa" style="--bw:${f.bw};--bh:${f.bh}">${pieceSVG(f.id)}</span>`).join('')}</span>`;
   const startBtn = body.querySelector('[data-a="start"]');
-  const pickBox = body.querySelector('[data-slot="pick"]');
   body.querySelector('[data-slot="fleet"]').append(radioCards({
     label: 'Welche Figuren?', value: fleet,
     options: [...Object.values(FLEETS).map((f) => ({ value: f.id, title: f.title, sub: f.sub, art: fleetArt(f.id) })),
       { value: EIGEN.id, title: EIGEN.title, sub: EIGEN.sub, art: fleetArt(['panda', 'axolotl', 'reh', 'fuchs']) }],
-    onChange: (v) => { fleet = v; set('shipsFleet', v); showPick(); },
+    onChange: (v) => { fleet = v; set('shipsFleet', v); },
   }));
-  // ---- Eigene Flotte aussuchen ----
-  const formIcon = (f) => {
-    const o = orientsOf(f.ids[0])[0];
-    return `<svg class="pk-shape" viewBox="0 0 ${o.w * 10} ${o.h * 10}" style="--w:${o.w};--h:${o.h}" aria-hidden="true">${o.cells.map(([x, y]) => `<rect x="${x * 10 + 1}" y="${y * 10 + 1}" width="8" height="8" rx="2"/>`).join('')}</svg>`;
-  };
-  pickBox.innerHTML = `
-    <div class="pk-sum" aria-live="polite">
-      <p class="pk-line"><span><b class="tnum" data-slot="pk-n">0</b> Felder</span><span class="soft" data-slot="pk-c"></span></p>
-      <div class="pk-bar" aria-hidden="true"><i data-slot="pk-bar"></i></div>
-      <p class="pk-hint" data-slot="pk-hint"></p>
-      <div class="row pk-tools"><button class="btn small grow" type="button" data-a="pk-rand">${icon('dice')}<span>Zufällig</span></button><button class="btn small quiet" type="button" data-a="pk-clear">${icon('undo')}<span>Leeren</span></button></div>
-    </div>
-    ${FORMS.map((f) => `<div class="pk-form">
-      <h3 class="pk-fh">${formIcon(f)}<span>${esc(f.title)}</span><span class="soft">${f.len} ${f.len === 1 ? 'Feld' : 'Felder'}</span></h3>
-      <div class="pk-row">${f.ids.map((id) => { const pi = PIECES[id]; return `<button class="pk-t" type="button" data-id="${id}" aria-pressed="false" aria-label="${esc(pi.name)}, ${pi.len} ${pi.len === 1 ? 'Feld' : 'Felder'}"><span class="pk-art">${pieceSVG(id)}</span><span class="pk-name">${esc(pi.name)}</span><span class="pk-ok" aria-hidden="true">${icon('check')}</span></button>`; }).join('')}</div>
-    </div>`).join('')}`;
-  const paintPick = () => {
-    const n = pickCells(pick);
-    const sel = new Set(pick);
-    pickBox.querySelector('[data-slot="pk-n"]').textContent = n;
-    pickBox.querySelector('[data-slot="pk-c"]').textContent = `${pick.length} ${pick.length === 1 ? 'Figur' : 'Figuren'}`;
-    const bar = pickBox.querySelector('[data-slot="pk-bar"]');
-    bar.style.width = `${Math.min(1, n / PICK_CELLS) * 100}%`;
-    bar.classList.toggle('ok', n === PICK_CELLS);
-    const left = PICK_CELLS - n;
-    const hint = left > 0 ? `Noch ${left} ${left === 1 ? 'Feld' : 'Felder'} – genau ${PICK_CELLS} müssen es sein.` : `Passt genau! ${PICK_CELLS} Felder.`;
-    pickBox.querySelector('[data-slot="pk-hint"]').textContent = hint;
-    pickBox.querySelector('[data-slot="pk-hint"]').classList.toggle('ok', n === PICK_CELLS);
-    pickBox.querySelectorAll('.pk-t').forEach((b) => {
-      const on = sel.has(b.dataset.id);
-      b.setAttribute('aria-pressed', String(on));
-      b.classList.toggle('over', !on && n + PIECES[b.dataset.id].len > PICK_CELLS);
-    });
-    const eigen = fleet === 'eigen';
-    const ok = !eigen || validPick(pick);
-    startBtn.disabled = !ok;
-    const sh = body.querySelector('[data-slot="start-hint"]');
-    sh.hidden = ok;
-    sh.textContent = ok ? '' : `Sucht noch Figuren aus: ${PICK_CELLS - n} ${PICK_CELLS - n === 1 ? 'Feld fehlt' : 'Felder fehlen'}.`;
-  };
-  const showPick = () => { pickBox.hidden = fleet !== 'eigen'; paintPick(); };
-  const savePick = () => set('shipsPick', pick);
-  pickBox.addEventListener('click', (e) => {
-    const a = e.target.closest('[data-a]')?.dataset.a;
-    if (a === 'pk-rand') { pick = randomPick(); savePick(); paintPick(); sfx.sparkle(); haptic(10); return; }
-    if (a === 'pk-clear') { pick = []; savePick(); paintPick(); sfx.tap(); return; }
-    const t = e.target.closest('.pk-t');
-    if (!t) return;
-    const id = t.dataset.id;
-    if (pick.includes(id)) { pick = pick.filter((x) => x !== id); sfx.tap(); haptic(6); }
-    else if (pickCells(pick) + PIECES[id].len > PICK_CELLS) {
-      sfx.bad(); shake(t, 5);
-      toast(`Genau ${PICK_CELLS} Felder – die passt nicht mehr rein. Nimm erst eine Figur raus.`, { key: 'game', icon: 'info' });
-      return;
-    } else {
-      pick = [...pick, id]; sfx.pop(); haptic(8);
-      if (motionOK()) t.querySelector('.pk-art')?.animate([{ transform: 'scale(.8)' }, { transform: 'scale(1.12)' }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.34,1.56,.64,1)' });
-    }
-    savePick(); paintPick();
-  });
-  showPick();
   const rulesTx = () => {
     body.querySelector('[data-slot="rules-tx"]').textContent = {
       normal: 'Bei einem Treffer darfst du nochmal. Versenkte Figuren tauchen sofort auf.',
@@ -172,12 +106,77 @@ export function setup(root) {
   rulesTx();
   body.querySelector('[data-slot="first"]').append(whoSeg({ label: 'Wer schießt zuerst?', value: first, random: true, onChange: (v) => { first = v; } }));
   startBtn.addEventListener('click', () => {
-    if (fleet === 'eigen' && !validPick(pick)) { paintPick(); return; }
     sfx.pop(); haptic(12);
-    const id = createSession('ships', mode, fleet === 'eigen' ? { first: resolveWho(first), fleet, pick: pick.slice(), rules } : { first: resolveWho(first), fleet, rules });
+    const id = createSession('ships', mode, { first: resolveWho(first), fleet, rules });
     nav('#/spiel/' + id, { replace: true });
   });
   return cleanup;
+}
+
+// ---------- Eigene Flotte aussuchen (jeder für sich, vor dem Verstecken) ----------
+const formIcon = (f) => {
+  const o = orientsOf(f.ids[0])[0];
+  return `<svg class="pk-shape" viewBox="0 0 ${o.w * 10} ${o.h * 10}" style="--w:${o.w};--h:${o.h}" aria-hidden="true">${o.cells.map(([x, y]) => `<rect x="${x * 10 + 1}" y="${y * 10 + 1}" width="8" height="8" rx="2"/>`).join('')}</svg>`;
+};
+function makePicker({ owner, onDone }) {
+  const key = 'shipsPick_' + owner;
+  let pick = [...new Set((get(key, null) || get('shipsPick', null) || []).filter((id) => PIECES[id]))];
+  if (!validPick(pick) && !pick.length) pick = randomPick();
+  const box = h('div', { class: 'pick stack' });
+  box.innerHTML = `
+    <div class="pk-sum" aria-live="polite">
+      <p class="pk-line"><span><b class="tnum" data-slot="pk-n">0</b> Felder</span><span class="soft" data-slot="pk-c"></span></p>
+      <div class="pk-bar" aria-hidden="true"><i data-slot="pk-bar"></i></div>
+      <p class="pk-hint" data-slot="pk-hint"></p>
+      <div class="row pk-tools"><button class="btn small grow" type="button" data-a="pk-rand">${icon('dice')}<span>Zufällig</span></button><button class="btn small quiet" type="button" data-a="pk-clear">${icon('undo')}<span>Leeren</span></button></div>
+    </div>
+    ${FORMS.map((f) => `<div class="pk-form">
+      <h3 class="pk-fh">${formIcon(f)}<span>${esc(f.title)}</span><span class="soft">${f.len} ${f.len === 1 ? 'Feld' : 'Felder'}</span></h3>
+      <div class="pk-row">${f.ids.map((id) => { const pi = PIECES[id]; return `<button class="pk-t" type="button" data-id="${id}" aria-pressed="false" aria-label="${esc(pi.name)}, ${pi.len} ${pi.len === 1 ? 'Feld' : 'Felder'}"><span class="pk-art">${pieceSVG(id)}</span><span class="pk-name">${esc(pi.name)}</span><span class="pk-ok" aria-hidden="true">${icon('check')}</span></button>`; }).join('')}</div>
+    </div>`).join('')}
+    <button class="btn primary big block pk-go" type="button" data-a="pk-go">${icon('check')}<span>Weiter zum Verstecken</span></button>`;
+  const go = box.querySelector('[data-a="pk-go"]');
+  const paint = () => {
+    const n = pickCells(pick);
+    const sel = new Set(pick);
+    box.querySelector('[data-slot="pk-n"]').textContent = n;
+    box.querySelector('[data-slot="pk-c"]').textContent = `${pick.length} ${pick.length === 1 ? 'Figur' : 'Figuren'}`;
+    const bar = box.querySelector('[data-slot="pk-bar"]');
+    bar.style.width = `${Math.min(1, n / PICK_CELLS) * 100}%`;
+    bar.classList.toggle('ok', n === PICK_CELLS);
+    const left = PICK_CELLS - n;
+    const hint = box.querySelector('[data-slot="pk-hint"]');
+    hint.textContent = left > 0 ? `Noch ${left} ${left === 1 ? 'Feld' : 'Felder'} – genau ${PICK_CELLS} müssen es sein.` : `Passt genau! ${PICK_CELLS} Felder.`;
+    hint.classList.toggle('ok', n === PICK_CELLS);
+    box.querySelectorAll('.pk-t').forEach((b) => {
+      const on = sel.has(b.dataset.id);
+      b.setAttribute('aria-pressed', String(on));
+      b.classList.toggle('over', !on && n + PIECES[b.dataset.id].len > PICK_CELLS);
+    });
+    go.disabled = !validPick(pick);
+  };
+  const save = () => set(key, pick);
+  box.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-a]')?.dataset.a;
+    if (a === 'pk-go') { if (validPick(pick)) { sfx.pop(); haptic(12); onDone(pick.slice()); } return; }
+    if (a === 'pk-rand') { pick = randomPick(); save(); paint(); sfx.sparkle(); haptic(10); return; }
+    if (a === 'pk-clear') { pick = []; save(); paint(); sfx.tap(); return; }
+    const t = e.target.closest('.pk-t');
+    if (!t) return;
+    const id = t.dataset.id;
+    if (pick.includes(id)) { pick = pick.filter((x) => x !== id); sfx.tap(); haptic(6); }
+    else if (pickCells(pick) + PIECES[id].len > PICK_CELLS) {
+      sfx.bad(); shake(t, 5);
+      toast(`Genau ${PICK_CELLS} Felder – die passt nicht mehr rein. Nimm erst eine Figur raus.`, { key: 'game', icon: 'info' });
+      return;
+    } else {
+      pick = [...pick, id]; sfx.pop(); haptic(8);
+      if (motionOK()) t.querySelector('.pk-art')?.animate([{ transform: 'scale(.8)' }, { transform: 'scale(1.12)' }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+    }
+    save(); paint();
+  });
+  paint();
+  return box;
 }
 
 // ---------- Meer (Spielfeld) ----------
@@ -221,12 +220,22 @@ export function play(root, sid) {
   // ====================================================================
   // Platzieren
   // ====================================================================
-  function renderPlace(owner) {
+  function renderPlace(owner, chosen = null) {
     view = 'place:' + owner;
+    // Eigene Flotte: erst aussuchen, dann verstecken
+    if (st.ownPick && !chosen) {
+      const wrap = h('div', { class: 'place stack' });
+      wrap.innerHTML = `<div class="phase-head"><h2>${remote ? 'Such deine Figuren aus' : `${esc(nameOf(owner))}, such deine Figuren aus`}</h2>
+        <p class="soft">Genau ${PICK_CELLS} Felder – ${esc(nameOf(other(owner)))} sieht später, welche Figuren du hast, aber nicht wo.</p></div>`;
+      wrap.append(makePicker({ owner, onDone: (ids) => renderPlace(owner, ids) }));
+      setBody(wrap);
+      return;
+    }
+    const myIds = chosen || st.fleetIds;
     const placed = new Map();
     const box = h('div', { class: 'place stack' });
     box.innerHTML = `<div class="phase-head"><h2>${remote ? 'Versteck deine Figuren' : `${esc(nameOf(owner))}, versteck deine Figuren`}</h2>
-      <p class="soft">Ziehen zum Platzieren, antippen zum Drehen${fleetPieces(st.fleetIds).some((f) => f.curvy) ? ' und Spiegeln' : ''}.${fleetPieces(st.fleetIds).some((f) => f.gaps) ? ' In die Lücken passen andere Figuren!' : ''}</p></div>`;
+      <p class="soft">Ziehen zum Platzieren, antippen zum Drehen${fleetPieces(myIds).some((f) => f.curvy) ? ' und Spiegeln' : ''}.${fleetPieces(myIds).some((f) => f.gaps) ? ' In die Lücken passen andere Figuren!' : ''}</p></div>`;
     const sea = makeSea('mine placing');
     const tray = h('div', { class: 'tray', 'aria-label': 'Figuren zum Platzieren' });
     const tools = h('div', { class: 'row place-tools' });
@@ -239,7 +248,7 @@ export function play(root, sid) {
     sea.style.setProperty('--cell', `${sea.clientWidth / N}px`);
     const piecesLayer = sea.querySelector('.sea-pieces');
 
-    const kind = st.fleetIds;
+    const kind = myIds;
     const FL = fleetPieces(kind);
     const list = () => [...placed.entries()].map(([id, v]) => ({ id, ...v }));
     function renderAll(animIds = []) {
@@ -472,7 +481,7 @@ export function play(root, sid) {
     // Figurenstatus des Gegners
     const fog = fogged();
     el.status.classList.toggle('fog', fog);
-    el.status.innerHTML = `<span class="fs-lab">${esc(`Figuren von ${nameOf(foe)}`)}${fog ? ' – im Nebel versteckt' : ''}</span>` + fleetPieces(st.fleetIds).map((f) => `<span class="fs${!fog && st.sunk[s].includes(f.id) ? ' gone' : ''}" title="${f.name}" style="--bh:${Math.min(f.bh, 2)}">${pieceSVG(f.id)}</span>`).join('');
+    el.status.innerHTML = `<span class="fs-lab">${esc(`Figuren von ${nameOf(foe)}`)}${fog ? ' – im Nebel versteckt' : ''}</span>` + fleetPieces(idsFor(st, foe)).map((f) => `<span class="fs${!fog && st.sunk[s].includes(f.id) ? ' gone' : ''}" title="${f.name}" style="--bh:${Math.min(f.bh, 2)}">${pieceSVG(f.id)}</span>`).join('');
     if (st.ammo != null) {
       const left = (q) => Math.max(0, st.ammo - st.used[q]);
       const n = left(s);
@@ -610,7 +619,7 @@ export function play(root, sid) {
         : st.outOfAmmo ? ['Alle Schüsse verschossen!', `Treffer: ${esc(nameOf('jos'))} <b>${st.hitsBy.jos}</b> · ${esc(nameOf('joh'))} <b>${st.hitsBy.joh}</b>`, `Versenkt: ${st.sunk.jos.length} : ${st.sunk.joh.length}`]
         : [`${esc(nameOf(w))} hat alle Figuren gefunden – mit ${st.used[w] || st.shots[w].length} Schüssen.`],
       rematchLabel: 'Nochmal spielen',
-      onRematch: () => { const id = createSession('ships', mode, { first: other(st.first), fleet: st.fleetKind, ...(st.fleetKind === 'eigen' ? { pick: st.fleetIds.slice() } : {}), rules: st.rules }); nav('#/spiel/' + id, { replace: true }); },
+      onRematch: () => { const id = createSession('ships', mode, { first: other(st.first), fleet: st.fleetKind, rules: st.rules }); nav('#/spiel/' + id, { replace: true }); },
     });
     el.box.append(card);
   }

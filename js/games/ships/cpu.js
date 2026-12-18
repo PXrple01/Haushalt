@@ -2,7 +2,7 @@
 // versenkte Figuren. Verspielt: schießt zufällig, verfolgt Treffer nur manchmal. Clever: sucht rund um Treffer weiter
 // und schießt sonst im Schachbrettmuster. Profi: rechnet für jedes Feld aus, wie viele Lagen der übrigen Figuren
 // dort hindurchgehen (Wahrscheinlichkeitskarte), und zündet den Spezialschuss dort, wo am meisten zu holen ist.
-import { N, PIECES, orientsOf, cellsOf, randomFleet } from './logic.js';
+import { N, PIECES, orientsOf, cellsOf, randomFleet, idsFor, randomPick } from './logic.js';
 import { enc } from '../secret.js';
 
 const key = (x, y) => y * N + x;
@@ -39,7 +39,7 @@ function knowledge(st, me) {
     else if (sunk.includes(r.piece)) dead.add(k);
     else open.add(k);
   }
-  const left = st.fleetIds.filter((id) => !sunk.includes(id));
+  const left = idsFor(st, me === 'jos' ? 'joh' : 'jos').filter((id) => !sunk.includes(id));
   return { shot, miss, open, dead, left, fog };
 }
 
@@ -95,7 +95,8 @@ function argmax(h, keys) {
 export function act(st, me, { level, meta }) {
   if (st.phase === 'setup') {
     if (st.fleets[me]) return null;
-    const f = level === 'schwer' ? spreadFleet(st.fleetIds) : randomFleet(Math.random, st.fleetIds);
+    const ids = st.ownPick ? randomPick() : st.fleetIds;
+    const f = level === 'schwer' ? spreadFleet(ids) : randomFleet(Math.random, ids);
     return { ty: 'fleet', d: { p: me, f: enc(JSON.stringify(f), meta.id) }, wait: 1600 + Math.random() * 1200 };
   }
   if (st.phase !== 'play' || st.turn !== me) return null;
@@ -103,7 +104,7 @@ export function act(st, me, { level, meta }) {
   const kn = knowledge(st, me);
   const cand = free(kn);
   if (!cand.length) return null;
-  const diag = st.fleetIds.some((id) => PIECES[id]?.gaps);
+  const diag = idsFor(st, me === 'jos' ? 'joh' : 'jos').some((id) => PIECES[id]?.gaps);
   const wait = 1300 + Math.random() * 900;
   let k, bomb = false;
 

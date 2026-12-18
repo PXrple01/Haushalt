@@ -426,9 +426,20 @@ test('Herzchen versenken: eigene Flotte (genau 18 Felder, jedes Design einmal, m
   // Eine klassische Flotte passt nicht zur eigenen Auswahl
   const wrong = [ev('jos', 'setup', { first: 'jos', fleet: 'eigen', pick }), ev('jos', 'fleet', { p: 'jos', f: enc(JSON.stringify(SH.randomFleet(Math.random, 'klassisch')), m.id) })];
   assert.equal(SH.reduce(m, wrong).fleets.jos, null);
-  // Ungültige Auswahl → klassische Flotte
-  st = SH.reduce(m, [ev('jos', 'setup', { first: 'jos', fleet: 'eigen', pick: ['herz', 'stern'] })]);
-  assert.equal(st.fleetKind, 'klassisch'); assert.deepEqual(st.fleetIds, SH.FLEETS.klassisch.ids);
+  // Jeder seine eigene Flotte (Setup ohne pick)
+  const pa = ['elefant', 'nilpferd', 'schaf'], pb = ['panda', 'axolotl', 'reh', 'igel', 'delfin', 'kaefer'];
+  const fa = SH.randomFleet(Math.random, pa), fb = SH.randomFleet(Math.random, pb);
+  const own = [ev('jos', 'setup', { first: 'jos', fleet: 'eigen' }), ev('jos', 'fleet', { p: 'jos', f: enc(JSON.stringify(fa), m.id) }), ev('jos', 'fleet', { p: 'joh', f: enc(JSON.stringify(fb), m.id) })];
+  st = SH.reduce(m, own);
+  assert.equal(st.phase, 'play'); assert.ok(st.ownPick);
+  assert.deepEqual(SH.idsFor(st, 'jos'), pa); assert.deepEqual(SH.idsFor(st, 'joh'), pb);
+  // Flotte mit 14 Feldern wird nicht angenommen
+  const bad = SH.randomFleet(Math.random, ['panda', 'axolotl', 'reh', 'igel', 'herz']);
+  assert.equal(SH.reduce(m, [own[0], ev('jos', 'fleet', { p: 'jos', f: enc(JSON.stringify(bad), m.id) })]).fleets.jos, null);
+  const all2 = [...own];
+  for (const pc of fb) for (const [x, y] of SH.cellsOf(pc)) all2.push(ev('jos', 'shot', { x, y }));
+  st = SH.reduce(m, all2);
+  assert.equal(st.winner, 'jos'); assert.equal(st.sunk.jos.length, 6);
   // Alles versenken → Sieg
   const all = [...evs];
   for (const pc of fh) for (const [x, y] of SH.cellsOf(pc)) all.push(ev('jos', 'shot', { x, y }));

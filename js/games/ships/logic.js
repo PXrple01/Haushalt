@@ -2,7 +2,8 @@
 // 8×8-Meer. Vier feste Flotten: „Klassisch“ (gerade Figuren), „Kurvig“ (Regenbogen-Bogen, Seeschlange in S-Form, Raupe in L-Form),
 // „Mit Lücken“ (Pfotenspur, Sternbild, Seifenblasen – Felder nur über Eck verbunden) und „Winzlinge“ (sieben Figuren, drei aus einem Feld).
 // Dazu „Eigene Flotte“: Wer die Partie startet, sucht Figuren aus (jede Form in mindestens drei Designs, jedes Design einmal),
-// zusammen genau PICK_CELLS Felder. Beide spielen mit denselben Figuren (setup.pick).
+// zusammen genau PICK_CELLS Felder. Jeder sucht seine eigene Flotte aus (die Figuren stehen in seinem fleet-Ereignis);
+// ältere Partien mit setup.pick: beide dieselben Figuren.
 // Abwechselnd schießen, bei Treffer nochmal. Einmal pro Spiel ein Spezialschuss (3×3).
 // Spielarten (setup.rules): 'normal' · 'nebel' (ob eine Figur versenkt ist, verrät das Meer erst am Ende)
 //   · 'munition' (jeder hat nur AMMO Schüsse; sind alle verschossen, gewinnt, wer mehr getroffen hat).
@@ -144,7 +145,7 @@ export const FORMS = [
 ];
 for (const f of FORMS) f.len = SHAPES[f.ids[0]].length;
 export const PICK_CELLS = 18, PICK_MIN = PICK_CELLS, PICK_MAX = PICK_CELLS;
-export const EIGEN = { id: 'eigen', title: 'Eigene Flotte', sub: `Selbst aussuchen – genau ${PICK_CELLS} Felder` };
+export const EIGEN = { id: 'eigen', title: 'Eigene Flotte', sub: `Jeder sucht selbst aus – genau ${PICK_CELLS} Felder` };
 export const pickCells = (ids) => (ids || []).reduce((a, id) => a + (SHAPES[id]?.length || 0), 0);
 // Gültige eigene Auswahl? (bekannte Designs, keins doppelt, genau PICK_CELLS Felder)
 export function validPick(ids) {
@@ -175,6 +176,8 @@ export const MODES = {
   nebel: { id: 'nebel', title: 'Nebel', sub: 'Versenkt? Erst am Ende!' },
   munition: { id: 'munition', title: 'Knapp', sub: `Nur ${AMMO} Schüsse` },
 };
+// Figuren eines Spielers (eigene Flotte: jeder seine; sonst alle dieselben)
+export const idsFor = (st, p) => (st.ownPick ? (st.fleets[p] ? st.fleets[p].map((x) => x.id) : []) : st.fleetIds);
 export const fleetOf = (kind) => FLEETS[kind] || FLEETS.klassisch;
 // kind: Name einer festen Flotte – oder gleich die Liste der Figuren (eigene Flotte)
 const idsOf = (kind) => (Array.isArray(kind) ? kind : fleetOf(kind).ids);
@@ -292,6 +295,7 @@ export function reduce(meta, evs) {
       case 'setup':
         st.first = st.turn = d.first === 'joh' ? 'joh' : 'jos';
         if (d.fleet === 'eigen' && validPick(d.pick)) { st.fleetKind = 'eigen'; st.fleetIds = d.pick.slice(); }
+        else if (d.fleet === 'eigen') { st.fleetKind = 'eigen'; st.fleetIds = null; st.ownPick = true; }
         else { st.fleetKind = FLEETS[d.fleet] ? d.fleet : 'klassisch'; st.fleetIds = FLEETS[st.fleetKind].ids; }
         st.rules = MODES[d.rules] ? d.rules : 'normal';
         st.ammo = st.rules === 'munition' ? AMMO : null;
@@ -301,7 +305,8 @@ export function reduce(meta, evs) {
         const p = meta.mode === 'remote' ? e.by : (d.p === 'joh' ? 'joh' : 'jos');
         let f = null;
         try { f = JSON.parse(dec(d.f, meta.id)); } catch { f = null; }
-        if (!validFleet(f, st.fleetIds)) break;
+        if (st.ownPick) { const ids = Array.isArray(f) ? f.map((x) => x?.id) : null; if (!validPick(ids) || !validFleet(f, ids)) break; }
+        else if (!validFleet(f, st.fleetIds)) break;
         st.fleets[p] = f.map((x) => ({ id: x.id, x: x.x, y: x.y, o: oIndex(x) }));
         if (st.fleets.jos && st.fleets.joh) { st.phase = 'play'; st.turn = st.first; }
         break;
