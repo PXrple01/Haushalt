@@ -481,7 +481,11 @@ export function play(root, sid) {
     // Figurenstatus des Gegners
     const fog = fogged();
     el.status.classList.toggle('fog', fog);
-    el.status.innerHTML = `<span class="fs-lab">${esc(`Figuren von ${nameOf(foe)}`)}${fog ? ' – im Nebel versteckt' : ''}</span>` + fleetPieces(idsFor(st, foe)).map((f) => `<span class="fs${!fog && st.sunk[s].includes(f.id) ? ' gone' : ''}" title="${f.name}" style="--bh:${Math.min(f.bh, 2)}">${pieceSVG(f.id)}</span>`).join('');
+    // Eigene Flotte: die Figuren des Gegners bleiben geheim, nur Versenktes wird gezeigt
+    const secret = st.ownPick && st.phase !== 'end';
+    const shown = secret ? fleetPieces(idsFor(st, foe)).filter((f) => !fog && st.sunk[s].includes(f.id)) : fleetPieces(idsFor(st, foe));
+    const lab = secret ? `Versenkt bei ${nameOf(foe)}` : `Figuren von ${nameOf(foe)}`;
+    el.status.innerHTML = `<span class="fs-lab">${esc(lab)}${fog ? ' – im Nebel versteckt' : ''}${secret && !shown.length ? ': noch nichts – die Figuren bleiben geheim' : ''}</span>` + shown.map((f) => `<span class="fs${!fog && !secret && st.sunk[s].includes(f.id) ? ' gone' : ''}" title="${f.name}" style="--bh:${Math.min(f.bh, 2)}">${pieceSVG(f.id)}</span>`).join('');
     if (st.ammo != null) {
       const left = (q) => Math.max(0, st.ammo - st.used[q]);
       const n = left(s);

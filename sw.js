@@ -1,7 +1,7 @@
 // Offline-Start für die Kicherkiste.
 // Immer zuerst aus dem Netz laden (neue Versionen kommen sofort an). Ohne Netz startet die zuletzt gespeicherte Version.
 // Die Dateiliste wird mit `node tests/update-sw.mjs` neu erzeugt (Version hochzählen bei jeder Veröffentlichung).
-const CACHE = 'kicherkiste-v38';
+const CACHE = 'kicherkiste-v39';
 const FILES = {
   "./": "afc4bb744d",
   "./index.html": "afc4bb744d",
@@ -163,7 +163,7 @@ const FILES = {
   "./js/games/ships/art.js": "0f5164b224",
   "./js/games/ships/cpu.js": "45b0688f78",
   "./js/games/ships/logic.js": "6eb3222446",
-  "./js/games/ships/view.js": "cdd9fa77f6",
+  "./js/games/ships/view.js": "6d2b27d83e",
   "./js/games/solo-ui.js": "03f89de16b",
   "./js/games/stars/logic.js": "a23c93ebb8",
   "./js/games/stars/view.js": "ac199c2565",
@@ -192,7 +192,7 @@ const FILES = {
   "./js/screens/setup.js": "74c11aeec9",
   "./js/screens/tagebuch.js": "c29be6e72d",
   "./js/screens/wer.js": "26c29df851",
-  "./js/version.js": "91e7e52c37",
+  "./js/version.js": "83e5fc2351",
   "./assets/fonts/anton.woff2": "b9beea0804",
   "./assets/fonts/caveat.woff2": "e25ad33cc7",
   "./assets/fonts/mochiy-pop-one.woff2": "21e4d04218",

@@ -57,7 +57,7 @@ const choose = async (page, ids) => {
   const s = await stateOf(page);
   check(s.phase === 'play' && s.own && [...s.jos].sort().join() === 'delfin,giraffe,panda,regenbogen' && [...s.joh].sort().join() === 'elefant,nilpferd,schaf', `Jeder hat seine eigene Flotte (${s.jos} | ${s.joh})`);
   const shown = await page.locator('.fleet-status .fs').count();
-  check(shown === 3 || shown === 4, `Figurenleiste zeigt die Figuren des Gegners (${shown})`);
+  check(shown === 0 && (await page.locator('.fleet-status').textContent()).includes('geheim'), `Gegner-Figuren bleiben geheim (${shown})`);
   await page.screenshot({ path: `${OUT}/ef-schlacht.png` });
   check(!errors.length, 'Keine Fehler: ' + errors.join(' | '));
   await ctx.close();
@@ -83,7 +83,7 @@ const choose = async (page, ids) => {
   const sa = await stateOf(a, 'a'), sb = await stateOf(b, 'b');
   check(sa.phase === 'play' && sb.phase === 'play', 'Fern: beide im Spiel');
   check(sa.jos.join() === 'otter,eule,fledermaus,reh,axolotl' && sa.joh.join() === 'biene,pinguin,hai,schnecke' && JSON.stringify(sa) === JSON.stringify(sb), 'Fern: jeder seine Flotte, beide Handys gleich');
-  check(await a.locator('.fleet-status .fs').count() === 4 && await b.locator('.fleet-status .fs').count() === 5, 'Fern: jeder sieht die Figuren des anderen');
+  check(await a.locator('.fleet-status .fs').count() === 0 && await b.locator('.fleet-status .fs').count() === 0, 'Fern: Figuren des anderen bleiben geheim');
   check(!A.errors.length && !B.errors.length, 'Fern: keine Fehler ' + A.errors.concat(B.errors).join(' | '));
 }
 console.log(problems.length ? `PROBLEME:\n- ${problems.join('\n- ')}` : 'Alles gut.');
