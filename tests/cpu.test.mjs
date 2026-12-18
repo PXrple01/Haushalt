@@ -55,10 +55,10 @@ for (const fleet of ['klassisch', 'kurvig', 'luecken', 'winzig']) {
     const { st } = await simulate('ships', { first: 'jos', fleet: 'eigen', pick, rules: i % 2 ? 'nebel' : 'normal' }, { levels: { jos: lv, joh: 'schwer' } });
     ok(st.fleetKind === 'eigen' && st.phase === 'end' && !st.aborted && st.fleets.jos.length === pick.length, `ships eigen ${pick.join(',')} (${lv}) endet`);
   }
-  // Schwerster Fall: lauter Figuren mit Lücken, 22 Felder
-  const worst = ['pfote', 'enten', 'gluehwurm', 'quallen', 'fledermaus', 'igel'];
+  // Schwerster Fall: lauter Figuren mit Lücken, 18 Felder
+  const worst = ['pfote', 'enten', 'gluehwurm', 'quallen', 'igel'];
   const { st } = await simulate('ships', { first: 'joh', fleet: 'eigen', pick: worst }, { levels: { jos: 'schwer', joh: 'mittel' } });
-  ok(st.phase === 'end' && !st.aborted, 'ships eigen: 22 Felder mit Lücken endet');
+  ok(st.phase === 'end' && !st.aborted, 'ships eigen: 18 Felder mit Lücken endet');
 }
 {
   let shotsPro = 0, shotsEasy = 0;

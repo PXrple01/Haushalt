@@ -2,7 +2,7 @@
 // 8×8-Meer. Vier feste Flotten: „Klassisch“ (gerade Figuren), „Kurvig“ (Regenbogen-Bogen, Seeschlange in S-Form, Raupe in L-Form),
 // „Mit Lücken“ (Pfotenspur, Sternbild, Seifenblasen – Felder nur über Eck verbunden) und „Winzlinge“ (sieben Figuren, drei aus einem Feld).
 // Dazu „Eigene Flotte“: Wer die Partie startet, sucht Figuren aus (jede Form in mindestens drei Designs, jedes Design einmal),
-// zusammen PICK_MIN bis PICK_MAX Felder. Beide spielen mit denselben Figuren (setup.pick).
+// zusammen genau PICK_CELLS Felder. Beide spielen mit denselben Figuren (setup.pick).
 // Abwechselnd schießen, bei Treffer nochmal. Einmal pro Spiel ein Spezialschuss (3×3).
 // Spielarten (setup.rules): 'normal' · 'nebel' (ob eine Figur versenkt ist, verrät das Meer erst am Ende)
 //   · 'munition' (jeder hat nur AMMO Schüsse; sind alle verschossen, gewinnt, wer mehr getroffen hat).
@@ -143,17 +143,17 @@ export const FORMS = [
   { id: 'v3', title: 'V, mit Lücken', ids: ['blasen', 'voegel', 'schmetterling'] },
 ];
 for (const f of FORMS) f.len = SHAPES[f.ids[0]].length;
-export const PICK_MIN = 14, PICK_MAX = 22;
-export const EIGEN = { id: 'eigen', title: 'Eigene Flotte', sub: `Selbst aussuchen – ${PICK_MIN} bis ${PICK_MAX} Felder` };
+export const PICK_CELLS = 18, PICK_MIN = PICK_CELLS, PICK_MAX = PICK_CELLS;
+export const EIGEN = { id: 'eigen', title: 'Eigene Flotte', sub: `Selbst aussuchen – genau ${PICK_CELLS} Felder` };
 export const pickCells = (ids) => (ids || []).reduce((a, id) => a + (SHAPES[id]?.length || 0), 0);
-// Gültige eigene Auswahl? (bekannte Designs, keins doppelt, PICK_MIN–PICK_MAX Felder)
+// Gültige eigene Auswahl? (bekannte Designs, keins doppelt, genau PICK_CELLS Felder)
 export function validPick(ids) {
   if (!Array.isArray(ids) || !ids.length || ids.length > 30) return false;
   if (ids.some((id) => typeof id !== 'string' || !PIECES[id]) || new Set(ids).size !== ids.length) return false;
   const n = pickCells(ids);
   return n >= PICK_MIN && n <= PICK_MAX;
 }
-// Zufällige eigene Auswahl: bunt gemischt, 14–18 Felder
+// Zufällige eigene Auswahl: bunt gemischt, genau PICK_CELLS Felder
 export function randomPick(rng = Math.random) {
   for (let t = 0; t < 200; t++) {
     const all = Object.keys(PIECES).map((id) => [rng(), id]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
@@ -161,12 +161,12 @@ export function randomPick(rng = Math.random) {
     let n = 0;
     for (const id of all) {
       const l = SHAPES[id].length;
-      if (n + l <= 18) { out.push(id); n += l; }
-      if (n >= PICK_MIN && rng() < .5) break;
+      if (n + l <= PICK_CELLS) { out.push(id); n += l; }
+      if (n === PICK_CELLS) break;
     }
     if (validPick(out)) return out;
   }
-  return ['panda', 'axolotl', 'reh', 'igel', 'delfin'];
+  return ['panda', 'axolotl', 'reh', 'igel', 'delfin', 'kaefer'];
 }
 
 export const AMMO = 30;

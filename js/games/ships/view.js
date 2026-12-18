@@ -9,7 +9,7 @@ import { burst, ring, flash, stamp, shake, trail } from '../../core/fx.js';
 import { sfx, haptic } from '../../core/sound.js';
 import { nav } from '../../core/router.js';
 import { createSession, addEvent, getSession } from '../../core/sync.js';
-import { reduce, N, FLEETS, MODES, AMMO, fleetPieces, pieceInfo, orientsOf, orientOf, cellsOf, fits, randomFleet, bombCells, FORMS, EIGEN, PICK_MIN, PICK_MAX, pickCells, validPick, randomPick, PIECES } from './logic.js';
+import { reduce, N, FLEETS, MODES, AMMO, fleetPieces, pieceInfo, orientsOf, orientOf, cellsOf, fits, randomFleet, bombCells, FORMS, EIGEN, PICK_CELLS, pickCells, validPick, randomPick, PIECES } from './logic.js';
 import { enc } from '../secret.js';
 import { pieceSVG } from './art.js';
 import { shell, partnerNote, whoSeg, resolveWho, radioCards, turnBanner, resultCard, finale, markCelebrated, waitCard } from '../common.js';
@@ -19,7 +19,7 @@ const RULES = [
   'Kurvig (kniffliger): Regenbogen als Bogen (5 Felder), Seeschlange in S-Form (4), Raupe in L-Form (4), Einhorn (4) und Herzchen (2). Nach dem ersten Treffer weißt du nicht, wohin die Figur weiterläuft!',
   'Mit Lücken (schwer): Pfotenspur (4 Felder schräg), Sternbild (4 im Zickzack) und Seifenblasen (3 im V) hängen nur über Eck zusammen – neben einem Treffer ist oft nichts! Dazu Katze und Herzchen.',
   'Winzlinge (sehr schwer): sieben Figuren – Einhorn, Wolke, Herzchen, Sternschnuppe und drei Winzlinge aus nur einem Feld: Marienkäfer, Muschel und Bonbon.',
-  `Eigene Flotte: Wer die Partie startet, sucht die Figuren selbst aus – zusammen ${PICK_MIN} bis ${PICK_MAX} Felder. 16 Formen (auch Ecke, T, Kreuz und Rechteck), jede in mindestens drei Designs – Panda, Axolotl, Reh, Wal, Pinguin, Elefant … Jedes Design einmal. Beide spielen mit denselben Figuren.`,
+  `Eigene Flotte: Wer die Partie startet, sucht die Figuren selbst aus – zusammen genau ${PICK_CELLS} Felder. 16 Formen (auch Ecke, T, Kreuz und Rechteck), jede in mindestens drei Designs – Panda, Axolotl, Reh, Wal, Pinguin, Elefant … Jedes Design einmal. Beide spielen mit denselben Figuren.`,
   'Zum Platzieren ziehen, zum Drehen antippen (kurvige Figuren werden dabei auch gespiegelt) – oder einfach „Zufällig“.',
   'Abwechselnd schießt ihr aufs Meer des anderen. Bei einem Treffer darfst du nochmal.',
   'Einmal pro Spiel gibt es den Spezialschuss: Er trifft ein ganzes 3×3-Feld.',
@@ -74,7 +74,7 @@ export function setup(root) {
   let fleet = FLEETS[savedFleet] || savedFleet === 'eigen' ? savedFleet : 'kurvig';
   // Eigene Flotte: zuletzt gewählte Figuren (nur bekannte, jede einmal)
   let pick = [...new Set((get('shipsPick', null) || []).filter((id) => PIECES[id]))];
-  if (!pick.length) pick = ['panda', 'axolotl', 'reh', 'igel', 'delfin'];
+  if (!pick.length) pick = ['panda', 'axolotl', 'reh', 'igel', 'delfin', 'kaefer'];
   let rules = MODES[get('shipsRules', 'normal')] ? get('shipsRules', 'normal') : 'normal';
   body.innerHTML = `
     <div class="setup stack">
@@ -104,7 +104,7 @@ export function setup(root) {
   pickBox.innerHTML = `
     <div class="pk-sum" aria-live="polite">
       <p class="pk-line"><span><b class="tnum" data-slot="pk-n">0</b> Felder</span><span class="soft" data-slot="pk-c"></span></p>
-      <div class="pk-bar" aria-hidden="true"><i data-slot="pk-bar"></i><span class="pk-min" style="--m:${PICK_MIN / PICK_MAX}"></span></div>
+      <div class="pk-bar" aria-hidden="true"><i data-slot="pk-bar"></i></div>
       <p class="pk-hint" data-slot="pk-hint"></p>
       <div class="row pk-tools"><button class="btn small grow" type="button" data-a="pk-rand">${icon('dice')}<span>Zufällig</span></button><button class="btn small quiet" type="button" data-a="pk-clear">${icon('undo')}<span>Leeren</span></button></div>
     </div>
@@ -118,22 +118,23 @@ export function setup(root) {
     pickBox.querySelector('[data-slot="pk-n"]').textContent = n;
     pickBox.querySelector('[data-slot="pk-c"]').textContent = `${pick.length} ${pick.length === 1 ? 'Figur' : 'Figuren'}`;
     const bar = pickBox.querySelector('[data-slot="pk-bar"]');
-    bar.style.width = `${Math.min(1, n / PICK_MAX) * 100}%`;
-    bar.classList.toggle('ok', n >= PICK_MIN);
-    const hint = n < PICK_MIN ? `Noch ${PICK_MIN - n} ${PICK_MIN - n === 1 ? 'Feld' : 'Felder'} – mindestens ${PICK_MIN} müssen es sein.` : n === PICK_MAX ? `Voll! Mehr als ${PICK_MAX} Felder gehen nicht.` : `Passt! Bis zu ${PICK_MAX} Felder gehen.`;
+    bar.style.width = `${Math.min(1, n / PICK_CELLS) * 100}%`;
+    bar.classList.toggle('ok', n === PICK_CELLS);
+    const left = PICK_CELLS - n;
+    const hint = left > 0 ? `Noch ${left} ${left === 1 ? 'Feld' : 'Felder'} – genau ${PICK_CELLS} müssen es sein.` : `Passt genau! ${PICK_CELLS} Felder.`;
     pickBox.querySelector('[data-slot="pk-hint"]').textContent = hint;
-    pickBox.querySelector('[data-slot="pk-hint"]').classList.toggle('ok', n >= PICK_MIN);
+    pickBox.querySelector('[data-slot="pk-hint"]').classList.toggle('ok', n === PICK_CELLS);
     pickBox.querySelectorAll('.pk-t').forEach((b) => {
       const on = sel.has(b.dataset.id);
       b.setAttribute('aria-pressed', String(on));
-      b.classList.toggle('over', !on && n + PIECES[b.dataset.id].len > PICK_MAX);
+      b.classList.toggle('over', !on && n + PIECES[b.dataset.id].len > PICK_CELLS);
     });
     const eigen = fleet === 'eigen';
     const ok = !eigen || validPick(pick);
     startBtn.disabled = !ok;
     const sh = body.querySelector('[data-slot="start-hint"]');
     sh.hidden = ok;
-    sh.textContent = ok ? '' : `Sucht noch Figuren aus: ${PICK_MIN - n} ${PICK_MIN - n === 1 ? 'Feld fehlt' : 'Felder fehlen'}.`;
+    sh.textContent = ok ? '' : `Sucht noch Figuren aus: ${PICK_CELLS - n} ${PICK_CELLS - n === 1 ? 'Feld fehlt' : 'Felder fehlen'}.`;
   };
   const showPick = () => { pickBox.hidden = fleet !== 'eigen'; paintPick(); };
   const savePick = () => set('shipsPick', pick);
@@ -145,9 +146,9 @@ export function setup(root) {
     if (!t) return;
     const id = t.dataset.id;
     if (pick.includes(id)) { pick = pick.filter((x) => x !== id); sfx.tap(); haptic(6); }
-    else if (pickCells(pick) + PIECES[id].len > PICK_MAX) {
+    else if (pickCells(pick) + PIECES[id].len > PICK_CELLS) {
       sfx.bad(); shake(t, 5);
-      toast(`Höchstens ${PICK_MAX} Felder – nimm erst eine Figur raus.`, { key: 'game', icon: 'info' });
+      toast(`Genau ${PICK_CELLS} Felder – die passt nicht mehr rein. Nimm erst eine Figur raus.`, { key: 'game', icon: 'info' });
       return;
     } else {
       pick = [...pick, id]; sfx.pop(); haptic(8);
