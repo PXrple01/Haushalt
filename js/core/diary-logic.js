@@ -5,6 +5,7 @@
 // Alles ist mit Startwert aus dem Datum gewürfelt: Derselbe Tag mit denselben Daten ergibt denselben Text.
 import { makeRng } from '../games/escape/rng.js';
 import { GAMES } from '../games/info.js';
+import { isBonus } from '../games/hurdle.js';
 import { FLOWERS } from '../art/flowers.js';
 import { ITEM, ITEMS } from './wardrobe-logic.js';
 import * as T from '../data/diary.js';
@@ -38,7 +39,7 @@ export function factsOf(day, src = {}) {
   };
   const times = [];
   for (const r of src.records || []) {
-    if (!r || !on(r.ts)) continue;
+    if (!r || !on(r.ts) || isBonus(r)) continue; // Zusatzpunkt einer doppelten Hürde: keine eigene Partie
     const h = typeof r.id === 'string' && r.id.match(HURDLE_RE);
     if (h) { f.hurdles.push({ g: h[1], p: h[2], n: +h[4], ts: r.ts }); times.push(r.ts); continue; }
     if (!GAMES[r.game] || !['jos', 'joh', 'draw'].includes(r.winner)) continue;

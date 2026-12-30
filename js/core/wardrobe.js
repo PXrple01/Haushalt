@@ -8,7 +8,7 @@ import { messages } from './chat.js';
 import { isSolo } from './solo.js';
 import { garden, giftPoints } from './garden.js';
 import { wornGifts, flowerDays } from './garden-logic.js';
-import { dayKey } from '../games/hurdle.js';
+import { dayKey, isBonus } from '../games/hurdle.js';
 import { reduce as starsReduce, CIDS } from '../games/stars/logic.js';
 import { FRESH_T, FRESH_DAY, freshDays, freshHurdles } from './fresh.js';
 import {
@@ -116,7 +116,7 @@ function scanStars() {
 // Nach jeder Partie/Hürde, an der ich beteiligt war: mit etwas Glück (Glückssträhne hilft) ein Paket. Höchstens 2 am Tag.
 function pigeon(r) {
   const p = me.get();
-  if (!r || !PIDS.includes(p) || (r.mode === 'solo' && r.winner !== p)) return;
+  if (!r || isBonus(r) || !PIDS.includes(p) || (r.mode === 'solo' && r.winner !== p)) return;
   const d = today();
   if (L.pig.d !== d) L.pig = { d, n: 0 };
   if (L.pig.n >= PIGEON.perDay) return;

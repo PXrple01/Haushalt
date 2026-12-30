@@ -6,7 +6,7 @@
 // Geschenke: Für jede geschaffte Tages-Hürde (Himmelhüpfer, Kuschelblock, Glöckchenregen, Flatterherz) gibt’s etwas.
 //   hurdles: { 'spiel:person:JJJJ-MM-TT': Anzahl Hürden an dem Tag }  → zusammengezählt = Anzahl Geschenke-Punkte
 // Beides wird aus der Bilanz und den Partien gesammelt und bleibt gespeichert – auch wenn die Bilanz zurückgesetzt wird.
-import { dayKey } from '../games/hurdle.js';
+import { dayKey, isBonus } from '../games/hurdle.js';
 
 const BIT = { jos: 1, joh: 2 };
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -70,7 +70,7 @@ export function addHurdles(hurdles, records = []) {
 export function addCounts(days, records = []) {
   const cnt = {};
   for (const r of records) {
-    if (!r || !GARDEN_GAMES.includes(r.game) || !Number.isFinite(r.ts)) continue;
+    if (!r || !GARDEN_GAMES.includes(r.game) || !Number.isFinite(r.ts) || isBonus(r)) continue;
     const d = dayKey(new Date(r.ts));
     cnt[d] = (cnt[d] || 0) + 1;
   }

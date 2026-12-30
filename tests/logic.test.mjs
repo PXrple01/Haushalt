@@ -24,7 +24,7 @@ import * as BL from '../js/games/blind/logic.js';
 import * as KB from '../js/games/block/logic.js';
 import * as GR from '../js/games/bells/logic.js';
 import * as FL from '../js/games/flap/logic.js';
-import { HURDLES, makeHurdle } from '../js/games/hurdle.js';
+import { HURDLES, makeHurdle, isBonus } from '../js/games/hurdle.js';
 import * as ME from '../js/games/meld/logic.js';
 import * as WV from '../js/games/wave/logic.js';
 import * as TT from '../js/games/ttt/logic.js';
@@ -1358,6 +1358,51 @@ test('Glöckchenregen: Physik aus dem Startwert, rosa Glöckchen, Multiplikator,
   assert.ok(levels >= 8, `nur ${levels} Level geschafft`);
   scores.sort((x, y) => x - y);
   assert.ok(scores[8] > HURDLES.bells.first * 0.8 && scores[8] < HURDLES.bells.first * 3, `Median ${scores[8]}`);
+});
+
+test('Glöckchenregen: Knäuel teilt sich in zwei Hälften, Glücksrad einmal ab 60.000, doppelte Hürden ab 90.000', () => {
+  // Goldenes Glöckchen: mal zwei Hälften, mal nicht; danach fliegen wirklich zwei halbe Knäuel
+  const seen = { multi: 0, big: 0, extra: 0 };
+  for (let i = 0; i < 60; i++) {
+    const S = GR.makeRun('gold' + i), rnd = makeRng('g' + i);
+    for (let n = 0; n < 12 && S.phase === 'aim'; n++) {
+      S.setAim(GR.botAim(S, 20, rnd)); S.shoot();
+      while (S.phase === 'fly') {
+        const g = S.step(1 / 240).find((e) => e.k === 'gold');
+        if (!g) continue;
+        seen[g.power]++;
+        if (g.power === 'multi' && S.phase === 'fly') assert.deepEqual(S.flying.map((b) => b.half).sort(), [-1, 1]);
+      }
+    }
+  }
+  assert.ok(seen.multi > 10 && seen.big > 5 && seen.extra > 5, JSON.stringify(seen));
+  // Glücksrad: nach dem Wurf, der die Marke erreicht, genau einmal, 1–6 Knäuel, auch ohne übrige Knäuel
+  assert.equal(GR.WHEEL_AT, 60000);
+  assert.deepEqual([...GR.WHEEL].sort(), [1, 2, 3, 4, 5, 6]);
+  const wins = new Set();
+  for (let i = 0; i < 80; i++) {
+    const S = GR.makeRun('rad' + i, { wheelAt: 10, balls: 1 });
+    S.setAim(1.2); S.shoot();
+    let ev = [];
+    while (S.phase === 'fly') ev = S.step(1 / 240);
+    if (S.score < 10) continue;
+    assert.equal(S.phase, 'wheel');
+    assert.ok(ev.some((e) => e.k === 'wheel') && !ev.some((e) => e.k === 'over'));
+    const before = S.balls, r = S.spin();
+    assert.equal(S.balls, before + r.n); assert.equal(GR.WHEEL[r.i], r.n); assert.equal(S.phase, 'aim');
+    wins.add(r.n);
+    assert.equal(S.spin(), null);
+    S.shoot(); while (S.phase === 'fly') S.step(1 / 240);
+    assert.notEqual(S.phase, 'wheel');
+  }
+  assert.equal(wins.size, 6);
+  // Doppelte Hürden: 80.000 einfach, 90.000 doppelt; der Zusatzpunkt zählt nicht als eigene Hürde
+  const B = HURDLES.bells, d = '2026-12-30';
+  assert.equal(B.factor(80000), 1); assert.equal(B.factor(90000), 2); assert.equal(HURDLES.block.factor(1e6), 1);
+  const rec = (id) => ({ id, game: 'bells', winner: 'jos', ts: 1, mode: 'solo' });
+  const list = [rec(B.id('jos', d, 6)), rec(B.id('jos', d, 7)), rec(B.bonusId('jos', d, 7))];
+  assert.equal(B.today(list, 'jos', d), 2); assert.equal(B.points(list, 'jos', d), 3);
+  assert.deepEqual(list.map(isBonus), [false, false, true]);
 });
 
 test('Flatterherz: Tore aus dem Startwert, Flattern, Perfekt-Serie, Schutzblase, Fische, Absturz', () => {

@@ -7,6 +7,7 @@
 // Fischmünzen: aus dem Garten berechnet (Spieltage, Herzblätter, Partien, Hürden) minus Einkäufe – beide Handys
 // kommen so auf denselben Kontostand. Sammlung, Outfit und Einkäufe werden abgeglichen (Vereinigung).
 import { GIFTS, hurdleCount } from './garden-logic.js';
+import { isBonus } from '../games/hurdle.js';
 
 export const SLOTS = [
   { id: 'kopf', name: 'Kopf', e: '🎩' },
@@ -196,7 +197,7 @@ export function recordFacts(records, p) {
     if (hr >= 1 && hr < 5) f.night = true;
     if (hr >= 5 && hr < 7) f.early = true;
     if (!solo && r.mode === 'remote') f.remote = true;
-    if (r.x2 && r.winner === p) f.daily++;
+    if (r.x2 && r.winner === p && !isBonus(r)) f.daily++;
     if (!solo && r.winner !== 'draw') { streak = r.winner === p ? 0 : streak + 1; f.losses = Math.max(f.losses, streak); }
   }
   return f;

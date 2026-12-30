@@ -19,17 +19,18 @@ export const fmtNum = (n) => NF.format(Math.round(n));
 export const pts = (n) => (n === 1 ? 'Punkt' : 'Punkte');
 // Spiel des Tages: jede Hürde zählt doppelt (dw = Duell-Punkte je Hürde)
 export const dw = (game) => weightOf(game);
-export const plusDuel = (game) => { const w = weightOf(game); return `+${w} ${pts(w)} fürs Duell`; };
+export const plusDuel = (game, f = 1) => { const w = weightOf(game) * f; return `+${w} ${pts(w)} fürs Duell`; };
 const allStats = () => get('stats', []) || [];
 
 // Stand heute (aus der Duell-Bilanz, auch was vom anderen Handy kam)
 export function todayOf(H, p, day = dayKey()) {
   const n = H.today(allStats(), p, day);
-  return { n, next: H.at(n), day };
+  return { n, next: H.at(n), day, pts: H.points(allStats(), p, day) }; // pts: Duell-Punkte (ohne „Spiel des Tages“)
 }
 // Hürde geschafft: Punkt sofort in die Bilanz (geht nicht verloren, auch wenn die App zugeht)
 export function award(H, p, day, n) {
   addRecord({ id: H.id(p, day, n), game: H.game, winner: p, ts: Date.now(), mode: 'solo' });
+  if (H.factor(H.at(n)) === 2) addRecord({ id: H.bonusId(p, day, n), game: H.game, winner: p, ts: Date.now(), mode: 'solo' }); // doppelte Hürde
   shareStats();
 }
 
@@ -38,17 +39,17 @@ export function ladderHTML(H, n) {
   let out = '';
   for (let i = Math.max(0, n - 2); i <= n + 2; i++) {
     const cls = i < n ? 'done' : i === n ? 'next' : 'later';
-    out += `<li class="${cls}">${i < n ? icon('check') : ''}<b class="tnum">${fmtNum(H.at(i))}</b></li>`;
+    out += `<li class="${cls}">${i < n ? icon('check') : ''}<b class="tnum">${fmtNum(H.at(i))}</b>${H.factor(H.at(i)) === 2 ? '<i class="sg-x2">×2</i>' : ''}</li>`;
   }
   return `<ol class="sg-ladder" aria-label="Hürden heute">${out}</ol>`;
 }
 export function todayHTML(H, p, q, what = 'Punkte') {
   const t = todayOf(H, p), tq = todayOf(H, q), w = weightOf(H.game);
   return `
-    <div class="sg-t-head"><h2>Heute</h2><span class="sg-t-pts ${t.n ? 'on' : ''}">${icon('trophy')}<b class="tnum">${t.n * w}</b> ${pts(t.n * w)} fürs Duell</span></div>
+    <div class="sg-t-head"><h2>Heute</h2><span class="sg-t-pts ${t.n ? 'on' : ''}">${icon('trophy')}<b class="tnum">${t.pts * w}</b> ${pts(t.pts * w)} fürs Duell</span></div>
     ${ladderHTML(H, t.n)}
     <p class="sg-t-next">Nächste Hürde: <b>${fmtNum(t.next)} ${what}</b> in einem Lauf</p>
-    <p class="sg-t-partner"><span class="sg-mini">${miniHalf(q)}</span><span>${esc(nameOf(q))} heute: ${tq.n ? `${tq.n * w} ${pts(tq.n * w)} (bis ${fmtNum(H.at(tq.n - 1))})` : 'noch kein Punkt'}</span></p>`;
+    <p class="sg-t-partner"><span class="sg-mini">${miniHalf(q)}</span><span>${esc(nameOf(q))} heute: ${tq.n ? `${tq.pts * w} ${pts(tq.pts * w)} (bis ${fmtNum(H.at(tq.n - 1))})` : 'noch kein Punkt'}</span></p>`;
 }
 
 // Ergebnis: Punkte fürs Duell – oder wie knapp es war

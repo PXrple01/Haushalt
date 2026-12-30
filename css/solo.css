@@ -32,6 +32,7 @@
 .sg-ladder li { position: relative; display: flex; align-items: baseline; justify-content: center; padding: 10px 2px 8px; border-radius: var(--r-m); background: var(--surface-2); border: 2px dashed var(--line-strong); color: var(--ink-faint); }
 .sg-ladder li b { font-size: var(--fs-s); }
 .sg-ladder li .ic { position: absolute; top: -8px; right: -6px; width: 20px; height: 20px; padding: 3px; border-radius: 50%; background: var(--good); color: #fff; }
+.sg-x2 { position: absolute; bottom: -9px; left: 50%; transform: translateX(-50%); padding: 1px 7px; border-radius: 99px; background: var(--gold); color: #4A2A00; font-style: normal; font-weight: 900; font-size: 12px; line-height: 1.3; }
 .sg-ladder li.done { border-style: solid; border-color: var(--good-line); background: var(--good-bg); color: var(--good); }
 .sg-ladder li.next { border: 2.5px solid var(--gold); background: color-mix(in srgb, var(--gold) 22%, var(--surface)); color: var(--ink); box-shadow: 0 0 0 4px color-mix(in srgb, var(--gold) 22%, transparent); animation: sg-next 2.4s ease-in-out 2; }
 .sg-ladder li.later { opacity: .6; }

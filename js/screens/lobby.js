@@ -403,13 +403,14 @@ export function mount(root) {
     for (const [game, H] of Object.entries(HURDLES)) {
       const n = H.today(get('stats', []) || [], p);
       const w = weightOf(game);
+      const dp = H.points(get('stats', []) || [], p); // Duell-Punkte (Glöckchenregen: ab 90.000 doppelt)
       const badge = s.querySelector(game === 'jump' ? '[data-slot="jp-badge"]' : `[data-slot="badge-${game}"]`);
       const sub = s.querySelector(game === 'jump' ? '[data-slot="jp-sub"]' : `[data-slot="sub-${game}"]`);
       if (badge) {
         badge.classList.toggle('t-daily', w === 2);
         badge.innerHTML = w === 2
-          ? `${icon('star')}<span>Tagesspiel ×2${n ? ` · heute ${n * w}` : ''}</span>`
-          : n ? `${icon('trophy')}<span>Heute ${n} ${n === 1 ? 'Punkt' : 'Punkte'}</span>` : '';
+          ? `${icon('star')}<span>Tagesspiel ×2${n ? ` · heute ${dp * w}` : ''}</span>`
+          : n ? `${icon('trophy')}<span>Heute ${dp} ${dp === 1 ? 'Punkt' : 'Punkte'}</span>` : '';
         badge.hidden = !n && w !== 2; // „Punkte fürs Duell“ steht schon in der Überschrift der Gruppe
       }
       if (sub && SOLO_SUB[game]) sub.textContent = SOLO_SUB[game](H.at(n), n, w);

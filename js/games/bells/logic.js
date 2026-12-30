@@ -8,14 +8,17 @@ import { makeRng } from '../escape/rng.js';
 
 export const W = 100, H = 150;
 export const R = 1.8;           // Wollknäuel
+export const HALF_R = 1.6;      // eine Hälfte nach dem goldenen Glöckchen
 export const BR = 2.5;          // Glöckchen
 export const G = 72;            // Schwerkraft
 export const V0 = 78;           // Wurfgeschwindigkeit
 export const LAUNCH = { x: 50, y: 9 };
 export const START_BALLS = 10;
 export const LEVEL_BALLS = 3;
-export const BASKET = { y: 145, w: 16 };
+export const BASKET = { y: 145, w: 20 };
 export const BUCKETS = [2500, 5000, 10000, 5000, 2500]; // Fieber-Körbchen nach dem letzten rosa Glöckchen
+export const WHEEL_AT = 60000;   // ab so vielen Punkten im Lauf: einmal Oscars Glücksrad
+export const WHEEL = [1, 4, 2, 6, 3, 5]; // Felder im Uhrzeigersinn, alle gleich wahrscheinlich
 export const PTS = { n: 10, p: 100, g: 500 };
 const REST = 0.72;              // Abprall an Glöckchen
 const WALL = 0.82;
@@ -92,8 +95,10 @@ export function makeRun(seed = 'x', o = {}) {
   const S = {
     seed, level: 0, bells: [], pinkTotal: 0, pinkHit: 0, balls: o.balls ?? START_BALLS, score: 0,
     phase: 'aim', aim: Math.PI / 2, t: 0, flying: [], shot: null, gold: -1, fever: false, levels: 0, mercy: false,
-    shots: 0, bestShot: 0,
+    shots: 0, bestShot: 0, wheelAt: o.wheelAt ?? WHEEL_AT, wheelDone: false,
   };
+  const wheelRng = makeRng(`bellwheel:${seed}`);
+  const born = []; // im laufenden Schritt entstandene Knäuel-Hälften
   const ev = [];
   const emit = (k, d = {}) => ev.push({ k, ...d });
 
@@ -140,9 +145,13 @@ export function makeRun(seed = 'x', o = {}) {
     if (b.kind === 'p' && S.pinkLeft() === 0 && !S.fever) { S.fever = true; emit('fever', { x: b.x, y: b.y }); }
     if (b.kind === 'g') {
       const x = rng();
-      const power = x < 0.36 ? 'multi' : x < 0.7 ? 'big' : 'extra';
+      const power = x < 0.45 ? 'multi' : x < 0.73 ? 'big' : 'extra';
       if (power === 'multi') {
-        for (const s of [-1, 1]) S.flying.push({ x: ball.x, y: ball.y, vx: ball.vx * 0.6 + s * 30, vy: -Math.abs(ball.vy) * 0.4 - 10, r: R, slow: 0, age: 0 });
+        // Das Knäuel zerfällt in zwei Hälften: die eine fliegt nach links, die andere nach rechts
+        const { x: bx, y: by, vx, vy } = ball;
+        const half = (s) => ({ x: bx, y: by, vx: vx * 0.6 + s * 26, vy: -Math.abs(vy) * 0.4 - 10, r: HALF_R, half: s, slow: 0, age: 0 });
+        Object.assign(ball, half(-1));
+        born.push(half(1));
       } else if (power === 'big') { ball.r = R * 1.9; }
       else S.balls++;
       emit('gold', { power, x: b.x, y: b.y });
@@ -213,21 +222,32 @@ export function makeRun(seed = 'x', o = {}) {
     S.bestShot = Math.max(S.bestShot, shot.pts);
     emit('shotEnd', { lit: shot.hits.slice(), pts: shot.pts, n: shot.n, bonus, caught: shot.caught, mercy });
     S.flying = [];
+    const wheel = !S.wheelDone && S.score >= S.wheelAt; // rettet auch einen Lauf ohne Knäuel
     if (S.fever) {
       S.levels++;
       S.balls += LEVEL_BALLS;
       emit('level', { level: S.level, balls: LEVEL_BALLS });
       nextLevel();
       S.phase = 'aim';
-    } else if (S.balls <= 0) {
+    } else if (S.balls <= 0 && !wheel) {
       S.phase = 'over';
       emit('over', { score: S.score });
     } else {
       pickGold();
       S.phase = 'aim';
     }
+    if (wheel) { S.phase = 'wheel'; emit('wheel'); }
     S.shot = null;
   }
+  // Glücksrad drehen: 1 bis 6 Knäuel, einmal pro Lauf. Gibt das Feld zurück.
+  S.spin = () => {
+    if (S.phase !== 'wheel') return null;
+    const i = Math.floor(wheelRng() * WHEEL.length);
+    S.wheelDone = true;
+    S.balls += WHEEL[i];
+    S.phase = 'aim';
+    return { i, n: WHEEL[i] };
+  };
 
   // Zeit vorstellen (die Oberfläche ruft das mit der echten Zeit auf – Zeitlupe: kleineres dt). Feste Schritte: überall gleich.
   let acc = 0;
@@ -239,6 +259,7 @@ export function makeRun(seed = 'x', o = {}) {
       S.t += DT;
       if (S.phase !== 'fly') continue;
       S.flying = S.flying.filter((b) => !stepBall(b));
+      if (born.length) S.flying.push(...born.splice(0));
       if (!S.flying.length) endShot();
     }
     return ev.slice();
@@ -249,6 +270,7 @@ export function makeRun(seed = 'x', o = {}) {
     const all = [];
     let guard = 0;
     while (S.phase === 'fly' && guard++ < 240 * 40) all.push(...S.step(DT));
+    S.spin();
     return all;
   };
 

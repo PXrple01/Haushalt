@@ -17,15 +17,16 @@ import { shell } from '../common.js';
 import { HURDLES, dayKey } from '../hurdle.js';
 import { todayOf, todayHTML, award, resultLine, countUp, stageFrame, fmtNum, pts, dw, plusDuel } from '../solo-ui.js';
 import { canvasDpr, frameWatch } from '../quality.js';
-import { makeRun, botAim, W, H as FH, R, BR, LAUNCH, BASKET, BUCKETS, basketX, aimVec, START_BALLS, LEVEL_BALLS } from './logic.js';
+import { makeRun, botAim, W, H as FH, R, BR, LAUNCH, BASKET, BUCKETS, WHEEL, WHEEL_AT, basketX, aimVec, START_BALLS, LEVEL_BALLS } from './logic.js';
 
 const HU = HURDLES.bells;
 const RULES = [
   'Oscar wirft Wollknäuel. Zieh den Finger übers Feld zum Zielen – die gestrichelte Linie zeigt den Weg. Loslassen = werfen (oder Pfeiltasten und Leertaste).',
   'Jedes Glöckchen, das das Knäuel berührt, läutet und bringt Punkte: blau 10, rosa 100, gold 500. Je mehr rosa Glöckchen schon geläutet haben, desto höher der Multiplikator (bis ×10).',
-  '🐟 <b>Goldenes Glöckchen:</b> Überraschung! Oscar teilt das Knäuel, macht es riesig oder schenkt dir ein Extra-Knäuel.',
+  '🐟 <b>Goldenes Glöckchen:</b> Überraschung! Oscar teilt das Knäuel in zwei Hälften, macht es riesig oder schenkt dir ein Extra-Knäuel.',
   'Fällt das Knäuel in Oscars Körbchen unten, bekommst du es zurück. Alle rosa Glöckchen geläutet → Fieber-Körbchen mit bis zu 10.000 Punkten und das nächste Level (+3 Knäuel).',
-  '<b>Tages-Hürde:</b> Schaffst du in einem Lauf 20.000 Punkte, bekommst du einen Punkt fürs Duell. Jede weitere Hürde liegt 10.000 höher – so oft du willst. Jeden Tag beginnt sie wieder bei 20.000.',
+  '<b>Tages-Hürde:</b> Schaffst du in einem Lauf 20.000 Punkte, bekommst du einen Punkt fürs Duell. Jede weitere Hürde liegt 10.000 höher – so oft du willst. Jeden Tag beginnt sie wieder bei 20.000. <b>Ab 90.000 zählt jede Hürde doppelt.</b>',
+  '🎡 <b>Oscars Glücksrad:</b> Kommst du in einem Lauf auf 60.000 Punkte, darfst du einmal drehen und bekommst 1 bis 6 Knäuel dazu.',
 ];
 const recKey = (p) => `bellsRecord_${p}`;
 const qs = () => new URLSearchParams(location.search);
@@ -50,7 +51,8 @@ export function setup(root) {
         <li><span class="sg-how-ic">${icon('swap')}</span><span><b>Zielen und loslassen.</b> Die Linie zeigt, wo das Knäuel hinfliegt.</span></li>
         <li><span class="sg-how-ic pink">🔔</span><span><b>Alle rosa Glöckchen</b> läuten = Level geschafft. Je mehr läuten, desto mehr ×.</span></li>
         <li><span class="sg-how-ic fish">🐟</span><span><b>Goldenes Glöckchen:</b> Überraschung von Oscar!</span></li>
-        <li><span class="sg-how-ic gold">${icon('flag')}</span><span><b>${fmtNum(HU.first)} Punkte in einem Lauf</b> = 1 Punkt fürs Duell. Die nächste Hürde liegt ${fmtNum(HU.step)} höher.</span></li>
+        <li><span class="sg-how-ic gold">🎡</span><span><b>Ab ${fmtNum(WHEEL_AT)} Punkten</b> darfst du einmal am Glücksrad drehen: 1 bis 6 Knäuel.</span></li>
+        <li><span class="sg-how-ic gold">${icon('flag')}</span><span><b>${fmtNum(HU.first)} Punkte in einem Lauf</b> = 1 Punkt fürs Duell. Die nächste Hürde liegt ${fmtNum(HU.step)} höher. Ab ${fmtNum(HU.doubleAt)} zählt jede doppelt.</span></li>
       </ul>
       <p class="sg-rec" data-slot="rec"></p>
       <button class="btn primary big block" type="button" data-a="start">${icon('sparkle')}<span>Los geht’s</span></button>
@@ -86,12 +88,13 @@ function palette() {
 function stage({ p, onClose }) {
   const day = dayKey();
   const n0 = todayOf(HU, p, day).n;
-  let got = 0;
+  let got = 0, gotPts = 0; // Hürden und Duell-Punkte in diesem Lauf
   let nextH = HU.at(n0);
   const F = stageFrame({ cls: 'gr-stage', label: 'Glöckchenregen', p, help: 'Zielen und loslassen' });
   const isBot = qs().has('bellsbot');
   const seed = qs().get('bellsseed') || uid(8);
-  const S = makeRun(seed);
+  const wheelTest = +qs().get('bellswheel') || 0; // Testhilfe: Glücksrad schon ab so vielen Punkten
+  const S = makeRun(seed, wheelTest ? { wheelAt: wheelTest } : {});
   const botRnd = makeRng(`bot:${seed}`);
   const pal = palette();
   F.play.innerHTML = `
@@ -164,7 +167,7 @@ function stage({ p, onClose }) {
       sfx.sparkle();
     }
     lastMult = m;
-    F.tryEl.innerHTML = `${icon('flag')}<span>Hürde ${fmtNum(nextH)} · noch <b class="tnum">${fmtNum(Math.max(0, nextH - S.score))}</b></span>`;
+    F.tryEl.innerHTML = `${icon('flag')}<span>Hürde ${fmtNum(nextH)}${HU.factor(nextH) === 2 ? ' (×2)' : ''} · noch <b class="tnum">${fmtNum(Math.max(0, nextH - S.score))}</b></span>`;
     levelEl.textContent = `Level ${S.level}`;
   }
   function scoreUp() {
@@ -172,10 +175,12 @@ function stage({ p, onClose }) {
     while (S.score >= nextH) {
       award(HU, p, day, n0 + got);
       got++;
-      F.got(got * dw('bells'));
+      const f = HU.factor(nextH), w = f * dw('bells');
+      gotPts += w;
+      F.got(gotPts);
       sfx.win(); haptic([20, 40, 20]);
-      F.say(`${fmtNum(nextH)} geschafft! ${plusDuel('bells')}`, 'pass', 2400);
-      announce(`Hürde ${fmtNum(nextH)} geschafft. ${dw('bells') === 2 ? 'Zwei Punkte' : 'Ein Punkt'} für ${nameOf(p)}.`);
+      F.say(`${fmtNum(nextH)} geschafft! ${plusDuel('bells', f)}`, 'pass', 2400);
+      announce(`Hürde ${fmtNum(nextH)} geschafft. ${w === 1 ? 'Ein Punkt' : `${w} Punkte`} für ${nameOf(p)}.`);
       if (motionOK()) { const r = field.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height * 0.3, { count: 30 }); }
       nextH = HU.at(n0 + got);
     }
@@ -196,7 +201,7 @@ function stage({ p, onClose }) {
       } else if (e.k === 'gold') {
         sfx.fish(); setTimeout(() => sfx.meow(), 120); haptic([10, 30, 10]);
         setMood(osc, 'cheer', 1500);
-        F.say(e.power === 'multi' ? '🐟 Oscar teilt das Knäuel!' : e.power === 'big' ? '🐟 Riesen-Knäuel!' : '🐟 Extra-Knäuel! +1', 'fish', 1800);
+        F.say(e.power === 'multi' ? '🐟 Zwei Hälften!' : e.power === 'big' ? '🐟 Riesen-Knäuel!' : '🐟 Extra-Knäuel! +1', 'fish', 1800);
         if (motionOK()) { const [x, y] = toPx(e.x, e.y); burst(x, y, { count: 18, colors: ['#FFD36E', '#FFB347', '#fff'] }); }
       } else if (e.k === 'basket') {
         sfx.pop(); sfx.meow(); haptic([10, 20, 10]);
@@ -225,6 +230,8 @@ function stage({ p, onClose }) {
         sfx.unlock();
         setTimeout(() => { if (!closed) { F.say(`Level ${S.level}! +${LEVEL_BALLS} Knäuel`, 'pass', 2000); sfx.sparkle(); } }, 300);
         lastMult = 1;
+      } else if (e.k === 'wheel') {
+        setTimeout(openWheel, isBot && !wheelTest ? 0 : 1300);
       } else if (e.k === 'over') {
         ended = true;
         setMood(osc, 'sad');
@@ -294,15 +301,21 @@ function stage({ p, onClose }) {
     if (b.kind === 'g' && !b.lit) { ctx.font = `${r * 1.15}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🐟', 0, -r * 0.15); }
     ctx.restore();
   }
-  function drawYarn(x, y, r, spin = 0) {
+  function drawYarn(x, y, r, spin = 0, half = 0) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(spin);
-    if (pal.lila) glowDisc(ctx, unit, r, pal.yarn[0], 12 * dpr);
+    if (half) { // Hälfte: nur ein Halbkreis, etwas größer gezeichnet, damit man sie gut erkennt
+      r *= 1.35;
+      ctx.translate(half * -r * 0.4, 0);
+      ctx.beginPath(); ctx.arc(0, 0, r, -Math.PI / 2, Math.PI / 2, half < 0); ctx.closePath(); ctx.clip();
+    }
+    if (pal.lila && !half) glowDisc(ctx, unit, r, pal.yarn[0], 12 * dpr);
     ctx.fillStyle = pal.yarn[0];
     ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = pal.yarn[1]; ctx.lineWidth = r * 0.18;
     for (const k of [-0.45, 0, 0.45]) { ctx.beginPath(); ctx.ellipse(0, 0, r * 0.85, r * (0.35 + Math.abs(k)), k * 2, 0, Math.PI * 2); ctx.stroke(); }
+    if (half) { ctx.strokeStyle = '#fff'; ctx.lineWidth = r * 0.3; ctx.beginPath(); ctx.moveTo(0, -r); ctx.lineTo(0, r); ctx.stroke(); } // Schnittkante
     ctx.restore();
   }
   function draw() {
@@ -372,7 +385,7 @@ function stage({ p, onClose }) {
       ctx.beginPath(); ctx.arc(q.x, q.y, q.r * 0.7, 0, Math.PI * 2); ctx.fill();
     }
     ctx.globalAlpha = 1;
-    for (const b of S.flying) drawYarn(b.x, b.y, b.r, (b.x + b.y) * 0.25);
+    for (const b of S.flying) drawYarn(b.x, b.y, b.r, (b.x + b.y) * (b.half ? 0.1 : 0.25), b.half);
     // schwebende Punkte
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (let i = texts.length - 1; i >= 0; i--) {
@@ -406,7 +419,7 @@ function stage({ p, onClose }) {
     if (closed || paused) return;
     now += real;
     // Testhilfe: der Bot zielt (immer gleich zu einem Startwert) und wirft sofort
-    if (isBot && started && S.phase === 'aim' && !ended) { S.setAim(botAim(S, 20, botRnd)); throwIt(); }
+    if (isBot && started && F.over.hidden && S.phase === 'aim' && !ended) { S.setAim(botAim(S, 20, botRnd)); throwIt(); }
     // Zeitlupe und Zoom kurz vor dem letzten rosa Glöckchen
     const f = isBot ? null : S.focus();
     const slow = (f || now < holdSlow) && motionOK();
@@ -473,18 +486,63 @@ function stage({ p, onClose }) {
     else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); throwIt(); }
   });
 
+  // ---------- Oscars Glücksrad (einmal pro Lauf ab 60.000 Punkten) ----------
+  const WCOL = ['#FF7DBE', '#7CC8FF', '#FFC94D', '#B79CFF', '#7FDDB0', '#FF9E6B'];
+  const SEG = 360 / WHEEL.length;
+  function wheelSVG() {
+    const pt = (deg, r) => { const a = (deg - 90) * Math.PI / 180; return `${(100 + Math.cos(a) * r).toFixed(2)} ${(100 + Math.sin(a) * r).toFixed(2)}`; };
+    return `<svg viewBox="0 0 200 200" aria-hidden="true">${WHEEL.map((n, i) => {
+      const [tx, ty] = pt(i * SEG, 64).split(' ');
+      return `<path d="M100 100 L${pt((i - 0.5) * SEG, 96)} A96 96 0 0 1 ${pt((i + 0.5) * SEG, 96)} Z" fill="${WCOL[i]}" stroke="#fff" stroke-width="3"/>
+        <text x="${tx}" y="${ty}" transform="rotate(${i * SEG} ${tx} ${ty})" text-anchor="middle" dominant-baseline="central">${n}</text>`;
+    }).join('')}</svg>`;
+  }
+  function openWheel() {
+    if (closed || paused || ended || S.phase !== 'wheel' || !F.over.hidden) return;
+    if (isBot && !wheelTest) { S.spin(); meta(); return; }
+    sfx.unlock(); haptic([20, 30, 40]);
+    setMood(osc, 'cheer', 3000);
+    F.card(`<h2>Oscars Glücksrad</h2><p class="soft" data-slot="wheel" aria-live="polite">${fmtNum(S.wheelAt)} Punkte geschafft! Dreh für 1 bis 6 Knäuel.</p>
+      <div class="gr-wheel"><i class="gr-wheel-pin"></i><div class="gr-wheel-disc">${wheelSVG()}</div><span class="gr-wheel-hub">🐾</span></div>
+      <div class="sg-res-acts"><button class="btn primary big block" type="button" data-a="spin">${icon('refresh')}<span>Drehen</span></button></div>`);
+  }
+  function spinWheel(btn) {
+    const res = S.spin(); // sofort gutgeschrieben – das Drehen ist nur Schau
+    if (!res) return;
+    btn.disabled = true;
+    const disc = F.over.querySelector('.gr-wheel-disc');
+    const ms = motionOK() ? 3600 : 0;
+    const wobble = (Math.random() - 0.5) * SEG * 0.6;
+    disc.style.transition = ms ? `transform ${ms}ms cubic-bezier(.12, .7, .12, 1)` : 'none';
+    disc.style.transform = `rotate(${(ms ? 360 * 5 : 0) - res.i * SEG + wobble}deg)`;
+    if (ms) for (let i = 0; i < 16; i++) setTimeout(() => { if (!closed) { sfx.tick(); haptic(4); } }, 2900 * (i / 16) ** 1.9);
+    setTimeout(() => {
+      if (closed) return;
+      sfx.win(); haptic([20, 40, 20, 40, 60]);
+      F.over.querySelector('[data-slot="wheel"]').innerHTML = `<b class="gr-wheel-win">+${res.n} Knäuel!</b>`;
+      btn.dataset.a = 'wheel-ok';
+      btn.disabled = false;
+      btn.innerHTML = `${icon('next')}<span>Weiterspielen</span>`;
+      btn.focus({ preventScroll: true });
+      meta();
+      if (motionOK()) { const r = F.over.querySelector('.gr-wheel').getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, { count: 36 }); }
+    }, ms + 100);
+  }
+
   // ---------- Pause, Ergebnis ----------
   function showPause() {
     if (closed || !F.over.hidden || !started || ended) return;
     paused = true;
-    F.card(`<h2>Pause</h2><p class="soft">${got ? `Schon ${got * dw('bells') === 1 ? 'ein Punkt' : got * dw('bells') + ' Punkte'} fürs Duell in diesem Lauf – sie sind sicher.` : 'Oscar putzt sich kurz die Pfoten.'}</p>
+    F.card(`<h2>Pause</h2><p class="soft">${got ? `Schon ${gotPts === 1 ? 'ein Punkt' : gotPts + ' Punkte'} fürs Duell in diesem Lauf – sie sind sicher.` : 'Oscar putzt sich kurz die Pfoten.'}</p>
       <div class="sg-res-acts"><button class="btn primary big block" type="button" data-a="go">${icon('next')}<span>Weiterspielen</span></button>
       <button class="btn quiet block" type="button" data-a="end">${icon('flag')}<span>Lauf beenden</span></button></div>`);
   }
   F.el.querySelector('.sg-pause').addEventListener('click', (e) => { e.stopPropagation(); sfx.tap(); showPause(); });
   F.over.addEventListener('click', (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a;
-    if (a === 'go') { F.hideCard(); paused = false; last = 0; F.el.focus({ preventScroll: true }); }
+    if (a === 'go') { F.hideCard(); paused = false; last = 0; F.el.focus({ preventScroll: true }); if (S.phase === 'wheel') openWheel(); }
+    else if (a === 'spin') spinWheel(e.target.closest('button'));
+    else if (a === 'wheel-ok') { sfx.pop(); F.hideCard(); F.el.focus({ preventScroll: true }); }
     else if (a === 'end') showResult('stop');
     else if (a === 'again') { sfx.pop(); close(true); }
     else if (a === 'close') close(false);
@@ -499,10 +557,10 @@ function stage({ p, onClose }) {
     F.card(`
       <p class="sg-res-k">${why === 'stop' ? 'Lauf beendet' : 'Keine Knäuel mehr'}</p>
       <p class="sg-res-h"><b class="tnum">${fmtNum(S.score)}</b><span>Punkte</span></p>
-      ${resultLine(got * dw('bells'), S.score, t.next)}
+      ${resultLine(gotPts, S.score, t.next)}
       ${isRec ? `<p class="sg-res-all">${icon('crown')}<span>Neuer Rekord!</span></p>` : allTime ? `<p class="soft">Dein Rekord: ${fmtNum(allTime)}</p>` : ''}
       <p class="soft">Level ${S.level}${S.levels ? ` · ${S.levels} geschafft` : ''} · bester Wurf ${fmtNum(S.bestShot)}</p>
-      <p class="sg-res-day">Heute: <b>${t.n * dw('bells')}</b> ${pts(t.n * dw('bells'))} fürs Duell · nächste Hürde <b>${fmtNum(t.next)}</b></p>
+      <p class="sg-res-day">Heute: <b>${t.pts * dw('bells')}</b> ${pts(t.pts * dw('bells'))} fürs Duell · nächste Hürde <b>${fmtNum(t.next)}</b></p>
       <div class="sg-res-acts">
         <button class="btn primary big block" type="button" data-a="again">${icon('refresh')}<span>Nochmal spielen</span></button>
         <button class="btn quiet block" type="button" data-a="close">${icon('check')}<span>Fertig</span></button>
