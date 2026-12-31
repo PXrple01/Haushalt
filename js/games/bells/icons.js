@@ -1,7 +1,7 @@
-// Entwurf: Icons für die Fähigkeiten im Glöckchenregen („Sticker“: weißer Rand, runde Formen, Pastell, Gesicht).
+// Glöckchenregen: Icons für die Fähigkeiten („Sticker“: weißer Rand, runde Formen, Pastell, Gesicht).
 // Jedes Icon: sil = Umriss für den weißen Rand und den Schatten, art = die eigentliche Zeichnung. Feld 120 × 120.
-import * as T from './teile.mjs';
-import { ZEICHNUNGEN } from './zeichnungen.mjs';
+import * as T from './icon-parts.js';
+import { ZEICHNUNGEN } from './icon-art.js';
 const { D, eye, nap, joy, mouth, cheek, face, shine, heart, spark, yarn } = T;
 
 export const ICONS = {

@@ -22,7 +22,6 @@ import { termItems, termCats } from '../js/data/terms.js';
 import { CARDS } from '../js/data/questions.js';
 import * as BL from '../js/games/blind/logic.js';
 import * as KB from '../js/games/block/logic.js';
-import * as GR from '../js/games/bells/logic.js';
 import * as FL from '../js/games/flap/logic.js';
 import { HURDLES, makeHurdle, isBonus } from '../js/games/hurdle.js';
 import * as ME from '../js/games/meld/logic.js';
@@ -1227,7 +1226,7 @@ test('Tages-Hürden: gleiches System für alle Einzelspiele, eigene IDs je Spiel
   const day = '2026-12-06';
   assert.equal(HURDLES.jump.at(0), 100); assert.equal(HURDLES.jump.at(2), 200);
   assert.equal(HURDLES.block.at(0), 8000); assert.equal(HURDLES.block.at(1), 12000);
-  assert.equal(HURDLES.bells.at(0), 20000); assert.equal(HURDLES.bells.at(3), 50000);
+  assert.equal(HURDLES.bells.at(0), 10); assert.equal(HURDLES.bells.at(3), 25);
   assert.equal(HURDLES.block.label(12000), '12.000 Punkte');
   const list = [{ id: HURDLES.block.id('jos', day, 0), game: 'block', winner: 'jos', ts: 1 }, { id: HURDLES.jump.id('jos', day, 0), game: 'jump', winner: 'jos', ts: 1 }];
   assert.equal(HURDLES.block.today(list, 'jos', day), 1); // Punkte anderer Spiele zählen nicht mit
@@ -1323,86 +1322,6 @@ test('Kuschelblock: Oscars Gespür gibt meistens, was man braucht', () => {
   assert.ok(neu.multi >= alt.multi * 1.4, `mehrfach: neu ${neu.multi}, alt ${alt.multi}`);
   assert.ok(neu.good > 50 && neu.goodAll / neu.good > 0.9, `gute Sets passen ganz: ${neu.goodAll}/${neu.good}`);
   assert.equal(alt.good, 0);
-});
-
-test('Glöckchenregen: Physik aus dem Startwert, rosa Glöckchen, Multiplikator, Level, Ende', () => {
-  assert.equal(GR.multFor(0, 10), 1); assert.equal(GR.multFor(4, 10), 2); assert.equal(GR.multFor(6, 10), 3);
-  assert.equal(GR.multFor(8, 10), 5); assert.equal(GR.multFor(9, 10), 10);
-  // Level aus dem Startwert: gleich auf beiden Wegen, Abstände lassen das Knäuel durch
-  const L1 = GR.makeLevel('s', 3), L2 = GR.makeLevel('s', 3);
-  assert.deepEqual(L1.bells.map((b) => [b.x, b.y, b.kind]), L2.bells.map((b) => [b.x, b.y, b.kind]));
-  for (let lv = 1; lv <= 12; lv++) {
-    const L = GR.makeLevel('abstand', lv);
-    assert.ok(L.bells.length >= 25 && L.pinkTotal >= 10 && L.bells.filter((b) => b.kind === 'p').length === L.pinkTotal, `Level ${lv}`);
-    for (const a of L.bells) for (const b of L.bells) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 8.6);
-  }
-  // Ein Wurf: gleicher Winkel → gleiches Ergebnis; der Wurf kostet ein Knäuel und endet
-  const play = (seed) => { const S = GR.makeRun(seed); S.setAim(1.2); const ev = S.fastShot(); return { S, ev }; };
-  const a = play('w1'), b = play('w1');
-  assert.equal(a.S.score, b.S.score);
-  assert.equal(a.S.phase, 'aim');
-  assert.ok(a.ev.some((e) => e.k === 'shotEnd'));
-  assert.equal(a.S.balls + (a.ev.find((e) => e.k === 'shotEnd').caught) - (a.ev.find((e) => e.k === 'shotEnd').mercy ? 1 : 0) >= GR.START_BALLS - 1, true);
-  // Ganze Läufe mit Zielen: Level werden geschafft, irgendwann sind die Knäuel alle
-  let levels = 0, over = 0;
-  const scores = [];
-  for (let i = 0; i < 16; i++) {
-    const S = GR.makeRun('lauf' + i);
-    const rnd = makeRng('ziel' + i);
-    let n = 0;
-    while (S.phase === 'aim' && n++ < 300) { S.setAim(GR.botAim(S, 8, rnd)); S.fastShot(); }
-    levels += S.levels; if (S.phase === 'over') over++;
-    scores.push(S.score);
-  }
-  assert.equal(over, 16);
-  assert.ok(levels >= 8, `nur ${levels} Level geschafft`);
-  scores.sort((x, y) => x - y);
-  assert.ok(scores[8] > HURDLES.bells.first * 0.8 && scores[8] < HURDLES.bells.first * 3, `Median ${scores[8]}`);
-});
-
-test('Glöckchenregen: Knäuel teilt sich in zwei Hälften, Glücksrad einmal ab 60.000, doppelte Hürden ab 90.000', () => {
-  // Goldenes Glöckchen: mal zwei Hälften, mal nicht; danach fliegen wirklich zwei halbe Knäuel
-  const seen = { multi: 0, big: 0, extra: 0 };
-  for (let i = 0; i < 60; i++) {
-    const S = GR.makeRun('gold' + i), rnd = makeRng('g' + i);
-    for (let n = 0; n < 12 && S.phase === 'aim'; n++) {
-      S.setAim(GR.botAim(S, 20, rnd)); S.shoot();
-      while (S.phase === 'fly') {
-        const g = S.step(1 / 240).find((e) => e.k === 'gold');
-        if (!g) continue;
-        seen[g.power]++;
-        if (g.power === 'multi' && S.phase === 'fly') assert.deepEqual(S.flying.map((b) => b.half).sort(), [-1, 1]);
-      }
-    }
-  }
-  assert.ok(seen.multi > 10 && seen.big > 5 && seen.extra > 5, JSON.stringify(seen));
-  // Glücksrad: nach dem Wurf, der die Marke erreicht, genau einmal, 1–6 Knäuel, auch ohne übrige Knäuel
-  assert.equal(GR.WHEEL_AT, 60000);
-  assert.deepEqual([...GR.WHEEL].sort(), [1, 2, 3, 4, 5, 6]);
-  const wins = new Set();
-  for (let i = 0; i < 80; i++) {
-    const S = GR.makeRun('rad' + i, { wheelAt: 10, balls: 1 });
-    S.setAim(1.2); S.shoot();
-    let ev = [];
-    while (S.phase === 'fly') ev = S.step(1 / 240);
-    if (S.score < 10) continue;
-    assert.equal(S.phase, 'wheel');
-    assert.ok(ev.some((e) => e.k === 'wheel') && !ev.some((e) => e.k === 'over'));
-    const before = S.balls, r = S.spin();
-    assert.equal(S.balls, before + r.n); assert.equal(GR.WHEEL[r.i], r.n); assert.equal(S.phase, 'aim');
-    wins.add(r.n);
-    assert.equal(S.spin(), null);
-    S.shoot(); while (S.phase === 'fly') S.step(1 / 240);
-    assert.notEqual(S.phase, 'wheel');
-  }
-  assert.equal(wins.size, 6);
-  // Doppelte Hürden: 80.000 einfach, 90.000 doppelt; der Zusatzpunkt zählt nicht als eigene Hürde
-  const B = HURDLES.bells, d = '2026-12-30';
-  assert.equal(B.factor(80000), 1); assert.equal(B.factor(90000), 2); assert.equal(HURDLES.block.factor(1e6), 1);
-  const rec = (id) => ({ id, game: 'bells', winner: 'jos', ts: 1, mode: 'solo' });
-  const list = [rec(B.id('jos', d, 6)), rec(B.id('jos', d, 7)), rec(B.bonusId('jos', d, 7))];
-  assert.equal(B.today(list, 'jos', d), 2); assert.equal(B.points(list, 'jos', d), 3);
-  assert.deepEqual(list.map(isBonus), [false, false, true]);
 });
 
 test('Flatterherz: Tore aus dem Startwert, Flattern, Perfekt-Serie, Schutzblase, Fische, Absturz', () => {

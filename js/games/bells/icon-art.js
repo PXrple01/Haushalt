@@ -1,5 +1,5 @@
-// Die Zeichnungen zu den Fähigkeiten, zusammengesetzt aus den Teilen in teile.mjs (Feld 120 × 120).
-import { D, heart, spark, shine, eye, mix, at, P, p, l, L, O, o, E, B4, COL, fc, Y, BELL, H, FUSE, BO, CL, MOON, KORB, FI, HL, HR, CAT, PAW, star, COIN, AR, SP, FLAME, MAG, SCI, NOTE, BOLT, CROWN, num, ZZZ, sector, WALL, BURST, CHEST } from './teile.mjs';
+// Die Zeichnungen zu den Fähigkeiten, zusammengesetzt aus den Teilen in icon-parts.js (Feld 120 × 120).
+import { D, heart, spark, shine, eye, mix, at, P, p, l, L, O, o, E, B4, COL, fc, Y, BELL, H, FUSE, BO, CL, MOON, KORB, FI, HL, HR, CAT, PAW, star, COIN, AR, SP, FLAME, MAG, SCI, NOTE, BOLT, CROWN, num, ZZZ, sector, WALL, BURST, CHEST } from './icon-parts.js';
 export const ZEICHNUNGEN = {};
 const add = (name, ...parts) => { const [sil, art] = mix(parts); ZEICHNUNGEN[name] = { sil, art }; };
 

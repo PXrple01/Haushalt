@@ -1,7 +1,7 @@
 // Baut die Übersicht aller Fähigkeiten-Icons: node entwurf/gloeckchenregen/vorschau.mjs <ziel.html>
 import { writeFileSync } from 'node:fs';
-import { ALL, FAM } from './faehigkeiten.mjs';
-import { ICONS, iconSVG } from './icons.mjs';
+import { ALL, FAM } from '../../js/games/bells/abilities.js';
+import { ICONS, iconSVG } from '../../js/games/bells/icons.js';
 const fehlt = ALL.filter((a) => !ICONS[a.n]).map((a) => a.n), zuviel = Object.keys(ICONS).filter((n) => !ALL.some((a) => a.n === n));
 console.log(`${ALL.length} Fähigkeiten`, fehlt.length ? `– Icon fehlt: ${fehlt.join(', ')}` : '', zuviel.length ? `– ohne Fähigkeit: ${zuviel.join(', ')}` : '');
 const R = ['gewöhnlich', 'selten', 'legendär', 'verflucht'], N = R.map((_, i) => ALL.filter((a) => a.r === i).length);

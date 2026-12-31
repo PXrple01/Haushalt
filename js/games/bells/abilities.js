@@ -137,15 +137,22 @@ f|Vergesslich|Alle 10 Level verschwindet eine zufällige Fähigkeit, dafür komm
 f|Sturmwarnung|Es weht immer Wind. Jede Wandberührung bringt 200 Punkte.
 f|Letzter Faden|Du hast nie mehr als 5 Knäuel. Jeder Treffer zählt dreifach.`]
 ];
-export const FUS=[['Hälften von Hälften','Zwei Fische','Fischteich','Goldene Glöckchen teilen alle Knäuel und lassen neue Goldfische erscheinen.'],['Rosa Knall','Kettenreaktion','Herzfeuerwerk','Rosa Explosionen zünden sich quer übers ganze Feld an.'],['Zwei Körbchen','Trampolin','Pingpong','Die Knäuel springen zwischen beiden Körbchen hin und her und sammeln dabei Punkte.'],['Schwerelos','Geisterwolle','Mondspaziergang','Das Knäuel schwebt durchs Feld und läutet alles, was es berührt.'],['Glockenspiel','Nachhall','Kirchturm','Blaue Glöckchen läuten bis zu dreimal, jedes Mal lauter und mehr wert.'],['Zoomies','Kiki hilft mit','Katzenparty','Oscar und Kiki rennen zusammen los und läuten zwei Reihen.'],['Jeder Dritte ein Riese','Schwere Wolle','Abrissbirne','Riesen-Knäuel fegen Glöckchen weg, ohne langsamer zu werden.'],['Alles auf eins','Neun Leben','Stehaufkater','Du hast immer „das letzte Knäuel“, solange du höchstens 3 übrig hast.'],['Windkanal','Federleicht','Pusteblume','Knäuel bleiben viel länger oben und treiben zu rosa Glöckchen.'],['Fangserie','Magnetkorb','Sammelwut','Die Fangserie reißt erst nach zwei verlorenen Knäueln ab.']];
-export const LIST=[
-['Welten','Alle 10 Level wechselt die Welt, mit eigenem Aussehen und eigener Regel. Die Reihenfolge ist jedes Mal anders.',['Wohnzimmer: ganz normal','Dachgarten: Seitenwind','Unterwasser: alles langsamer, Blasen heben Knäuel','Mond: wenig Schwerkraft','Uhrwerk: Glöckchen drehen sich auf Zahnrädern','Weihnachtsmarkt: vereiste Glöckchen brauchen 2 Treffer','Süßigkeitenland: klebrige und federnde Glöckchen','Geisterschloss: Glöckchen tauchen auf und verschwinden']],
-['Bosse','Alle 10 Level einer. Zwei Level vorher siehst du, wer kommt.',['Der Staubsauger: zieht Knäuel zur Seite','Die Gurke: Oscar erschrickt und wirft krumm','Das Wassermonster: das Körbchen ist weg','Der Wecker: nur 60 Sekunden Zeit','Die Nachbarskatze: klaut goldene Glöckchen','Der Spiegel: alles vertauscht','Der Tierarzt: nur 4 Knäuel, egal wie viele du hast','Die Mottenbande: frisst Glöckchen auf','Der Riesen-Wollberg: ein Glöckchen mit 25 Lebenspunkten','Der Rote Punkt: nur das markierte rosa Glöckchen zählt']],
-['Besondere Glöckchen','Kommen nach und nach dazu.',['Bombe: läutet alles ringsum','Eis: braucht 2 Treffer','Wanderer: fährt hin und her','Regenbogen: selten, zahlt den Jackpot-Topf aus','Schlüssel: öffnet eine Extra-Truhe','Portal: hier rein, dort raus','Feder: schießt das Knäuel hoch','Geschenk: Fische für den Laden','Mond: nur nach 22 Uhr','Stein: läutet nie, steht nur im Weg']],
-['Zwischenstopps','Statt nur Truhen: Nach jedem 2. Level wählst du zwischen zwei Wegen.',['Truhe: 1 von 3 Fähigkeiten','Oscars Laden: mit Fischen kaufen, was du brauchst','Fragezeichen: kleine Geschichte mit Entscheidung, z. B. „Oscar findet eine offene Dose …“','Bastelecke: eine Fähigkeit verbessern oder zwei verschmelzen','Schwerer Weg: ein härteres Level, dafür eine seltene Truhe','Kuschelpause: 4 Knäuel, sonst nichts']],
-['Startknäuel','Vor dem Lauf suchst du eins aus, jedes spielt sich anders. Anfangs nur das erste, der Rest wird freigespielt.',['Normale Wolle: ausgewogen','Filzkugel: klein und schnell','Bommel: groß und langsam','Glitzerwolle: mehr Gold, weniger Knäuel','Schwarze Wolle: beginnt mit einem Fluch und einer seltenen Fähigkeit','Doppelfaden: beginnt schon geteilt']],
-['Für ganz lange','Damit es auch nach Monaten noch etwas gibt.',['Sammelbuch: zeigt entdeckte Fähigkeiten, Verschmelzungen und Bosse','Freischalten: Start mit 50 Fähigkeiten, die anderen 100 durch Ziele','10 Pfoten-Stufen: Wer einen Lauf bis Level 30 schafft, schaltet die nächste, schwerere Stufe frei','Erfolge mit neuen Teilen für Oscars Kleiderschrank']],
-['Zu zweit','Das Beste am Duell.',['Lauf des Tages: Ihr bekommt beide genau denselben Lauf, mit denselben Leveln und Truhen. Wer kommt weiter?','Geister-Marke: Du siehst, bis wohin der andere heute kam','Am Ende seht ihr die Fähigkeiten des anderen']]];
-
 // Alle Fähigkeiten als Liste: { n Name, d Wirkung, k Familie, fam Familienname, r 0–3, st stapelbar }
 export const ALL = FAM.flatMap(([k, , fam, , t]) => t.trim().split('\n').map((l) => { const [r, n, d] = l.split('|'); return { n: n.replace(/\+$/, ''), d, k, fam, r: 'gslf'.indexOf(r), st: n.endsWith('+') }; }));
+export const BY = new Map(ALL.map((a) => [a.n, a]));
+export const RARITY = ['gewöhnlich', 'selten', 'legendär', 'verflucht'];
+
+// Kommen später: brauchen eine eigene Bedienung (Wischen, Doppeltippen, Auswahl) oder Oscars Laden
+export const LATER = new Set(['Wunschfisch', 'Großer Knall', 'Zeitlupe', 'Katzenpfote', 'Fischvorrat', 'Doppelgänger']);
+// Höchstzahl für mehrfach nehmbare Fähigkeiten (sonst 5)
+export const MAX_STACK = { 'Kleiner Vorsprung': 3, Neugierig: 1, 'Dicke Wolle': 4, 'Große Hälften': 3, 'Scharfe Kralle': 3, 'Rettungspfote': 4, Flummi: 3 };
+// Erst sinnvoll, wenn es etwas anderes gibt: mindestens eine davon
+const BOOM = ['Knallerbse', 'Knallharter Dritter', 'Wandknaller', 'Rosa Knall', 'Silvester'];
+export const NEEDS = {
+  'Mehr Wumms': BOOM, 'Lauter Knall': BOOM, Druckwelle: BOOM, Kettenreaktion: ['Knallerbse', 'Rosa Knall'], Funkenflug: BOOM, Feuerwerk: BOOM, Knallbonbon: ['Knallerbse'],
+};
+// Heben sich gegenseitig auf: nie zusammen
+const KORB = ALL.filter((a) => a.k === 'korb').map((a) => a.n).concat('Gierige Pfoten', 'Geschwister');
+const WAND = ['Wandschnitt', 'Wandknaller', 'Sturmwarnung'];
+export const CLASH = { 'Kein Körbchen': KORB, 'Durch die Wand': WAND };
+for (const [a, list] of Object.entries(CLASH)) for (const b of list) (CLASH[b] ||= []).push(a);
