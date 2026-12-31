@@ -1,13 +1,13 @@
 // Offline-Start für die Kicherkiste.
 // Immer zuerst aus dem Netz laden (neue Versionen kommen sofort an). Ohne Netz startet die zuletzt gespeicherte Version.
 // Die Dateiliste wird mit `node tests/update-sw.mjs` neu erzeugt (Version hochzählen bei jeder Veröffentlichung).
-const CACHE = 'kicherkiste-v41';
+const CACHE = 'kicherkiste-v42';
 const FILES = {
   "./": "afc4bb744d",
   "./index.html": "afc4bb744d",
   "./manifest.webmanifest": "503e2c4004",
   "./css/base.css": "3eb45d3626",
-  "./css/bells.css": "621d357c60",
+  "./css/bells.css": "2c827e84aa",
   "./css/blind.css": "5be18651e3",
   "./css/block.css": "2b29552b13",
   "./css/chat.css": "934ee3e952",
@@ -85,12 +85,14 @@ const FILES = {
   "./js/data/terms.js": "162540867b",
   "./js/data/words-more.js": "34c43cfd00",
   "./js/data/words.js": "782e061a45",
-  "./js/games/bells/abilities.js": "b0e89aeb6f",
+  "./js/games/bells/abilities.js": "39bba733a7",
   "./js/games/bells/icon-art.js": "3dfe61ddfd",
   "./js/games/bells/icon-parts.js": "17d5adb89d",
   "./js/games/bells/icons.js": "a47f4686a5",
-  "./js/games/bells/logic.js": "c76d5f9d04",
-  "./js/games/bells/view.js": "06fb24780e",
+  "./js/games/bells/logic.js": "412a3046a6",
+  "./js/games/bells/scenes.js": "1d83860673",
+  "./js/games/bells/view.js": "1ec2abcb4f",
+  "./js/games/bells/worlds.js": "d034583241",
   "./js/games/blind/cpu.js": "8a52840a75",
   "./js/games/blind/logic.js": "aaaccc6671",
   "./js/games/blind/media.js": "e6343f59b3",
@@ -196,7 +198,7 @@ const FILES = {
   "./js/screens/setup.js": "74c11aeec9",
   "./js/screens/tagebuch.js": "c29be6e72d",
   "./js/screens/wer.js": "26c29df851",
-  "./js/version.js": "5a965deed0",
+  "./js/version.js": "abeb3baf77",
   "./assets/fonts/anton.woff2": "b9beea0804",
   "./assets/fonts/caveat.woff2": "e25ad33cc7",
   "./assets/fonts/mochiy-pop-one.woff2": "21e4d04218",

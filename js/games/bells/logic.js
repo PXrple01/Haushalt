@@ -1,12 +1,14 @@
 // Glöckchenregen – Regeln und Physik. Rein und ohne Browser (testbar, im Node-Test nachspielbar).
 // Oscar sitzt oben und wirft Wollknäuel. Alle rosa Glöckchen läuten = Level geschafft. Endlos viele kurze Level, die immer
 // schwerer werden (mehr rosa, dicke rosa mit zwei Treffern, Steine, wandernde Glöckchen, kleineres Körbchen, kürzere Ziellinie,
-// weniger neue Knäuel). Nach jedem 2. Level eine Truhe: 1 von 3 Fähigkeiten (abilities.js), sie halten bis zum Ende des Laufs.
+// weniger neue Knäuel). Nach jedem 2. Level: Truhe (1 von 3 Fähigkeiten, abilities.js) oder Oscars Laden (mit Fischen bezahlen).
+// Alle 10 Level wechselt die Welt, jedes 10. Level ist ein Boss (worlds.js); beide bringen eine eigene Regel mit.
 // Punkte füllen die Punkte-Leiste: Leiste voll = 1 Knäuel, jedes Mal dauert es länger.
 // Alles kommt aus dem Startwert: gleicher Startwert + gleiche Würfe = gleiches Ergebnis. So lässt sich ein Lauf speichern.
 // Koordinaten: x 0 … 100, y 0 … 150 (nach unten), Zeit in Sekunden.
 import { makeRng } from '../escape/rng.js';
 import { ALL, BY, LATER, MAX_STACK, NEEDS, CLASH, PAIR } from './abilities.js';
+import { worldOf, bossOf, BOSS } from './worlds.js';
 
 export const W = 100, H = 150;
 export const R = 1.8;           // Wollknäuel
@@ -27,6 +29,11 @@ export const STASH = 30;         // mehr Knäuel passen nicht in Oscars Vorrat (
 const REST = 0.72;               // Abprall an Glöckchen
 const WALL = 0.82;
 const DT = 1 / 240;
+// Fische: das Geld im Lauf. Preise im Laden: Fähigkeiten nach Seltenheit, 3 Knäuel, Fluch lösen, neue Ware
+export const FISH = { level: 3, boss: 10, gold: 2, combo: 1 };
+export const PRICE = { ab: [10, 18, 32], wool: 8, curse: 15, roll: 3 };
+export const CLOCK = 90, VET = 4, BERG = 25; // Wecker: Sekunden, Tierarzt: Knäuel, Wollberg: Treffer ab Level 30 (vorher weniger, danach mehr)
+const BLINK = 4.6, GONE = 0.34;              // Geisterschloss: Sekunden pro Runde, davon dieser Teil unsichtbar
 
 // Multiplikator nach Anteil der schon geläuteten rosa Glöckchen
 export function multFor(hit, total) {
@@ -118,24 +125,41 @@ function shapePoints(kind, rng) {
   return pts;
 }
 
-// o: blue = zusätzliche blaue, bombs = Bomben-Glöckchen, pink = zusätzliche rosa
+// Uhrwerk: Zahnräder [Mitte x, y, Radius], sie greifen nicht ineinander
+const GEARS = [
+  [[29, 58, 15], [71, 58, 15], [50, 98, 19]],
+  [[50, 66, 24], [50, 66, 12], [22, 112, 12], [78, 112, 12]],
+  [[24, 50, 12], [76, 50, 12], [50, 76, 13], [24, 104, 12], [76, 104, 12]],
+];
+// o: blue = zusätzliche blaue, bombs = Bomben-Glöckchen, pink = zusätzliche rosa, world/boss = Welt und Boss (worlds.js)
 export function makeLevel(seed, level, o = {}) {
   const rng = makeRng(`bells:${seed}:${level}`), spec = levelSpec(level);
+  const wr = makeRng(`welt:${seed}:${level}`), { world = 'wohn', boss = null } = o; // eigener Zufall: das Grundmuster bleibt gleich
   const kind = level === 1 ? 'rows' : level === 2 ? 'heart' : PATTERNS[Math.floor(rng() * PATTERNS.length)];
   const bells = [];
   const free = (x, y) => !bells.some((b) => (b.x - x) ** 2 + (b.y - y) ** 2 < 8.6 ** 2); // Platz für das Knäuel
-  const put = (x, y) => bells.push({ id: bells.length, x, y, kind: 'n', r: BR, lit: false, alive: true });
+  const put = (x, y, more) => bells.push({ id: bells.length, x, y, kind: 'n', r: BR, lit: false, alive: true, ...more });
+  const holes = []; // hier ist kein Platz für das Grundmuster: [x, y, Abstand]
+  if (boss === 'berg') { const hp = Math.round(BERG + (level - 30) * (level < 30 ? 0.65 : 1)); put(50, 82, { kind: 'p', r: 15, hp, max: hp, giant: true }); holes.push([50, 82, 25], [50, 48, 14]); } // (Bahn darüber bleibt frei)
+  if (world === 'uhr') {
+    for (const [cx, cy, rad] of boss === 'berg' ? [[17, 58, 9], [83, 58, 9], [17, 106, 9], [83, 106, 9]] : wr.pick(GEARS)) {
+      const m = Math.floor(TAU * rad / 8.8), a0 = wr() * TAU, w = (wr() < 0.5 ? -1 : 1) * (0.22 + 0.5 * spec.speed / rad * 4) * (0.8 + wr() * 0.4);
+      for (let i = 0; i < m; i++) { const a = a0 + i / m * TAU; put(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad, { o: [cx, cy, rad, a, w] }); }
+      holes.push([cx, cy, rad + 8.8]);
+    }
+  }
+  const hole = (x, y) => holes.some(([hx, hy, d]) => (hx - x) ** 2 + (hy - y) ** 2 < d * d);
   for (const [x0, y0] of shapePoints(kind, rng)) {
     const x = Math.max(6, Math.min(94, x0 + (rng() - 0.5) * 1.2));
     const y = Math.max(30, Math.min(130, y0 + (rng() - 0.5) * 1.2));
-    if (free(x, y)) put(x, y);
+    if (free(x, y) && !hole(x, y)) put(x, y);
   }
   for (let i = 0, n = 0; i < 300 && n < (o.blue || 0); i++) {
     const x = 6 + rng() * 88, y = 30 + rng() * 100;
-    if (free(x, y)) { put(x, y); n++; }
+    if (free(x, y) && !hole(x, y)) { put(x, y); n++; }
   }
-  const order = bells.map((b) => [rng(), b.id]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
-  const pinkN = Math.min(bells.length - 12, spec.pink + (o.pink || 0));
+  const order = bells.filter((b) => !b.giant).map((b) => [rng(), b.id]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  const pinkN = boss === 'berg' ? 0 : Math.max(3, Math.min(bells.length - 12, Math.round(spec.pink * (BOSS.get(boss)?.pink ?? 1)) + (o.pink || 0)));
   order.splice(0, pinkN).forEach((id, i) => { const b = bells[id]; b.kind = 'p'; if (i < Math.floor(pinkN * spec.fat + 0.5)) { b.hp = spec.hp; b.r = BR * 1.18; } });
   order.splice(0, Math.min(order.length - 4, o.bombs || 0)).forEach((id) => { bells[id].kind = 'b'; });
   order.splice(0, Math.max(0, Math.min(order.length - 6, spec.stones))).forEach((id) => { bells[id].kind = 's'; });
@@ -143,16 +167,25 @@ export function makeLevel(seed, level, o = {}) {
   for (let band = 0; band < 10; band++) {
     if (rng() >= spec.move) continue;
     const w = spec.speed * (rng() < 0.5 ? -1 : 1), p = rng() * TAU;
-    for (const b of bells) if (Math.floor((b.y - 30) / 10.5) === band) b.m = [b.x, 4.5, w, p];
+    for (const b of bells) if (!holes.length && Math.floor((b.y - 30) / 10.5) === band) b.m = [b.x, 4.5, w, p];
   }
-  return { kind, bells, pinkTotal: pinkN };
+  // Besonderheiten der Welt
+  for (const b of bells) {
+    if (b.kind === 's' || b.giant) continue;
+    const x = wr(), pink = b.kind === 'p';
+    if (world === 'markt' && x < (pink ? 0.3 : 0.4)) { b.ice = true; b.hp = (b.hp || 1) + 1; }
+    if (world === 'candy' && x < 0.5) b.z = x < 0.26 ? 'sirup' : 'pudding';
+    if (world === 'geist' && x < (pink ? 0.35 : 0.5)) b.gh = wr();
+  }
+  return { kind, bells, pinkTotal: pinkN + (boss === 'berg' ? 1 : 0) };
 }
 
 // ---------- Ein Lauf ----------
 // Das gehört zum gespeicherten Spielstand (alles andere wird daraus neu berechnet)
 const KEEP = ['v', 'seed', 'level', 'levels', 'kindName', 'bells', 'pinkTotal', 'pinkHit', 'balls', 'score', 'phase', 'aim', 't', 'bph', 'bx', 'fever', 'mercy', 'second',
   'shots', 'lvShots', 'backs', 'gifts', 'hits', 'bestShot', 'bestN', 'wheelDone', 'wheelAt', 'have', 'got', 'temp', 'bar', 'barN', 'chest', 'chests', 'queue', 'golds', 'noGold', 'bone', 'blues', 'pinks', 'letter',
-  'use', 'fass', 'streak', 'good', 'nine', 'glass', 'boden', 'boost', 'soul', 'over10', 'pending'];
+  'use', 'fass', 'streak', 'good', 'nine', 'glass', 'boden', 'boost', 'soul', 'over10', 'pending',
+  'world', 'boss', 'fish', 'shop', 'clock', 'held', 'stolen', 'dot', 'beaten'];
 
 // Halsband: so viele verschiedene Fähigkeiten kann Oscar tragen
 export const SLOTS = 12;
@@ -167,6 +200,8 @@ export function makeRun(seed = 'x', o = {}) {
     have: {}, got: [], use: {}, temp: null, bar: 0, barN: 0, chest: null, chests: 0, queue: [],
     golds: 0, noGold: 0, bone: false, blues: 0, pinks: 0, letter: true, fass: 0, streak: 0, good: 0, nine: false, glass: false, boden: 0, boost: false,
     soul: null, over10: 0, pending: null, aimT: 0,
+    // Welt und Boss (alte Spielstände kennen sie noch nicht: Dort geht es damit ab dem nächsten Level los)
+    world: 'wohn', boss: null, fish: 0, shop: null, clock: 0, held: 0, stolen: false, dot: -1, beaten: [],
   };
   let rng = makeRng(`${seed}:start`);
   const born = []; // im laufenden Schritt entstandene Knäuel
@@ -178,23 +213,33 @@ export function makeRun(seed = 'x', o = {}) {
   // Werte, die von Level und Fähigkeiten abhängen (nur neu gerechnet, wenn sich etwas ändert)
   let C = {};
   function recalc() {
-    const s = levelSpec(Math.max(1, S.level)), blind = n('Blindflug');
+    const s = levelSpec(Math.max(1, S.level)), blind = n('Blindflug'), w = S.world, boss = S.boss;
+    const wg = w === 'mond' ? 0.5 : w === 'meer' ? 0.55 : 1; // Schwerkraft der Welt
     C = {
-      g: G * 0.9 ** n('Federleicht') * (n('Schwere Wolle') ? 1.35 : 1),
+      v0: V0 * (w === 'mond' ? 0.8 : w === 'meer' ? 0.74 : 1), jump: Math.sqrt(wg),
+      breeze: w === 'dach', bubbles: w === 'meer', suck: boss === 'sauger', scare: boss === 'gurke', clock: boss === 'wecker', dot: boss === 'punkt',
+      g: G * wg * 0.9 ** n('Federleicht') * (n('Schwere Wolle') ? 1.35 : 1),
       rest: Math.min(0.94, REST * (1 + 0.1 * n('Flummi'))),
       r: R * (1 + 0.15 * n('Dicke Wolle')), giant: 1.9, half: HALF_R * (1 + 0.2 * n('Große Hälften')),
-      bw: n('Kein Körbchen') ? 0 : s.bw * (1 + 0.15 * n('Breites Körbchen')) * (n('Gierige Pfoten') ? 0.5 : 1),
+      bw: n('Kein Körbchen') || boss === 'wasser' ? 0 : s.bw * (1 + 0.15 * n('Breites Körbchen')) * (n('Gierige Pfoten') ? 0.5 : 1),
       bv: s.bv * 0.85 ** n('Gemütliches Körbchen'), two: n('Zwei Körbchen'), smart: n('Mitdenkendes Körbchen'), magnet: n('Magnetkorb'),
       line: blind ? 0 : s.line, bounces: n('Langer Faden'), blind,
       wrap: n('Durch die Wand'), wind: n('Sturmwarnung'), up: n('Windkanal'), free: n('Schwerelos'), flip: n('Kopfüber'),
       area: n('Schwere Wolle') ? 8 : 0, boom: 12 * (1 + 0.2 * n('Mehr Wumms')), chain: n('Kettenreaktion'),
-      goldPull: n('Angelschnur'), halfPull: n('Magnet-Hälften'), join: n('Wieder vereint'), hurry: n('Eiliger Kater'), mirror: n('Spiegelwelt'),
+      goldPull: n('Angelschnur'), halfPull: n('Magnet-Hälften'), join: n('Wieder vereint'), hurry: n('Eiliger Kater'), mirror: n('Spiegelwelt') || boss === 'spiegel',
       // Punkte-Faktoren, die immer gelten
       fs: [['Gierige Pfoten', 2], ['Alles oder nichts', 4], ['Letzter Faden', 3]].filter(([x]) => n(x)),
     };
     S.C = C;
   }
-  S.windAt = (t = S.t) => (C.wind ? Math.sin(t * 0.55) * 26 : 0);
+  S.windAt = (t = S.t) => (C.wind ? Math.sin(t * 0.55) * 26 : 0) + (C.breeze ? Math.sin(t * 0.42 + S.level) * 17 : 0);
+  // Staubsauger: −1 links, 1 rechts, nach jedem Wurf auf der anderen Seite
+  S.suckSide = () => ((S.lvShots - (S.phase === 'fly' ? 1 : 0)) % 2 ? 1 : -1);
+  // Unterwasser: zwei Blasen-Säulen, die an- und ausgehen; lift = 0 (aus) bis 1
+  S.bubbles = () => (C.bubbles ? [0, 1].map((i) => ({ x: (i ? 72 : 28) + Math.sin(S.level * 2.4 + i * 1.9) * 14, w: 6, lift: Math.max(0, Math.min(1, 0.6 + Math.sin(S.t * 0.8 + i * 2.6) * 1.6)) })) : []);
+  // Geisterschloss: 1 = da, 0 = weg; dazwischen blendet es (treffen kann man es nur, wenn es da ist)
+  S.seen = (b) => { if (b.gh == null || b.lit) return 1; const k = (S.t / BLINK + b.gh) % 1; return k < GONE ? Math.max(0, 1 - k * 16) : Math.min(1, (k - GONE) * 12 + 0.3); };
+  const gone = (b) => b.gh != null && !b.lit && (S.t / BLINK + b.gh) % 1 < GONE;
 
   // ---------- Punkte, Knäuel, Multiplikator ----------
   function give(k, why = '', at = null) {
@@ -209,6 +254,13 @@ export function makeRun(seed = 'x', o = {}) {
     credit(why, { b: k });
     emit('ball', { n: k, why, x: at?.x, y: at?.y });
     return k;
+  }
+  // Fische für Oscars Laden („Fischvorrat“: 20 % mehr)
+  function earn(k, at = null) {
+    const more = k * 0.2 * n('Fischvorrat'), before = Math.floor(S.fish);
+    S.fish = Math.round((S.fish + k + more) * 10) / 10;
+    if (more) credit('Fischvorrat', { f: Math.round(more * 10) / 10 });
+    emit('fish', { n: Math.floor(S.fish) - before, x: at?.x, y: at?.y });
   }
   function add(v) {
     v = Math.round(v);
@@ -250,7 +302,7 @@ export function makeRun(seed = 'x', o = {}) {
     if (!BY.has(name)) return;
     if (!S.have[name] && S.temp === name) name = 'Kater-Chaos'; // geliehen: das Verdienst des Katers
     const u = (S.use[name] ||= { p: 0, b: 0, g: 0, s: 0 });
-    for (const k of Object.keys(d)) u[k] += d[k];
+    for (const k of Object.keys(d)) u[k] = Math.round(((u[k] || 0) + d[k]) * 10) / 10;
   }
   const share = (pts, l) => { for (const [name, f] of l) if (f !== 1) credit(name, { p: Math.round(pts * (1 - 1 / f)) }); };
 
@@ -265,24 +317,33 @@ export function makeRun(seed = 'x', o = {}) {
       if (list.length) { const x = rng.pick(list); if (--S.have[x] <= 0) lose(x); lost.push(x); }
       for (let i = 0; i < 2; i++) { const a = pickAbility(rng, (q) => q.r < 3 && S.fits(q.n)); if (a) { learn(a.n); learnt.push(a.n); } }
     }
-    const L = makeLevel(seed, S.level, { blue: 4 * n('Dichter Wald'), bombs: n('Knallerbse'), pink: n('Pakt mit dem Mond') ? 2 : 0 });
+    S.world = worldOf(seed, S.level); S.boss = bossOf(seed, S.level);
+    const L = makeLevel(seed, S.level, { world: S.world, boss: S.boss, blue: 4 * n('Dichter Wald'), bombs: n('Knallerbse'), pink: n('Pakt mit dem Mond') ? 2 : 0 });
     S.bells = L.bells; S.pinkTotal = L.pinkTotal; S.pinkHit = 0; S.kindName = L.kind;
-    Object.assign(S, { fever: false, mercy: false, second: false, lvShots: 0, backs: 0, gifts: 0, letter: true, glass: false, boden: 0, over10: 0, temp: null, soul: null });
+    Object.assign(S, { fever: false, mercy: false, second: false, lvShots: 0, backs: 0, gifts: 0, letter: true, glass: false, boden: 0, over10: 0, temp: null, soul: null, clock: CLOCK, held: 0, stolen: false, dot: -1 });
+    if (S.boss === 'arzt') { S.held = Math.max(0, S.balls - VET); S.balls = VET; }
     if (n('Kater-Chaos')) S.temp = pickAbility(rng, (q) => q.r < 3 && !['oscar'].includes(q.k) && !NOW[q.n])?.n || null;
     recalc();
     const pinks = rng.shuffle(S.bells.filter((b) => b.kind === 'p'));
     for (const b of pinks.splice(0, Math.min(n('Kleiner Vorsprung'), pinks.length - 1))) { b.alive = false; S.pinkHit++; credit('Kleiner Vorsprung', { g: 1 }); }
     if (n('Seelenverwandt') && pinks.length > 1) S.soul = [pinks[0].id, pinks[1].id];
+    nextDot();
     sizes();
     pickGold();
     return { lost, learnt };
   }
+  function nextDot() { // Roter Punkt: auf das nächste rosa Glöckchen
+    if (!C.dot) return;
+    const l = S.bells.filter((b) => b.kind === 'p' && live(b));
+    S.dot = l.length ? rng.pick(l).id : -1;
+  }
   function sizes() { // Endspurt: die letzten zwei rosa werden doppelt so groß
     if (!n('Endspurt') || S.pinkLeft() > 2) return;
-    for (const b of S.bells) if (b.kind === 'p' && live(b)) b.r = BR * 2;
+    for (const b of S.bells) if (b.kind === 'p' && live(b)) b.r = Math.max(b.r, BR * 2);
   }
   function pickGold() {
     for (const b of S.bells) if (b.kind === 'g' || b.kind === 'c') { b.kind = 'n'; delete b.by; } // c = nur für einen Wurf golden
+    if (S.boss === 'katze' && S.stolen) return; // die Nachbarskatze hat es mitgenommen
     const by = ['']; // by = welche Fähigkeit es vergoldet hat
     if (n('Zwei Fische')) by.push('Zwei Fische');
     if (rng() < 0.25 * n('Glänzendes Fell')) by.push('Glänzendes Fell');
@@ -308,12 +369,14 @@ export function makeRun(seed = 'x', o = {}) {
     if (S.shot.rain) for (const b of S.bells) if (b.kind === 'n' && b.alive) { b.kind = 'c'; b.by = 'Goldener Regen'; }
     const big = C.blind || (n('Jeder Dritte ein Riese') && S.shots % 3 === 0);
     const wobble = n('Wackelpfote'), count = 1 + (n('Zwillingswolle') ? 1 : 0) + (wobble ? 1 : 0);
+    const scare = C.scare ? (rng() - 0.5) * 0.36 : 0;
+    if (scare) emit('scare');
     S.flying = [];
     for (let i = 0; i < count; i++) {
-      const v = aimVec(S.aim + (i - (count - 1) / 2) * 0.16 + (wobble ? (rng() - 0.5) * 0.2 : 0));
+      const v = aimVec(S.aim + scare + (i - (count - 1) / 2) * 0.16 + (wobble ? (rng() - 0.5) * 0.2 : 0));
       // by = welcher Fähigkeit dieses Knäuel zu verdanken ist (für den Rückblick)
       const by = i === 0 ? '' : i === 1 && n('Zwillingswolle') ? 'Zwillingswolle' : 'Wackelpfote';
-      S.flying.push({ ...ball0(LAUNCH.x + v.x * 4, LAUNCH.y + v.y * 4, v.x * V0, v.y * V0, C.r * (big ? C.giant : 1)), by });
+      S.flying.push({ ...ball0(LAUNCH.x + v.x * 4, LAUNCH.y + v.y * 4, v.x * C.v0, v.y * C.v0, C.r * (big ? C.giant : 1)), by });
     }
     if (n('Kiki hilft mit') && S.shots % 5 === 0) {
       const s = rng() < 0.5 ? 1 : -1;
@@ -362,12 +425,14 @@ export function makeRun(seed = 'x', o = {}) {
     if (S.pinkHit < S.pinkTotal) S.pinkHit++;
     S.pinks++; S.shot.pink++;
     sizes();
+    nextDot();
   }
 
   // Ein Glöckchen läuten. how: hit = vom Knäuel, sonst von einer Fähigkeit (löst dann weniger Folgen aus, sonst gäbe es kein Halten).
   // by: welche Fähigkeit es war (für den Rückblick)
   function ring(b, ball, how = 'hit', by = '') {
     if (!b.alive || b.kind === 's') return;
+    if (C.dot && b.kind === 'p' && !b.lit && b.id !== S.dot) { if (how === 'hit') emit('dull', { x: b.x, y: b.y, id: b.id }); return; } // ohne roten Punkt zählt es nicht
     const sh = S.shot, direct = how === 'hit';
     by ||= ball?.by || (b.kind === 'b' ? 'Knallerbse' : '');
     if (b.lit) {
@@ -376,9 +441,11 @@ export function makeRun(seed = 'x', o = {}) {
     } else if (b.hp > 1) {
       if (S.t - (b.at ?? -9) < 0.12) return;
       b.hp--; b.at = S.t;
+      const ice = !!b.ice;
+      delete b.ice;
       const fs = parts(ball), pts = add(20 * product(fs));
       share(pts, fs); credit(by, { p: pts });
-      emit('crack', { x: b.x, y: b.y, id: b.id, pts });
+      emit('crack', { x: b.x, y: b.y, id: b.id, pts, ice });
       return;
     }
     b.lit = true; b.at = S.t;
@@ -404,7 +471,7 @@ export function makeRun(seed = 'x', o = {}) {
     if (pink) {
       if (S.bone) { up('Fischgräte', 2); S.bone = false; }
       if (S.letter) { S.letter = false; if (n('Liebesbrief')) up('Liebesbrief', 5); }
-      if (C.mirror) up('Spiegelwelt', 2);
+      if (n('Spiegelwelt')) up('Spiegelwelt', 2);
     }
     if (blue && S.lvShots === 1 && n('Blauer Montag')) up('Blauer Montag', 3);
     if (how === 'boom') up('Lauter Knall', 1 + 0.3 * n('Lauter Knall'));
@@ -437,7 +504,7 @@ export function makeRun(seed = 'x', o = {}) {
     if (pink) {
       if (sh.pink === 5 && n('Herzklopfen')) give(1, 'Herzklopfen', b);
       if (S.pinks % 5 === 0 && n('Rosa Welle')) { emit('wave', { y: b.y }); for (const q of S.bells) if (live(q) && Math.abs(q.y - b.y) < 4.5) ring(q, ball, 'wave', 'Rosa Welle'); }
-      if (S.soul?.includes(b.id)) { const q = S.bells[S.soul.find((id) => id !== b.id)]; S.soul = null; if (q && live(q)) { emit('spark', { x: b.x, y: b.y, tx: q.x, ty: q.y }); q.hp = 1; ring(q, ball, 'soul', 'Seelenverwandt'); } }
+      if (S.soul?.includes(b.id)) { const q = S.bells[S.soul.find((id) => id !== b.id)]; S.soul = null; if (q && live(q)) { emit('spark', { x: b.x, y: b.y, tx: q.x, ty: q.y }); q.hp = 1; delete q.ice; ring(q, ball, 'soul', 'Seelenverwandt'); } }
       if (direct && n('Rosa Lawine')) {
         let best = null;
         for (const q of S.bells) if (live(q)) { const d = Math.hypot(q.x - b.x, q.y - b.y); if (!best || d < best.d) best = { q, d }; }
@@ -458,6 +525,7 @@ export function makeRun(seed = 'x', o = {}) {
   // Goldenes Glöckchen: Überraschung (Hälften, Riesen-Knäuel oder ein Knäuel extra)
   function goldHit(b, ball) {
     S.golds++; S.shot.goldHit = true;
+    earn(FISH.gold, b);
     const cat = n('Schwarze Katze');
     if (cat && S.golds % 3 === 0) { emit('gold', { power: 'dud', x: b.x, y: b.y }); return; }
     if (n('Fischgräte')) S.bone = true;
@@ -505,7 +573,7 @@ export function makeRun(seed = 'x', o = {}) {
     if (S.score > p0) credit(by, { p: S.score - p0 });
     if (n('Fass ohne Boden')) S.fass += 0.02;
     if (ball.half && ++sh.halves === 2 && n('Geschwister')) give(1, 'Geschwister', ball);
-    if (n('Trampolin') && !sh.tramp) { sh.tramp = true; ball.by ||= 'Trampolin'; ball.vy = -98; ball.y = BASKET.y - 0.5; return false; }
+    if (n('Trampolin') && !sh.tramp) { sh.tramp = true; ball.by ||= 'Trampolin'; ball.vy = -98 * C.jump; ball.y = BASKET.y - 0.5; return false; }
     return true;
   }
 
@@ -515,10 +583,12 @@ export function makeRun(seed = 'x', o = {}) {
     let g = C.g;
     if (C.free && ball.age < 2 && !ball.mini) g = 0;
     else if (C.up && ball.x > 38 && ball.x < 62) g *= 0.45;
+    if (C.bubbles && ball.y > 46 && ball.vy > -34) for (const q of S.bubbles()) if (Math.abs(ball.x - q.x) < q.w) g -= C.g * 2.6 * q.lift;
     if (ball.flip === 1) g = -C.g;
     ball.age += dt;
     ball.vy += g * dt;
-    if (C.wind) ball.vx += S.windAt() * dt;
+    if (C.wind || C.breeze) ball.vx += S.windAt() * dt;
+    if (C.suck) ball.vx += S.suckSide() * 24 * dt;
     ball.x += ball.vx * dt; ball.y += ball.vy * dt;
     let wall = 0;
     if (C.wrap) { if (ball.x < 0) ball.x += W; else if (ball.x > W) ball.x -= W; }
@@ -529,6 +599,7 @@ export function makeRun(seed = 'x', o = {}) {
   }
   // Abprallen an einem Glöckchen; gibt false zurück, wenn es keins berührt
   function touch(ball, b) {
+    if (b.gh != null && gone(b)) return false;
     const dx = ball.x - b.x, dy = ball.y - b.y, rr = ball.r + b.r;
     if (dx > rr || dx < -rr || dy > rr || dy < -rr) return false;
     const d2 = dx * dx + dy * dy;
@@ -539,8 +610,10 @@ export function makeRun(seed = 'x', o = {}) {
     ball.x = b.x + nx * rr; ball.y = b.y + ny * rr;
     const vn = ball.vx * nx + ball.vy * ny;
     if (vn >= 0) return;
-    ball.vx -= (1 + C.rest) * vn * nx; ball.vy -= (1 + C.rest) * vn * ny;
-    ball.vx *= 0.99; ball.vy *= 0.99;
+    // Pudding schleudert weg (mindestens mit Schwung 44), Sirup hält fast fest
+    const out = b.z === 'pudding' ? Math.min(95, Math.max(44, -vn * 1.12)) : b.z === 'sirup' ? -vn * 0.15 : -vn * C.rest, drag = b.z === 'sirup' ? 0.45 : 0.99;
+    ball.vx += (out - vn) * nx; ball.vy += (out - vn) * ny;
+    ball.vx *= drag; ball.vy *= drag;
     // ganz sanft liegen bleiben gibt es nicht: ein kleiner Schubs zur Seite
     if (Math.abs(ball.vx) < 4 && Math.abs(nx) < 0.15) ball.vx += (ball.x < b.x ? -1 : 1) * 6;
   }
@@ -590,7 +663,7 @@ export function makeRun(seed = 'x', o = {}) {
       return true;
     }
     if (ball.y > H + ball.r) {
-      if (n('Bodenhüpfer') && !sh.floor) { sh.floor = true; ball.by ||= 'Bodenhüpfer'; ball.y = H; ball.vy = -92; emit('floor', { x: ball.x }); return false; }
+      if (n('Bodenhüpfer') && !sh.floor) { sh.floor = true; ball.by ||= 'Bodenhüpfer'; ball.y = H; ball.vy = -92 * C.jump; emit('floor', { x: ball.x }); return false; }
       if (C.flip && !ball.flip && !ball.mini) { ball.flip = 1; ball.by ||= 'Kopfüber'; ball.y = H; ball.vy = -30; emit('floor', { x: ball.x }); return false; }
       if (!sh.caught && !ball.mini && rng() < 0.15 * n('Rettungspfote')) { sh.saved = true; emit('paw', { x: ball.x }); give(1, 'Rettungspfote', { x: ball.x, y: H - 10 }); return true; }
       emit('lost', { x: ball.x });
@@ -603,7 +676,7 @@ export function makeRun(seed = 'x', o = {}) {
     if (ball.slow > 1.1 || ball.life > 16) {
       let freed = 0;
       for (const b of S.bells) if (b.alive && b.lit && Math.hypot(b.x - ball.x, b.y - ball.y) < 14) { b.alive = false; freed++; }
-      if (!freed) for (const b of S.bells) if (b.alive && Math.hypot(b.x - ball.x, b.y - ball.y) < 8) { if (b.kind !== 's') { b.hp = 1; ring(b, ball, 'stuck'); } b.alive = false; freed++; }
+      if (!freed) for (const b of S.bells) if (b.alive && Math.hypot(b.x - ball.x, b.y - ball.y) < 8) { if (b.giant || (C.dot && b.kind === 'p' && b.id !== S.dot)) continue; if (b.kind !== 's') { b.hp = 1; ring(b, ball, 'stuck'); } b.alive = false; freed++; }
       ball.slow = 0; ball.life = Math.min(ball.life, 10); ball.stuck = (ball.stuck || 0) + 1;
       if (!freed) { ball.vy += 30; ball.vx += 20 * (rng() - 0.5); }
       emit('stuck', { x: ball.x, y: ball.y });
@@ -633,7 +706,7 @@ export function makeRun(seed = 'x', o = {}) {
       if (row) { emit('zoomies', { y: row[0].y }); row.forEach((b) => ring(b, null, 'oscar', 'Zoomies')); }
     }
     S.good = sh.n >= 5 ? S.good + 1 : 0;
-    if (S.good >= 3 && n('Gute Laune')) { S.good = 0; const b = some().find((q) => q.kind === 'p'); if (b) { b.hp = 1; emit('paw', { x: b.x, y: b.y }); ring(b, null, 'oscar', 'Gute Laune'); } }
+    if (S.good >= 3 && n('Gute Laune')) { S.good = 0; const b = some().find((q) => q.kind === 'p'); if (b) { b.hp = b.giant ? Math.max(1, b.hp - 3) : 1; delete b.ice; if (C.dot) S.dot = b.id; emit('paw', { x: b.x, y: b.y }); ring(b, null, 'oscar', 'Gute Laune'); } }
     // Kaskade
     const less = 2 * n('Klangteppich');
     const cascade = (less) => (sh.n >= Math.max(8, 20 - less) ? 2500 : sh.n >= Math.max(5, 12 - less) ? 800 : 0);
@@ -644,6 +717,7 @@ export function makeRun(seed = 'x', o = {}) {
       if (f) credit('Klangteppich', { p: Math.round(extra * f) });
       if (n('Eiliger Kater')) share(extra, [['Eiliger Kater', 3]]);
     }
+    if (sh.n >= 12) earn(FISH.combo);
     if (sh.caught) { S.streak++; if (n('Fangserie')) bonus('Fangserie', 500 * S.streak); } else S.streak = 0;
     S.boost = sh.caught > 0;
     if (!sh.caught && !sh.saved && !S.fever) S.glass = true;
@@ -666,6 +740,9 @@ export function makeRun(seed = 'x', o = {}) {
     S.flying = []; S.pending = null;
     if (S.fever) {
       S.levels++;
+      if (S.boss) { S.beaten.push(S.boss); emit('beaten', { boss: S.boss }); }
+      if (S.held) { S.balls = Math.min(STASH, S.balls + S.held); S.held = 0; }
+      earn(S.boss ? FISH.boss : FISH.level);
       if (n('Hausputz') && S.bells.filter(live).length <= 5) { bonus('Hausputz', 5000); give(1, 'Hausputz'); }
       if (n('Sparfuchs') && S.lvShots === 1) give(2, 'Sparfuchs');
       const base = levelSpec(S.level).balls, k = base + n('Reservewolle') + (n('Kein Körbchen') ? 3 : 0);
@@ -682,18 +759,29 @@ export function makeRun(seed = 'x', o = {}) {
     }
     S.shot = null;
     if (S.balls <= 0 && n('Neun Leben') && !S.nine) { S.nine = true; give(5, 'Neun Leben'); }
+    if (C.clock && S.clock <= 0) { S.phase = 'over'; emit('over', { why: 'time' }); return; }
     if (S.balls <= 0 || (n('Alles oder nichts') && S.lvShots >= 5)) { S.phase = 'over'; emit('over', { why: S.balls > 0 ? 'throws' : 'empty' }); return; }
+    if (S.boss === 'katze' && !S.stolen && !sh.goldHit) {
+      const b = S.bells.find((q) => q.kind === 'g' && live(q));
+      S.stolen = true;
+      if (b) emit('steal', { x: b.x, y: b.y });
+    }
+    if (S.boss === 'motten') {
+      const l = rng.shuffle(S.bells.filter((b) => live(b) && b.kind === 'n')), eat = l.slice(0, Math.max(0, Math.min(4, l.length - 8)));
+      for (const b of eat) b.alive = false;
+      if (eat.length) emit('moth', { list: eat.map((b) => ({ x: b.x, y: b.y })) });
+    }
     pickGold();
     S.phase = 'aim'; S.aimT = 0;
   }
-  // Nach dem Level: erst Glücksrad, dann Truhe, dann das nächste Level
+  // Nach dem Level: erst Glücksrad, dann Truhe oder Laden (nach einem Boss immer die große Truhe), dann das nächste Level
   function advance() {
     const q = S.queue.shift();
     if (q === 'wheel') { S.phase = 'wheel'; emit('wheel'); return; }
-    if (q === 'chest') { openChest(); return; }
+    if (q === 'chest') { if (S.level % BIG_EVERY === 0) openChest(); else { S.phase = 'way'; emit('way'); } return; }
     const { lost, learnt } = nextLevel();
     S.phase = 'aim'; S.aimT = 0;
-    emit('next', { level: S.level, lost, learnt, temp: S.temp });
+    emit('next', { level: S.level, lost, learnt, temp: S.temp, world: S.level > 1 && S.level % 10 === 1 ? S.world : null, boss: S.boss });
   }
 
   // Glücksrad drehen: 1 bis 6 Knäuel, einmal pro Lauf. Gibt das Feld zurück.
@@ -791,6 +879,49 @@ export function makeRun(seed = 'x', o = {}) {
     deal();
     return true;
   };
+  // ---------- Truhe oder Oscars Laden ----------
+  S.go = (where) => {
+    if (S.phase !== 'way') return false;
+    if (where === 'shop') openShop(); else openChest();
+    return true;
+  };
+  const dearer = () => Math.floor(S.level / 20); // die Preise steigen langsam mit
+  function openShop() {
+    S.shop = { roll: 0, wool: 0, goods: [], curse: null };
+    stock();
+    const curses = S.worn().filter((o) => o.a.r === 3);
+    if (curses.length) S.shop.curse = makeRng(`fluch:${seed}:${S.level}`).pick(curses).a.n;
+    S.phase = 'shop';
+    emit('shop');
+  }
+  function stock() { // drei Fähigkeiten ins Regal, die erste ist nie gewöhnlich, Flüche gibt es hier nicht
+    const r = makeRng(`laden:${seed}:${S.level}:${S.shop.roll}`), list = [];
+    for (let i = 0; i < 3; i++) {
+      const x = r(), rar = i === 0 ? (x < 0.65 ? 1 : 2) : x < 0.45 ? 0 : x < 0.85 ? 1 : 2;
+      const a = pickAbility(r, (q) => q.r === rar, list) || pickAbility(r, (q) => q.r < 3, list);
+      if (a) list.push(a.n);
+    }
+    S.shop.goods = list;
+  }
+  S.price = (what) => (what === 'wool' ? PRICE.wool + 4 * S.shop.wool : what === 'roll' ? PRICE.roll * (S.shop.roll + 1) : what === 'curse' ? PRICE.curse : PRICE.ab[BY.get(what).r] + dearer());
+  S.wallet = () => Math.floor(S.fish + 1e-6);
+  const pay = (what) => { const c = S.price(what); if (S.wallet() < c) return false; S.fish = Math.round((S.fish - c) * 10) / 10; return true; };
+  // Etwas kaufen: Name einer Fähigkeit (bei vollem Halsband mit drop im Tausch), 'wool', 'curse' oder 'roll'. null = geht nicht
+  S.buy = (what, drop = null) => {
+    const sh = S.shop;
+    if (S.phase !== 'shop' || !sh) return null;
+    if (what === 'wool') { if (S.balls >= (n('Letzter Faden') ? 5 : STASH) || !pay(what)) return null; sh.wool++; return { balls: give(3, 'shop') }; }
+    if (what === 'roll') { if (!pay(what)) return null; sh.roll++; stock(); return {}; }
+    if (what === 'curse') { const x = sh.curse; if (!x || !pay(what)) return null; lose(x); sh.curse = null; recalc(); return { lost: x }; }
+    if (!sh.goods.includes(what)) return null;
+    if (!S.fits(what) && !S.loose().some((o) => o.a.n === drop)) return null;
+    if (!pay(what)) return null;
+    if (!S.fits(what)) lose(drop);
+    const gift = learn(what);
+    sh.goods = sh.goods.filter((x) => x !== what && can(BY.get(x)));
+    return { name: what, gift: typeof gift === 'string' ? gift : null };
+  };
+  S.leave = () => { if (S.phase !== 'shop') return false; S.shop = null; advance(); return true; };
   S.skipBalls = () => (n('Mittagsschlaf') ? 4 : 1);
   S.skip = () => {
     if (S.phase !== 'chest') return false;
@@ -830,7 +961,14 @@ export function makeRun(seed = 'x', o = {}) {
       if (S.phase !== 'fly' && S.phase !== 'aim') continue;
       S.t += DT;
       moveBasket();
-      for (const b of S.bells) if (b.m && b.alive) b.x = b.m[0] + Math.sin(S.t * b.m[2] + b.m[3]) * b.m[1];
+      for (const b of S.bells) if (b.alive) {
+        if (b.m) b.x = b.m[0] + Math.sin(S.t * b.m[2] + b.m[3]) * b.m[1];
+        else if (b.o) { const a = b.o[3] + S.t * b.o[4]; b.x = b.o[0] + Math.cos(a) * b.o[2]; b.y = b.o[1] + Math.sin(a) * b.o[2]; }
+      }
+      if (C.clock && !S.fever && S.clock > 0 && (S.phase === 'fly' || S.ready)) { // der Wecker läuft (nicht in Pausen und Karten)
+        S.clock -= DT;
+        if (S.clock <= 0) { S.clock = 0; emit('ring'); if (S.phase === 'aim') { S.phase = 'over'; emit('over', { why: 'time' }); continue; } }
+      }
       if (S.phase === 'aim') {
         if (C.hurry && S.ready && (S.aimT += DT) >= 3) S.shoot();
         continue;
@@ -856,7 +994,7 @@ export function makeRun(seed = 'x', o = {}) {
   S.preview = (a = S.aim, len = C.line) => {
     const v = aimVec(clampAim(a)), pts = [];
     if (!len) return { pts, hit: null };
-    const g = ball0(LAUNCH.x + v.x * 4, LAUNCH.y + v.y * 4, v.x * V0, v.y * V0, C.r);
+    const g = ball0(LAUNCH.x + v.x * 4, LAUNCH.y + v.y * 4, v.x * C.v0, v.y * C.v0, C.r);
     let hit = null, left = C.bounces;
     for (let i = 0; i < len * 6 + left * 60; i++) {
       fly(g, 1 / 120);
@@ -919,7 +1057,7 @@ export function botAim(S, tries = 8, rnd = Math.random) {
   for (let i = 0; i < tries; i++) {
     const a = 0.2 + rnd() * (Math.PI - 0.4);
     const p = S.preview(a);
-    const score = p.hit ? (p.hit.kind === 'p' ? 3 : p.hit.kind === 'g' ? 2 : p.hit.kind === 'b' ? 2.5 : p.hit.kind === 's' ? 0 : 1) : 0;
+    const score = p.hit ? (p.hit.kind === 'p' ? (S.C.dot && p.hit.id !== S.dot ? 1 : 3) : p.hit.kind === 'g' ? 2 : p.hit.kind === 'b' ? 2.5 : p.hit.kind === 's' ? 0 : 1) : 0;
     if (!best || score > best.score) best = { a, score };
   }
   return best.a;
@@ -935,7 +1073,17 @@ export function botPick(S, smart = true, rnd = Math.random) {
   return list.slice().sort((p, q) => val(q) - val(p))[0];
 }
 // Truhe ganz erledigen: aussuchen und, wenn das Halsband voll ist, das Schwächste ablegen (oder überspringen)
+// Auch der Weg dorthin und Oscars Laden: Klug geht in den Laden, wenn die Fische für etwas Gutes reichen
+export const CARDS = ['way', 'chest', 'shop'];
 export function botTake(S, smart = true, rnd = Math.random) {
+  if (S.phase === 'way') return S.go((smart ? S.wallet() >= PRICE.ab[2] + 4 : rnd() < 0.5) ? 'shop' : 'chest');
+  if (S.phase === 'shop') {
+    for (let i = 0; i < 12; i++) {
+      const l = S.shop.goods.filter((x) => S.fits(x) && S.price(x) <= S.wallet()).sort((p, q) => S.price(q) - S.price(p));
+      if (l.length ? !S.buy(smart ? l[0] : l[Math.floor(rnd() * l.length)]) : !(S.shop.wool < 2 && S.buy('wool'))) break;
+    }
+    return S.leave();
+  }
   const name = botPick(S, smart, rnd);
   if (!name) return S.skip();
   if (S.fits(name)) return S.take(name);

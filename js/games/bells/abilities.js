@@ -142,8 +142,8 @@ export const ALL = FAM.flatMap(([k, , fam, , t]) => t.trim().split('\n').map((l)
 export const BY = new Map(ALL.map((a) => [a.n, a]));
 export const RARITY = ['gewöhnlich', 'selten', 'legendär', 'verflucht'];
 
-// Kommen später: brauchen eine eigene Bedienung (Wischen, Doppeltippen, Auswahl) oder Oscars Laden
-export const LATER = new Set(['Wunschfisch', 'Großer Knall', 'Zeitlupe', 'Katzenpfote', 'Fischvorrat', 'Doppelgänger']);
+// Kommen später: brauchen eine eigene Bedienung (Wischen, Doppeltippen, Auswahl)
+export const LATER = new Set(['Wunschfisch', 'Großer Knall', 'Zeitlupe', 'Katzenpfote', 'Doppelgänger']);
 // Höchstzahl für mehrfach nehmbare Fähigkeiten (sonst 5)
 export const MAX_STACK = { 'Kleiner Vorsprung': 3, Neugierig: 1, 'Dicke Wolle': 4, 'Große Hälften': 3, 'Scharfe Kralle': 3, 'Rettungspfote': 4, Flummi: 3 };
 // Erst sinnvoll, wenn es etwas anderes gibt: mindestens eine davon

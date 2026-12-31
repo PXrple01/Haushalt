@@ -7,6 +7,7 @@ import { makeRng } from '../js/games/escape/rng.js';
 import { HURDLES, isBonus } from '../js/games/hurdle.js';
 import * as GR from '../js/games/bells/logic.js';
 import * as GRA from '../js/games/bells/abilities.js';
+import * as GRW from '../js/games/bells/worlds.js';
 import * as GRI from '../js/games/bells/icons.js';
 
 const N = isMainThread ? 0 : workerData.n, ME = isMainThread ? 0 : workerData.i;
@@ -48,7 +49,7 @@ test('Glöckchenregen: Level werden schwerer, Multiplikator, Wurf und Lauf aus d
 const bellRun = (S, rnd, { stop = 200, chest = true, each } = {}) => {
   let guard = 0;
   while (S.phase !== 'over' && S.levels < stop && guard++ < 1500) {
-    if (S.phase === 'chest') { if (chest) GR.botTake(S, true, rnd); else S.skip(); assert.ok(S.worn().length <= GR.SLOTS, 'höchstens 12 am Halsband'); continue; }
+    if (GR.CARDS.includes(S.phase)) { if (chest) GR.botTake(S, true, rnd); else { S.go('chest'); S.skip(); } assert.ok(S.worn().length <= GR.SLOTS, 'höchstens 12 am Halsband'); continue; }
     S.setAim(GR.botAim(S, 20, rnd), true); S.fastShot(); each?.(S);
   }
   return S;
@@ -71,7 +72,7 @@ test('Glöckchenregen: Truhe – drei verschiedene, neu würfeln, nehmen, übers
     const S = GR.makeRun(seed); have.forEach((x) => S.learn(x));
     const d = S.save(); d.level = lv; d.levels = lv - 1; d.wheelDone = true; d.pinkHit = d.pinkTotal - 1;
     d.bells.filter((b) => b.kind === 'p').forEach((b, i) => { if (i) b.alive = false; else { b.hp = 1; b.r = 40; b.x = 50; b.y = 70; delete b.m; } });
-    const T = GR.makeRun(seed, { from: d }); T.setAim(Math.PI / 2, true); T.fastShot();
+    const T = GR.makeRun(seed, { from: d }); T.setAim(Math.PI / 2, true); T.fastShot(); T.go('chest');
     return T;
   };
   const S = at('truhe', 2);
@@ -274,7 +275,9 @@ test('Glöckchenregen: Spielstand – nach jedem Wurf speichern und laden änder
   const rnd = makeRng('hand');
   let swaps = 0;
   for (let i = 0; i < 40 && A.phase !== 'over'; i++) {
-    if (A.phase === 'chest') { const x = A.chest.offer[i % 3], out = A.fits(x) ? null : A.loose()[i % 5].a.n; if (out) swaps++; assert.ok(A.take(x, out)); assert.ok(B.take(x, out)); }
+    if (A.phase === 'way') { const x = i % 2 ? 'chest' : 'shop'; A.go(x); B.go(x); }
+    else if (A.phase === 'shop') { const x = A.shop.goods.find((g) => A.fits(g)); assert.deepEqual(A.buy(x), B.buy(x)); A.buy('wool'); B.buy('wool'); A.leave(); B.leave(); }
+    else if (A.phase === 'chest') { const x = A.chest.offer[i % 3], out = A.fits(x) ? null : A.loose()[i % 5].a.n; if (out) swaps++; assert.ok(A.take(x, out)); assert.ok(B.take(x, out)); }
     else if (A.phase === 'wheel') { A.spin(); A.wheelOk(); B.spin(); B.wheelOk(); }
     else {
       const w = Math.floor(rnd() * 200) / 60, a = 0.3 + rnd() * 2.4;
@@ -285,12 +288,124 @@ test('Glöckchenregen: Spielstand – nach jedem Wurf speichern und laden änder
     }
     assert.equal(GR.canResume(B.save()), B.phase !== 'over');
     B = GR.makeRun('egal', { from: B.save() });
-    const cut = (S) => { const d = S.save(); delete d.t; delete d.bph; delete d.bx; d.bells.forEach((b) => { if (b.m) delete b.x; }); return d; }; // Uhr: beim Laden fehlt nur der Rest-Bruchteil eines Schritts
+    const cut = (S) => { const d = S.save(); delete d.t; delete d.bph; delete d.bx; d.bells.forEach((b) => { if (b.m || b.o) { delete b.x; delete b.y; } }); return d; }; // Uhr: beim Laden fehlt nur der Rest-Bruchteil eines Schritts
     assert.deepEqual(cut(B), cut(A), `Wurf ${i}`);
     A = GR.makeRun('egal', { from: A.save() }); B = GR.makeRun('egal', { from: A.save() });
   }
   assert.ok(A.levels >= 2); assert.ok(Object.keys(A.use).length > 8);
   assert.equal(GR.canResume(null), false); assert.equal(GR.canResume({ v: 1 }), false);
+});
+
+// Lauf an den Anfang von Level lv setzen, wahlweise mit bestimmter Welt oder bestimmtem Boss (dafür wird ein Startwert gesucht)
+const begin = (lv, { world, boss, have = [], balls = 12, ...more } = {}) => {
+  let seed = '';
+  for (let i = 0; i < 4000; i++) { seed = 'welt' + i; if ((!world || GRW.worldOf(seed, lv) === world) && (!boss || GRW.bossOf(seed, lv) === boss)) break; }
+  const A = GR.makeRun(seed); have.forEach((x) => A.learn(x));
+  const d = { ...A.save(), level: lv - 1, levels: lv - 1, wheelDone: true, balls, phase: 'shop', queue: [], shop: { roll: 0, wool: 0, goods: [], curse: null }, ...more };
+  const S = GR.makeRun(seed, { from: d }); assert.ok(S.leave());
+  return S;
+};
+// Nur diese Glöckchen im Feld (id wie in der Liste)
+const only = (S, list) => { const d = S.save(); d.bells = list.map((b, id) => ({ id, x: 50, y: 70, kind: 'n', r: 2.5, lit: false, alive: true, ...b })); d.pinkTotal = d.bells.filter((b) => b.kind === 'p').length; return GR.makeRun('x', { from: d }); };
+
+test('Glöckchenregen: Welten und Bosse – Reihenfolge, Ankündigung, Regeln', () => {
+  assert.ok(GRW.BOSS.get('wecker').d.includes(`${GR.CLOCK} Sekunden`)); assert.equal(GRW.WORLDS.length, 8); assert.equal(GRW.BOSSES.length, 10);
+  const orders = new Set();
+  for (let i = 0; i < 40; i++) {
+    const s = 'ordnung' + i, w = [], b = [];
+    for (let lv = 1; lv <= 300; lv += 10) w.push(GRW.worldOf(s, lv));
+    for (let lv = 10; lv <= 300; lv += 10) b.push(GRW.bossOf(s, lv));
+    assert.equal(w[0], 'wohn'); assert.equal(new Set(w.slice(0, 8)).size, 8); assert.equal(new Set(b.slice(0, 10)).size, 10);
+    for (const l of [w, b]) for (let k = 1; k < l.length; k++) assert.notEqual(l[k], l[k - 1], 'nie zweimal hintereinander');
+    assert.equal(GRW.worldOf(s, 11), GRW.worldOf(s, 20)); assert.equal(GRW.bossOf(s, 11), null);
+    orders.add(w.slice(1, 8).join() + b.join());
+  }
+  assert.equal(orders.size, 40);
+  assert.equal(GRW.bossAhead('a', 7), null); assert.deepEqual([8, 9, 10].map((l) => GRW.bossAhead('a', l).in), [2, 1, 0]); assert.equal(GRW.bossAhead('a', 8).id, GRW.bossOf('a', 10));
+  // Jede Welt, jeder Boss: Level sind gültig, der Spielstand übersteht Laden, ein Wurf geht zu Ende
+  for (const w of GRW.WORLDS) for (const lv of [w.id === 'wohn' ? 3 : 13, w.id === 'wohn' ? 7 : 46]) {
+    const S = begin(lv, { world: w.id }); assert.equal(S.world, w.id); assert.equal(S.boss, null);
+    for (const a of S.bells) { assert.equal(S.bells[a.id], a); for (const b of S.bells) if (a.id < b.id) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 8.4, `${w.id} Level ${lv}: Abstand`); }
+    S.setAim(1.3); const T = GR.makeRun('x', { from: S.save() }); S.fastShot(); T.fastShot(); assert.equal(S.score, T.score); assert.notEqual(S.phase, 'fly');
+  }
+  for (const b of GRW.BOSSES) for (const lv of [10, 60]) {
+    const S = begin(lv, { boss: b.id }); assert.equal(S.boss, b.id);
+    assert.ok(S.pinkTotal >= 1 && S.bells.filter((q) => q.kind === 'p').length === S.pinkTotal, b.id);
+    S.setAim(1.3); S.fastShot(); assert.notEqual(S.phase, 'fly');
+  }
+});
+
+test('Glöckchenregen: jede Welt hat ihre eigene Regel', () => {
+  const field = [{ kind: 'p', x: 8, y: 30 }], fall = (w, sec = 0.5) => { const S = only(begin(w === 'wohn' ? 3 : 13, { world: w }), field); S.setAim(0.2, true); S.shoot(); for (let t = 0; t < sec; t += 1 / 60) S.step(1 / 60); return S.flying[0]; };
+  assert.ok(fall('mond').y < fall('wohn').y - 3); assert.ok(fall('meer').y < fall('wohn').y - 3);
+  const D = begin(13, { world: 'dach' }); assert.ok(D.C.breeze); let lo = 0, hi = 0; for (let t = 0; t < 20; t += 0.1) { lo = Math.min(lo, D.windAt(t)); hi = Math.max(hi, D.windAt(t)); } assert.ok(lo < -12 && hi > 12, 'Wind dreht');
+  assert.ok(begin(13, { world: 'meer' }).bubbles().length === 2);
+  const U = begin(13, { world: 'uhr' }), g = U.bells.find((b) => b.o), was = [g.x, g.y]; U.step(0.1); assert.ok(U.bells.filter((b) => b.o).length > 20 && Math.hypot(g.x - was[0], g.y - was[1]) > 0.1); assert.ok(Math.abs(Math.hypot(g.x - g.o[0], g.y - g.o[1]) - g.o[2]) < 1e-9);
+  // Eis: erst brechen, dann läuten
+  const M = begin(13, { world: 'markt' }), ice = M.bells.filter((b) => b.ice); assert.ok(ice.length >= 3 && ice.every((b) => b.hp >= 2));
+  const E = only(M, [{ kind: 'n', ice: true, hp: 2 }, { kind: 'p', x: 8 }]); E.setAim(Math.PI / 2, true); const ev = E.fastShot();
+  assert.ok(ev.some((e) => e.k === 'crack' && e.ice)); assert.ok(!E.bells[0].ice);
+  // Sirup bremst, Pudding schleudert
+  const hop = (z) => { const S = only(begin(13, { world: 'candy' }), [{ kind: 'n', x: 50.6, z }, { kind: 'p', x: 8 }]); S.setAim(Math.PI / 2, true); S.shoot(); let v = 0; for (let i = 0; i < 240 && !S.bells[0].lit; i++) S.step(1 / 240); v = Math.hypot(S.flying[0].vx, S.flying[0].vy); return v; };
+  assert.ok(hop('sirup') < hop(undefined) * 0.5 && hop('pudding') > hop(undefined));
+  assert.ok(['sirup', 'pudding'].every((z) => begin(13, { world: 'candy' }).bells.some((b) => b.z === z)));
+  // Geister: weg heißt, das Knäuel fliegt hindurch
+  const gh = (at) => { const S = only(begin(13, { world: 'geist' }), [{ kind: 'n', gh: 0 }, { kind: 'p', x: 8 }]); const d = S.save(); d.t = at; const T = GR.makeRun('x', { from: d }); T.setAim(Math.PI / 2, true); return T; };
+  assert.equal(gh(0.2).preview().hit, null); assert.equal(gh(2.4).preview().hit?.id, 0); assert.ok(gh(0.6).seen(gh(0.6).bells[0]) < 0.1 && gh(3).seen(gh(3).bells[0]) === 1);
+});
+
+test('Glöckchenregen: jeder Boss hat seine eigene Regel', () => {
+  const pinkDown = [{ kind: 'p' }, { kind: 'p', x: 8 }, ...[20, 30, 40, 60, 70, 80, 90].flatMap((x) => [{ x, y: 110 }, { x, y: 125 }])];
+  const at = (boss, list = pinkDown, o = {}) => only(begin(20, { boss, ...o }), list), down = (S) => { S.setAim(Math.PI / 2, true); return S.fastShot(); };
+  // Staubsauger: Seite wechselt nach jedem Wurf, Vorschau und Flug ziehen gleich
+  const s = at('sauger', [{ kind: 'p', x: 8, y: 30 }]); assert.equal(s.suckSide(), -1); s.setAim(Math.PI / 2, true); const pv = s.preview(Math.PI / 2, 60).pts.at(-1); assert.ok(pv[0] < 49); s.shoot(); assert.equal(s.suckSide(), -1); while (s.phase === 'fly') s.step(1 / 60); assert.equal(s.suckSide(), 1);
+  // Gurke: krumm, aber bei gleichem Startwert immer gleich krumm
+  const angle = () => { const S = at('gurke'); S.setAim(Math.PI / 2, true); S.shoot(); return S.flying[0].vx; }; assert.ok(Math.abs(angle()) > 0.05); assert.equal(angle(), angle());
+  assert.equal(at('wasser').baskets().length, 0); assert.equal(at('sauger').baskets().length, 1);
+  // Wecker: läuft nur, wenn man dran ist (S.ready), und beendet den Lauf
+  const w = at('wecker'); assert.equal(w.clock, GR.CLOCK); w.ready = false; for (let i = 0; i < 100; i++) w.step(0.1); assert.equal(w.clock, GR.CLOCK);
+  w.ready = true; const ring = []; for (let i = 0; i < GR.CLOCK * 10 + 20 && w.phase === 'aim'; i++) ring.push(...w.step(0.1)); assert.equal(w.phase, 'over'); assert.ok(ring.some((e) => e.k === 'over' && e.why === 'time'));
+  const late = (() => { const d = at('wecker', [{ kind: 'p' }]).save(); d.clock = 0.2; return GR.makeRun('x', { from: d }); })(); down(late); assert.equal(late.levels, 20); // letzter Wurf zählt noch
+  // Nachbarskatze: verfehlt = weg bis zum Ende des Levels
+  const c = at('katze', [...pinkDown, { kind: 'g', x: 92, y: 40 }]); assert.ok(down(c).some((e) => e.k === 'steal')); assert.ok(c.stolen && !c.bells.some((b) => b.kind === 'g')); down(c); assert.ok(!c.bells.some((b) => b.kind === 'g' && b.alive));
+  // Spiegel: vertauscht, bringt aber keine doppelten Punkte wie der Fluch
+  const m = at('spiegel'); m.setAim(1); assert.ok(Math.abs(m.aim - (Math.PI - 1)) < 1e-9); assert.ok(!m.use.Spiegelwelt); down(m); assert.ok(!m.use.Spiegelwelt);
+  // Tierarzt: 4 Knäuel, der Rest kommt zurück
+  const a = begin(20, { boss: 'arzt', balls: 19 }); assert.equal(a.balls, 4); assert.equal(a.held, 15); const a2 = only(a, [{ kind: 'p' }]); down(a2); assert.equal(a2.level, 20); assert.ok(a2.balls >= 18 && a2.held === 0, `${a2.balls} Knäuel`);
+  assert.equal(begin(20, { boss: 'arzt', balls: 2 }).balls, 4);
+  // Motten fressen nur Blaue und lassen genug übrig
+  const mo = at('motten', [...pinkDown, ...[10, 20, 30, 70, 80, 90].flatMap((x) => [{ x, y: 40 }, { x, y: 55 }])]), blue = (S) => S.bells.filter((b) => b.alive && ['n', 'g'].includes(b.kind)).length; const n0 = blue(mo), eat = down(mo).find((e) => e.k === 'moth'); assert.equal(eat.list.length, 4); assert.ok(blue(mo) <= n0 - 4); for (let i = 0; i < 6 && mo.phase === 'aim' && mo.level === 20; i++) down(mo); assert.ok(blue(mo) >= 1);
+  // Wollberg: ein Glöckchen, 25 Treffer ab Level 30
+  const B = begin(30, { boss: 'berg' }), berg = B.bells[0]; assert.equal(B.pinkTotal, 1); assert.equal(berg.hp, 25); assert.ok(begin(10, { boss: 'berg' }).bells[0].hp < 15);
+  down(B); assert.ok(B.bells[0].hp < 25 && B.level === 30); const E2 = begin(30, { boss: 'berg', have: ['Endspurt', 'Gute Laune'] }); assert.equal(E2.bells[0].r, 15);
+  // Roter Punkt: nur das markierte zählt, danach springt er
+  const p = at('punkt', [{ kind: 'p' }, { kind: 'p', x: 8 }]); const d = p.save(); d.dot = 1; const p1 = GR.makeRun('x', { from: d }); down(p1); assert.equal(p1.pinkHit, 0); d.dot = 0; const p2 = GR.makeRun('x', { from: d }); down(p2); assert.equal(p2.pinkHit, 1); assert.equal(p2.dot, 1);
+  // Geschafft: Boss ist gemerkt, zehn Fische, große Truhe ohne Umweg, danach neue Welt
+  const f = at('sauger', [{ kind: 'p' }]); f.setAim(1.6, true); let g = 0; while (f.level === 20 && f.phase === 'aim' && g++ < 12) { f.setAim(GR.botAim(f, 60, makeRng('z' + g)), true); f.fastShot(); }
+  assert.deepEqual(f.beaten, ['sauger']); assert.ok(f.wallet() >= 10); assert.equal(f.phase, 'chest'); assert.ok(f.chest.big); f.skip(); assert.equal(f.level, 21); assert.notEqual(f.world, GRW.worldOf(f.seed, 20));
+});
+
+test('Glöckchenregen: Truhe oder Laden – Fische, Preise, Kaufen, Tauschen, Fluch lösen, alter Spielstand', () => {
+  const way = (o = {}) => { const S = only(begin(4, o), [{ kind: 'p' }]); S.setAim(Math.PI / 2, true); S.fastShot(); assert.equal(S.phase, 'way'); return S; };
+  const a = way(); assert.equal(a.wallet(), 3); assert.ok(a.go('chest')); assert.equal(a.phase, 'chest'); assert.equal(a.go('shop'), false);
+  const S = way({ fish: 100, have: ['Glasknäuel'] }); assert.ok(S.go('shop')); assert.equal(S.wallet(), 103); assert.equal(S.chests, 0);
+  assert.equal(new Set(S.shop.goods).size, 3); assert.ok(S.shop.goods.every((x) => GRA.BY.get(x).r < 3) && GRA.BY.get(S.shop.goods[0]).r >= 1);
+  assert.deepEqual(GR.makeRun('x', { from: S.save() }).shop, S.shop); // Laden überlebt das Schließen der App
+  const x = S.shop.goods[0], cost = S.price(x); assert.equal(cost, GR.PRICE.ab[GRA.BY.get(x).r]); assert.equal(S.buy(x).name, x); assert.equal(S.have[x], 1); assert.equal(S.wallet(), 103 - cost);
+  const b0 = S.balls; assert.equal(S.buy('wool').balls, 3); assert.equal(S.balls, b0 + 3); assert.equal(S.price('wool'), GR.PRICE.wool + 4);
+  assert.deepEqual(S.buy('curse'), { lost: 'Glasknäuel' }); assert.ok(!S.have.Glasknäuel); assert.equal(S.buy('curse'), null);
+  const goods = S.shop.goods.join(); assert.ok(S.buy('roll')); assert.notEqual(S.shop.goods.join(), goods); assert.equal(S.price('roll'), GR.PRICE.roll * 2);
+  assert.ok(S.leave()); assert.equal(S.level, 5); assert.equal(S.phase, 'aim');
+  // Zu wenig Fische, volles Halsband
+  const P = way(); P.go('shop'); assert.equal(P.buy(P.shop.goods[0]), null); assert.equal(P.buy('Flummi'), null); assert.equal(P.wallet(), 3);
+  const twelve = GRA.ALL.filter((q) => q.r === 0 && !q.st && !GRA.LATER.has(q.n) && q.n !== 'Extra-Wolle').slice(0, 12).map((q) => q.n);
+  const F = way({ fish: 100, have: twelve }); F.go('shop'); const y = F.shop.goods.find((q) => !F.fits(q));
+  if (y) { assert.equal(F.buy(y), null); assert.ok(F.buy(y, twelve[0])); assert.ok(F.have[y] && !F.have[twelve[0]]); assert.equal(F.worn().length, 12); }
+  // Fischvorrat: 20 % mehr, gezählt im Rückblick
+  const v = way({ have: ['Fischvorrat', 'Fischvorrat'] }); assert.ok(Math.abs(v.fish - 4.2) < 1e-6); assert.ok(v.use.Fischvorrat.f > 1);
+  // Spielstand von Version 41 (ohne Welt, Boss, Fische): lädt, spielt weiter, die Welt kommt mit dem nächsten Level
+  const old = only(begin(13), [{ kind: 'p' }]).save(); for (const k of ['world', 'boss', 'fish', 'shop', 'clock', 'held', 'stolen', 'dot', 'beaten']) delete old[k];
+  assert.ok(GR.canResume(old)); const O = GR.makeRun('x', { from: old }); assert.equal(O.world, 'wohn'); assert.equal(O.wallet(), 0); O.setAim(Math.PI / 2, true); O.fastShot(); assert.equal(O.level, 14); assert.equal(O.world, GRW.worldOf(O.seed, 14));
 });
 
 test('Glöckchenregen: Glücksrad einmal nach Level 15, Duell-Hürden nach Leveln (10, 15, 20 … ab 40 doppelt)', () => {
