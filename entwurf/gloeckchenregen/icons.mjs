@@ -1,28 +1,8 @@
 // Entwurf: Icons für die Fähigkeiten im Glöckchenregen („Sticker“: weißer Rand, runde Formen, Pastell, Gesicht).
 // Jedes Icon: sil = Umriss für den weißen Rand und den Schatten, art = die eigentliche Zeichnung. Feld 120 × 120.
-const D = '#3A1030';
-// ---------- Bausteine ----------
-const eye = (x, y, r = 4.2) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${D}"/><circle cx="${x + r * .3}" cy="${y - r * .35}" r="${r * .38}" fill="#fff"/>`;
-const nap = (x, y, s = 5) => `<path d="M${x - s} ${y} Q${x} ${y + s} ${x + s} ${y}" fill="none" stroke="${D}" stroke-width="2.6" stroke-linecap="round"/>`;
-const joy = (x, y, s = 5) => `<path d="M${x - s} ${y + 2} Q${x} ${y - s} ${x + s} ${y + 2}" fill="none" stroke="${D}" stroke-width="2.6" stroke-linecap="round"/>`;
-const mouth = (x, y, s = 3.6) => `<path d="M${x - s} ${y} Q${x} ${y + s * 1.2} ${x + s} ${y}" fill="none" stroke="${D}" stroke-width="2.2" stroke-linecap="round"/>`;
-const cheek = (x, y, r = 4.4) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * .66}" fill="#FF6FA8" opacity=".6"/>`;
-const face = (x, y, w = 11, r = 4.2) => `${eye(x - w, y, r)}${eye(x + w, y, r)}${mouth(x, y + 3)}${cheek(x - w - 6, y + 7)}${cheek(x + w + 6, y + 7)}`;
-const shine = (x, y, rx = 7, ry = 4, a = -35) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#fff" opacity=".75" transform="rotate(${a} ${x} ${y})"/>`;
-const heart = (x, y, s) => `M${x} ${y + s * .9} C${x - s * 1.5} ${y - s * .1} ${x - s * .95} ${y - s * 1.05} ${x} ${y - s * .35} C${x + s * .95} ${y - s * 1.05} ${x + s * 1.5} ${y - s * .1} ${x} ${y + s * .9} Z`;
-const spark = (x, y, s, c = '#FFD34E') => `<path d="M${x} ${y - s} Q${x + s * .18} ${y - s * .18} ${x + s} ${y} Q${x + s * .18} ${y + s * .18} ${x} ${y + s} Q${x - s * .18} ${y + s * .18} ${x - s} ${y} Q${x - s * .18} ${y - s * .18} ${x} ${y - s} Z" fill="${c}"/>`;
-
-// Wollknäuel: Kugel mit gewickelten Fäden (Bündel aus Bögen in drei Richtungen)
-function yarn(x, y, r, c, dark, line, light) {
-  const P = (a) => [x + Math.cos(a * Math.PI / 180) * r, y + Math.sin(a * Math.PI / 180) * r];
-  const f = (v) => v.toFixed(1);
-  const cap = (d, h, k) => { const [ax, ay] = P(d - h), [bx, by] = P(d + h), q = d * Math.PI / 180, m = Math.cos(h * Math.PI / 180) * r + k * r; return `M${f(ax)} ${f(ay)} Q${f(x + Math.cos(q) * m)} ${f(y + Math.sin(q) * m)} ${f(bx)} ${f(by)}`; };
-  const w = r * .085;
-  return `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>
-    <g fill="none" stroke="${light}" stroke-width="${f(w * 1.5)}"><path d="${cap(-112, 58, .26)} ${cap(62, 50, .2)}"/></g>
-    <g fill="none" stroke="${line}" stroke-width="${f(w)}"><path d="${[68, 50, 36, 22].map((h) => cap(-112, h, .26)).join(' ')} ${[58, 42, 27].map((h) => cap(62, h, .2)).join(' ')} ${[27, 15].map((h) => cap(172, h, .12)).join(' ')}"/></g>
-    <circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${dark}" stroke-width="3"/>`;
-}
+import * as T from './teile.mjs';
+import { ZEICHNUNGEN } from './zeichnungen.mjs';
+const { D, eye, nap, joy, mouth, cheek, face, shine, heart, spark, yarn } = T;
 
 export const ICONS = {
   // Wolle – Neun Leben
@@ -154,6 +134,7 @@ export const ICONS = {
       <circle cx="98" cy="46" r="2.4" fill="#E2A25E"/><circle cx="104" cy="51" r="1.8" fill="#E2A25E"/>
       <g fill="#8C6AE0" stroke="#3E2379" stroke-width="2.6"><ellipse cx="75" cy="72" rx="9" ry="7.5" transform="rotate(-25 75 72)"/></g><path d="M71 67 l2 3 M76 65.5 l1.5 3" stroke="#3E2379" stroke-width="2.2" stroke-linecap="round"/>`,
   },
+  ...ZEICHNUNGEN,
 };
 
 // ---------- Rahmen (Seltenheit) + Aufkleber ----------
@@ -165,15 +146,19 @@ export function iconSVG(name, fam, r = 0, o = {}) {
   const bg = o.dark ? dunkel : hell;
   const line = [o.dark ? '#9C8AC9' : '#E3B7D0', '#3E9BF0', `url(#${u}g)`, '#7C4DFF'][r];
   const wing = `<path d="M8 34 Q-8 18 -18 24 Q-13 30 -15 37 Q-9 36 -8 43 Q-2 41 1 48 Q5 44 8 48 Z" fill="${o.dark ? '#B79CFF' : '#7C4DFF'}" stroke="#3E2379" stroke-width="2.4" stroke-linejoin="round"/>`;
+  // Legendär: Blitze zucken aus dem Rahmen (o.mini: nur zwei, damit man das Icon klein noch erkennt)
+  const bolt = (x, y, rot, s, i) => `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})"><g class="ab-bolt" style="--i:${i}"><path d="M5 -25 L-10 -4 L-2 -4 L-7 14 L10 -10 L2 -10 Z" fill="none" stroke="#fff" stroke-width="8" stroke-linejoin="round"/><path d="M5 -25 L-10 -4 L-2 -4 L-7 14 L10 -10 L2 -10 Z" fill="#FFF27A" stroke="#C97A00" stroke-width="2.6" stroke-linejoin="round"/></g></g>`;
+  const bolts = r !== 2 ? '' : (o.mini ? [[4, 20, -48, 1.3, 0], [116, 100, 132, 1.3, 1]] : [[8, 11, -45, 1, 0], [112, 11, 45, 1, 2], [3, 64, -90, .78, 3], [117, 52, 90, .78, 1], [10, 110, -135, 1, 4], [110, 110, 135, 1, 5]]).map((b) => bolt(...b)).join('');
+  const arcs = r === 2 && !o.mini ? `<path class="ab-arc" d="M22 4 L30 8 L37 1 L46 7 M116 30 L111 38 L119 45 L112 52 M98 116 L90 111 L83 119 L74 113 M4 92 L9 84 L1 78 L8 70" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>` : '';
   const deco = r === 1 ? [[14, 13, 9], [107, 108, 8], [108, 14, 5]].map(([x, y, s]) => `${spark(x, y, s + 3, '#fff')}${spark(x, y, s, '#3E9BF0')}`).join('')
-    : r === 2 ? `<path d="M46 4 L49 -9 L55 -2 L60 -12 L65 -2 L71 -9 L74 4 Z" fill="#FFE05A" stroke="#B87A00" stroke-width="2.4" stroke-linejoin="round"/>${spark(15, 105, 10, '#fff')}${spark(15, 105, 7, '#F2A81D')}${spark(106, 15, 9, '#fff')}${spark(106, 15, 6, '#F2A81D')}` : '';
-  return `<svg class="ab ab-r${r}" viewBox="-20 -14 160 148" role="img" aria-label="${o.hidden ? 'Noch nicht entdeckt' : name}">
+    : r === 2 ? `<path d="M46 4 L49 -9 L55 -2 L60 -12 L65 -2 L71 -9 L74 4 Z" fill="#FFE05A" stroke="#B87A00" stroke-width="2.4" stroke-linejoin="round"/>` : '';
+  return `<svg class="ab ab-r${r}" viewBox="-24 -22 168 164" role="img" aria-label="${o.hidden ? 'Noch nicht entdeckt' : name}">
     <defs><linearGradient id="${u}g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE98A"/><stop offset=".45" stop-color="#F2A81D"/><stop offset=".6" stop-color="#FFF6CF"/><stop offset="1" stop-color="#E08A00"/></linearGradient>
-    <clipPath id="${u}c"><rect x="4" y="4" width="112" height="112" rx="28"/></clipPath></defs>
+    ${r === 2 ? `<radialGradient id="${u}h"><stop offset=".55" stop-color="#FFB51F" stop-opacity=".95"/><stop offset=".8" stop-color="#FFD34E" stop-opacity=".45"/><stop offset="1" stop-color="#FFE98A" stop-opacity="0"/></radialGradient>` : ''}<clipPath id="${u}c"><rect x="4" y="4" width="112" height="112" rx="28"/></clipPath></defs>
     ${r === 3 ? `${wing}<g transform="translate(120 0) scale(-1 1)">${wing}</g>` : ''}
-    <rect x="4" y="4" width="112" height="112" rx="28" fill="${bg}"/>
+    ${r === 2 ? `<rect class="ab-glow" x="-24" y="-22" width="168" height="164" rx="60" fill="url(#${u}h)"/>${bolts}` : ''}<rect x="4" y="4" width="112" height="112" rx="28" fill="${bg}"/>
     <g clip-path="url(#${u}c)"><path d="M4 4 H116 V30 Q60 52 4 34 Z" fill="#fff" opacity="${o.dark ? .07 : .5}"/>${r === 2 ? `<path class="ab-shim" d="M-30 0 L-8 0 L-40 120 L-62 120 Z" fill="#fff" opacity=".45"/>` : ''}</g>
-    <rect x="4" y="4" width="112" height="112" rx="28" fill="none" stroke="${line}" stroke-width="${r === 0 ? 4 : 5.5}"/>
+    <rect x="4" y="4" width="112" height="112" rx="28" fill="none" stroke="${line}" stroke-width="${[4, 5.5, 7, 5.5][r]}"/>${arcs}
     <g transform="translate(60 61) scale(.93) translate(-60 -62)">
       <g transform="translate(0 4)" fill="#1B0A35" stroke="#1B0A35" stroke-width="11" stroke-linejoin="round" stroke-linecap="round" opacity="${o.dark ? .45 : .16}">${I.sil}</g>
       <g fill="#fff" stroke="#fff" stroke-width="11" stroke-linejoin="round" stroke-linecap="round">${I.sil}</g>
