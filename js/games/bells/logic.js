@@ -212,6 +212,7 @@ export function makeRun(seed = 'x', o = {}) {
     return v;
   }
   S.barFrac = () => S.bar / barNeed(S.barN);
+  S.backsLeft = () => Math.max(0, levelSpec(S.level).back - S.backs); // so oft gibt das Körbchen noch ein Knäuel zurück
   S.pinkLeft = () => S.pinkTotal - S.pinkHit;
   S.mult = () => {
     let m = multFor(S.pinkHit, S.pinkTotal);

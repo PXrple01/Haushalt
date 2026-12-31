@@ -28,11 +28,14 @@ export function todayOf(H, p, day = dayKey()) {
   return { n, next: H.at(n), day, pts: H.points(allStats(), p, day) }; // pts: Duell-Punkte (ohne „Spiel des Tages“)
 }
 // Hürde geschafft: Punkt sofort in die Bilanz (geht nicht verloren, auch wenn die App zugeht)
-export function award(H, p, day, n) {
+// f: 2 = doppelte Hürde (beim Glöckchenregen zählt das wirklich erreichte Level, weil ein Lauf über mehrere Tage gehen kann)
+export function award(H, p, day, n, f = H.factor(H.at(n))) {
   addRecord({ id: H.id(p, day, n), game: H.game, winner: p, ts: Date.now(), mode: 'solo' });
-  if (H.factor(H.at(n)) === 2) addRecord({ id: H.bonusId(p, day, n), game: H.game, winner: p, ts: Date.now(), mode: 'solo' }); // doppelte Hürde
+  if (f === 2) addRecord({ id: H.bonusId(p, day, n), game: H.game, winner: p, ts: Date.now(), mode: 'solo' }); // doppelte Hürde
   shareStats();
 }
+
+const goal = (v, what) => (what === 'Level' ? `Level ${fmtNum(v)}` : `${fmtNum(v)} ${what}`); // „Level 10“, aber „8.000 Punkte“
 
 // Leiter: geschaffte Hürden (✓), die nächste (hervorgehoben) und zwei kommende
 export function ladderHTML(H, n) {
@@ -48,7 +51,7 @@ export function todayHTML(H, p, q, what = 'Punkte') {
   return `
     <div class="sg-t-head"><h2>Heute</h2><span class="sg-t-pts ${t.n ? 'on' : ''}">${icon('trophy')}<b class="tnum">${t.pts * w}</b> ${pts(t.pts * w)} fürs Duell</span></div>
     ${ladderHTML(H, t.n)}
-    <p class="sg-t-next">Nächste Hürde: <b>${fmtNum(t.next)} ${what}</b> in einem Lauf</p>
+    <p class="sg-t-next">Nächste Hürde: <b>${goal(t.next, what)}</b> in einem Lauf</p>
     <p class="sg-t-partner"><span class="sg-mini">${miniHalf(q)}</span><span>${esc(nameOf(q))} heute: ${tq.n ? `${tq.pts * w} ${pts(tq.pts * w)} (bis ${fmtNum(H.at(tq.n - 1))})` : 'noch kein Punkt'}</span></p>`;
 }
 
@@ -57,8 +60,8 @@ export function resultLine(got, score, next, what = 'Punkte') {
   const missing = Math.max(0, next - score);
   if (got) return `<p class="sg-res-pts">${icon('trophy')}<span>+${got} ${pts(got)} fürs Duell</span></p>`;
   if (missing <= next * 0.15) return `<p class="sg-res-near">Nur <b>${fmtNum(missing)}</b> ${what} bis zur Hürde – so knapp!</p>`;
-  if (missing <= next * 0.4) return `<p class="sg-res-near">Noch ${fmtNum(missing)} ${what} bis zur Hürde bei ${fmtNum(next)}.</p>`;
-  return `<p class="soft">Die Hürde liegt bei ${fmtNum(next)} ${what}.</p>`;
+  if (missing <= next * 0.4) return `<p class="sg-res-near">Noch ${fmtNum(missing)} ${what} bis zur Hürde bei ${what === 'Level' ? goal(next, what) : fmtNum(next)}.</p>`;
+  return `<p class="soft">Die Hürde liegt bei ${goal(next, what)}.</p>`;
 }
 
 // Zahl hochzählen lassen (Punktestand)

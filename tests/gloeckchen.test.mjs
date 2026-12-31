@@ -161,6 +161,40 @@ test('Glöckchenregen: einzelne Fähigkeiten tun, was draufsteht', () => {
   assert.ok(seen.multi > 8 && seen.big > 4 && seen.extra > 4, JSON.stringify(seen));
 });
 
+test('Glöckchenregen: Fähigkeiten für besondere Momente (letztes Knäuel, ein Wurf, große Truhe, Level 11)', () => {
+  // Feld selbst bauen: Glöckchen genau unter Oscar, damit der Wurf gerade nach unten sie trifft
+  const scene = (names, bells, more = {}) => {
+    const S = GR.makeRun('szene'); names.forEach((x) => S.learn(x));
+    const d = { ...S.save(), wheelDone: true, ...more };
+    d.bells = bells.map((b, id) => ({ id, x: 50, y: 60, kind: 'n', r: 2.5, lit: false, alive: true, ...b }));
+    d.pinkTotal = d.bells.filter((b) => b.kind === 'p').length; d.pinkHit = 0;
+    return GR.makeRun('szene', { from: d });
+  };
+  const shot = (S) => { S.setAim(Math.PI / 2, true); return S.fastShot(); };
+  const won = (ev, why) => ev.filter((e) => e.k === 'ball' && e.why === why).reduce((n, e) => n + e.n, 0);
+  const one = [{ kind: 'p' }], more = [{ kind: 'n' }, { kind: 'p', x: 8, y: 40 }];
+  assert.equal(won(shot(scene(['Sparfuchs'], one)), 'Sparfuchs'), 2);
+  assert.equal(won(shot(scene(['Sparfuchs'], one, { lvShots: 1 })), 'Sparfuchs'), 0); // zweiter Wurf: nichts
+  const pts = (names, balls) => shot(scene(names, more, { balls })).find((e) => e.k === 'hit').pts;
+  assert.equal(pts(['Alles auf eins'], 1), 3 * pts([], 1)); assert.equal(pts(['Alles auf eins'], 2), pts([], 2));
+  // fünf rosa auf einmal: Bombe in der Mitte
+  const five = [{ kind: 'b' }, ...[0, 1, 2, 3, 4].map((k) => ({ kind: 'p', x: 50 + Math.cos(k * 1.256) * 9, y: 66 + Math.sin(k * 1.256) * 5 })), { kind: 'p', x: 8, y: 40 }];
+  assert.equal(won(shot(scene(['Herzklopfen'], five)), 'Herzklopfen'), 1);
+  // Kettenschnitt: Zwillinge treffen Gold → beide teilen sich
+  const gold = [{ kind: 'g', r: 9 }, { kind: 'p', x: 8, y: 40 }];
+  const most = (names) => { const S = scene(names, gold); S.setAim(Math.PI / 2, true); S.shoot(); let m = 0; while (S.phase === 'fly') { S.step(1 / 240); m = Math.max(m, S.flying.length); } return m; };
+  assert.ok(most(['Zwillingswolle', 'Kettenschnitt', 'Alles auf einmal']) >= 4); assert.equal(most(['Zwillingswolle', 'Alles auf einmal']), 3);
+  // Große Truhe: zwei Fähigkeiten
+  const Z = scene(['Zwei auf einmal'], one, { level: 10 }); shot(Z);
+  assert.ok(Z.chest.big && Z.chest.picks === 2);
+  Z.take(Z.chest.offer[0]); assert.equal(Z.phase, 'chest'); Z.take(Z.chest.offer[0]); assert.equal(Z.phase, 'aim'); assert.equal(Z.level, 11);
+  // Vergesslich: ab Level 11 eine weg, zwei neue
+  const F = scene(['Vergesslich', 'Flummi', 'Echo'], one, { level: 10 }); shot(F);
+  const have = (S) => Object.values(S.have).reduce((a, b) => a + b, 0);
+  const n0 = have(F); F.skip();
+  assert.equal(F.level, 11); assert.equal(have(F), n0 + 1); assert.ok(F.n('Vergesslich'));
+});
+
 test('Glöckchenregen: Spielstand – nach jedem Wurf speichern und laden ändert nichts, auch mitten im Flug', () => {
   const names = ['Hälften von Hälften', 'Zwei Fische', 'Kiki hilft mit', 'Funkenflug', 'Knallharter Dritter', 'Wackelpfote', 'Kater-Chaos', 'Zoomies', 'Rettungspfote'];
   let A = GR.makeRun('stand'), B = GR.makeRun('stand');

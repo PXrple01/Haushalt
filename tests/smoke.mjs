@@ -90,10 +90,12 @@ async function tour({ p, w, h, reduced = false }) {
   await ctx.close();
 }
 
-for (const p of ['jos', 'joh']) {
-  for (const [w, h] of [[340, 700], [390, 844], [1280, 800]]) await tour({ p, w, h });
-}
-await tour({ p: 'jos', w: 390, h: 844, reduced: true });
+// Die Rundgänge hängen nicht voneinander ab: immer vier gleichzeitig
+const todo = ['jos', 'joh'].flatMap((p) => [[340, 700], [390, 844], [1280, 800]].map(([w, h]) => ({ p, w, h })));
+todo.push({ p: 'jos', w: 390, h: 844, reduced: true });
+await Promise.all([0, 1, 2, 3].map(async () => {
+  for (let t = todo.shift(); t; t = todo.shift()) await tour(t).catch((e) => problems.push(`${t.p}-${t.w}: ${String(e).slice(0, 300)}`));
+}));
 await browser.close();
 console.log(problems.length ? `PROBLEME (${problems.length}):\n- ${problems.join('\n- ')}` : `Alles in Ordnung${OUT ? ` (${shots} Screenshots)` : ''}.`);
 process.exit(problems.length ? 1 : 0);

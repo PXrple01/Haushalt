@@ -7,7 +7,7 @@ const OUT = process.argv[2] || '';
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
 const prefs = { mode: 'remote', code: 'solotest3' };
-const A = await openPage(browser, { context: ctx, ns: 'a', query: 'net=local&blockbot=hurdle&blockseed=probe1&bellsbot=1&bellsseed=test32&bellsfast=4', store: { me: 'jos', prefs } });
+const A = await openPage(browser, { context: ctx, ns: 'a', query: 'net=local&blockbot=hurdle&blockseed=probe1&bellsbot=1&bellsseed=test32&bellsfast=12', store: { me: 'jos', prefs } });
 const B = await openPage(browser, { context: ctx, ns: 'b', query: 'net=local', store: { me: 'joh', prefs } });
 const a = A.page, b = B.page;
 const shot = (pg, n) => (OUT ? pg.screenshot({ path: `${OUT}/solo-${n}.png` }) : null);
@@ -21,7 +21,7 @@ const arrives = async (pg, game, n) => { for (let i = 0; i < 40; i++) { if ((awa
 await pickWho(a, 'jos'); await pickWho(b, 'joh'); await a.waitForTimeout(2200);
 const txt = async (pg, sel) => (await pg.textContent(sel)).replace(/\s+/g, ' ').trim();
 check(/Kuschelblock/.test(await txt(a, '.toy.kub')) && /8\.000/.test(await txt(a, '.toy.kub')), `Lobby-Karte Kuschelblock: „${(await txt(a, '.toy.kub')).slice(0, 80)}“`);
-check(/Glöckchenregen/.test(await txt(a, '.toy.grt')) && /20\.000/.test(await txt(a, '.toy.grt')), `Lobby-Karte Glöckchenregen: „${(await txt(a, '.toy.grt')).slice(0, 80)}“`);
+check(/Glöckchenregen/.test(await txt(a, '.toy.grt')) && /Level 10/.test(await txt(a, '.toy.grt')), `Lobby-Karte Glöckchenregen: „${(await txt(a, '.toy.grt')).slice(0, 80)}“`);
 
 // ---------- Kuschelblock ----------
 await a.click('.toy.kub'); await a.waitForTimeout(1300);
@@ -56,9 +56,9 @@ check(await a.$('.ku-stage') === null, 'Kuschelblock: Bühne schließt sauber');
 await a.goBack(); await a.waitForTimeout(900);
 
 // ---------- Glöckchenregen ----------
-await a.evaluate(() => { history.replaceState(null, '', location.pathname + '?ns=a&net=local&bellsbot=1&bellsseed=test32&bellsfast=4' + location.hash); });
+await a.evaluate(() => { history.replaceState(null, '', location.pathname + '?ns=a&net=local&bellsbot=1&bellsseed=test32&bellsfast=12' + location.hash); });
 await a.click('.toy.grt'); await a.waitForTimeout(1300);
-check((await txt(a, '.sg-t-next')).includes('20.000 Punkte'), 'Glöckchenregen: nächste Hürde 20.000 Punkte');
+check((await txt(a, '.sg-t-next')).includes('Level 10'), 'Glöckchenregen: nächste Hürde Level 10');
 await shot(a, '4-gloeckchen-start');
 await a.click('[data-a="start"]');
 await a.waitForTimeout(3300);
@@ -68,10 +68,12 @@ await a.waitForTimeout(300);
 await shot(a, '6-gloeckchen-punkt');
 const gr = await stats(a, 'bells');
 check(gr.length === 1 && gr[0].id === `bells:jos:${day}:0`, `Glöckchenregen: Punkt in der Bilanz (${gr.map((r) => r.id).join(', ')})`);
-check(/Hürde 30\.000/.test(await txt(a, '.sg-try')), 'Glöckchenregen: nächste Hürde 30.000 während des Laufs');
+check(/Hürde Level 15/.test(await txt(a, '.sg-try')), 'Glöckchenregen: nächste Hürde Level 15 während des Laufs');
 check(await arrives(b, 'bells', 1), 'Glöckchenregen: Punkt ist live beim anderen Handy');
-const ok = await a.waitForSelector('.gr-stage .sg-over:not([hidden]) [data-a="again"]', { timeout: 90000 }).then(() => true).catch(() => false);
-check(ok, 'Glöckchenregen: Lauf endet, wenn die Knäuel alle sind');
+// Pause → Lauf beenden (fragt nach) → Ergebnis. Wie ein Lauf von selbst endet, prüft gloeckchen.test.mjs
+await a.click('.sg-pause'); await a.click('[data-a="end"]'); await a.click('[data-a="end"]');
+const ok = await a.waitForSelector('.gr-stage .sg-over:not([hidden]) [data-a="again"]', { timeout: 5000 }).then(() => true).catch(() => false);
+check(ok, 'Glöckchenregen: Lauf beenden zeigt das Ergebnis');
 await shot(a, '7-gloeckchen-ergebnis');
 check(/\+\d Punkte? fürs Duell/.test(await txt(a, '.sg-card')), `Glöckchenregen: Ergebnis „${(await txt(a, '.sg-card')).slice(0, 70)}“`);
 await a.click('[data-a="close"]'); await a.waitForTimeout(500);

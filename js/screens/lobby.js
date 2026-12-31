@@ -396,14 +396,14 @@ export function mount(root) {
   const SOLO_SUB = {
     jump: (v) => `Hüpf in den Himmel. Hürde heute: ${v} m.`,
     block: (v) => `Kissen aufs Sofa. Hürde heute: ${v.toLocaleString('de-DE')} Punkte.`,
-    bells: (v) => `Oscar wirft Wolle. Hürde heute: ${v.toLocaleString('de-DE')} Punkte.`,
+    bells: (v) => `Oscar wirft Wolle, Truhen mit Fähigkeiten. Hürde heute: Level ${v}.`,
     flap: (v) => `Tippen zum Flattern. Hürde heute: ${v} Tore.`,
   };
   function renderHurdles() {
     for (const [game, H] of Object.entries(HURDLES)) {
       const n = H.today(get('stats', []) || [], p);
       const w = weightOf(game);
-      const dp = H.points(get('stats', []) || [], p); // Duell-Punkte (Glöckchenregen: ab 90.000 doppelt)
+      const dp = H.points(get('stats', []) || [], p); // Duell-Punkte (Glöckchenregen: ab Level 40 doppelt)
       const badge = s.querySelector(game === 'jump' ? '[data-slot="jp-badge"]' : `[data-slot="badge-${game}"]`);
       const sub = s.querySelector(game === 'jump' ? '[data-slot="jp-sub"]' : `[data-slot="sub-${game}"]`);
       if (badge) {

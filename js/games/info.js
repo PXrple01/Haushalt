@@ -14,7 +14,7 @@ export const GAMES = {
   ttt: { id: 'ttt', title: 'Super-Tic-Tac-Toe', sub: 'Neun Felder in einem – jeder Zug schickt den anderen weiter.' },
   jump: { id: 'jump', title: 'Himmelhüpfer', sub: 'Hüpf so hoch du kannst – ab 100 m gibt’s Punkte fürs Duell.', solo: true },
   block: { id: 'block', title: 'Kuschelblock', sub: 'Kissen aufs Sofa, Reihen abräumen – ab 8.000 Punkten gibt’s Punkte fürs Duell.', solo: true },
-  bells: { id: 'bells', title: 'Glöckchenregen', sub: 'Oscar wirft Wollknäuel durch Glöckchen – ab 20.000 Punkten gibt’s Punkte fürs Duell.', solo: true },
+  bells: { id: 'bells', title: 'Glöckchenregen', sub: 'Oscar wirft Wollknäuel, du sammelst Fähigkeiten. Ab Level 10 gibt’s Punkte fürs Duell.', solo: true },
   flap: { id: 'flap', title: 'Flatterherz', sub: 'Tippen zum Flattern – ab 16 Toren gibt’s Punkte fürs Duell.', solo: true },
   krimi: { id: 'krimi', title: 'Krimi für zwei', sub: 'Ein blutiger Fall, zwei Handys, eine lange Nacht.', coop: true },
   foto: { id: 'foto', title: 'Fotojagd', sub: 'Blitzjagd, Farbjagd, Zoom-Rätsel und Nachstellen – mit eurer Kamera.' },
