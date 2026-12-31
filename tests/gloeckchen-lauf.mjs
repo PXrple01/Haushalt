@@ -59,6 +59,10 @@ async function run(browser, theme) {
   const st = await page.evaluate(() => Object.entries(localStorage).filter(([k]) => /:stats$/.test(k)).flatMap(([, v]) => JSON.parse(v)).filter((r) => r.game === 'bells').length);
   say(st === 1, `Level 10 bringt einen Punkt fürs Duell (${st})`);
   await page.waitForTimeout(700); await shot('3-grosse-truhe');
+  await page.setViewportSize({ width: 340, height: 640 }); await page.waitForTimeout(300); // kleines Handy: alles passt, Karte sitzt mittig
+  const fit = await page.evaluate(() => { const c = document.querySelector('.sg-over .sg-card').getBoundingClientRect(), l = [...document.querySelectorAll('.gr-pick-acts .btn')].map((b) => b.getBoundingClientRect()); return { mid: Math.abs(c.left - (innerWidth - c.right)), btn: l.every((r) => r.left >= c.left && r.right <= c.right && r.height >= 44) }; });
+  say(fit.mid < 2 && fit.btn, `Truhe passt auf 340 px (Abweichung ${fit.mid.toFixed(1)})`);
+  await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(200);
   const d1 = await save();
   say(d1.chest.big && d1.chest.offer.some((x) => BY.get(x).r === 2), `Große Truhe mit Legendärem: ${d1.chest.offer.join(', ')}`);
   await page.click('[data-a="reroll"]'); await page.waitForTimeout(250);

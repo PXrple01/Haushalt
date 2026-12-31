@@ -7,7 +7,7 @@ const FILES = {
   "./index.html": "afc4bb744d",
   "./manifest.webmanifest": "503e2c4004",
   "./css/base.css": "3eb45d3626",
-  "./css/bells.css": "cb5c840220",
+  "./css/bells.css": "5a251416aa",
   "./css/blind.css": "5be18651e3",
   "./css/block.css": "2b29552b13",
   "./css/chat.css": "934ee3e952",
