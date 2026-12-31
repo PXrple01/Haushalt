@@ -117,7 +117,7 @@ s|Vier zur Wahl|Truhen zeigen vier statt drei Fähigkeiten.
 s|Zoomies|Alle 7 Würfe rennt Oscar durchs Feld und läutet eine Reihe.
 s|Kiki hilft mit|Kiki wirft alle 5 Würfe ein eigenes Knäuel dazu.
 s|Mittagsschlaf|Übersprungene Truhen bringen 4 Knäuel.
-l|Zwei auf einmal|Aus jeder Boss-Truhe nimmst du zwei Fähigkeiten.
+l|Zwei auf einmal|Aus jeder großen Truhe nimmst du zwei Fähigkeiten.
 l|Doppelgänger|Verdoppelt sofort eine deiner Fähigkeiten. Du suchst aus.
 l|Kater-Chaos|Zu Beginn jedes Levels bekommst du eine zufällige Fähigkeit für dieses Level.`],
 ['fluch','🌙','Flüche','Stark, aber mit Haken',`
@@ -156,3 +156,16 @@ const KORB = ALL.filter((a) => a.k === 'korb').map((a) => a.n).concat('Gierige P
 const WAND = ['Wandschnitt', 'Wandknaller', 'Sturmwarnung'];
 export const CLASH = { 'Kein Körbchen': KORB, 'Durch die Wand': WAND };
 for (const [a, list] of Object.entries(CLASH)) for (const b of list) (CLASH[b] ||= []).push(a);
+// Gute Partner für den Tipp im Rückblick. Wer hier fehlt, passt zu den starken Fähigkeiten der eigenen Familie.
+export const PAIR = {
+  'Extra-Wolle': ['Wollvorrat', 'Reservewolle'], Reservewolle: ['Wollvorrat', 'Doppelter Boden'], 'Zweiter Versuch': ['Reservewolle', 'Rettungspfote'],
+  Sparfuchs: ['Großes Finale', 'Rosa Lawine'], Wollvorrat: ['Doppelter Boden', 'Reservewolle'], 'Alles auf eins': ['Letzter Faden', 'Neun Leben'],
+  'Neun Leben': ['Reservewolle', 'Doppelter Boden'], Zwillingswolle: ['Kettenschnitt', 'Rosa Schnitt', 'Rosa Knall'], 'Goldener Faden': ['Zwillingswolle', 'Wollregen'],
+  Bodenhüpfer: ['Kopfüber', 'Zwillingswolle'], Kopfüber: ['Bodenhüpfer', 'Zwillingswolle'],
+  Rettungspfote: ['Doppelter Boden', 'Wollvorrat'], 'Gute Laune': ['Zwillingswolle', 'Zoomies'], Zoomies: ['Kiki hilft mit', 'Rosa Knall'],
+  'Kiki hilft mit': ['Zwillingswolle', 'Zoomies'], Mittagsschlaf: ['Wollvorrat', 'Reservewolle'], 'Kater-Chaos': ['Vier zur Wahl', 'Zwei auf einmal'],
+  'Gierige Pfoten': ['Rosa Lawine', 'Blaues Wunder'], 'Kein Körbchen': ['Wollvorrat', 'Reservewolle'], 'Schwarze Katze': ['Zwei Fische', 'Alles auf einmal'],
+  'Eiliger Kater': ['Klangteppich', 'Zwillingswolle'], 'Schwere Wolle': ['Zwillingswolle', 'Wackelpfote'], Glasknäuel: ['Mitdenkendes Körbchen', 'Breites Körbchen'],
+  Spiegelwelt: ['Rosarot', 'Echo'], Wackelpfote: ['Zwillingswolle', 'Kettenschnitt'], 'Alles oder nichts': ['Zwillingswolle', 'Wackelpfote'],
+  Sturmwarnung: ['Zwillingswolle', 'Bodenhüpfer'], 'Letzter Faden': ['Zwillingswolle', 'Rosa Lawine'],
+};

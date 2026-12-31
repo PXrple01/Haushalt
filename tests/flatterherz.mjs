@@ -19,7 +19,7 @@ const txt = async (pg, sel) => (await pg.textContent(sel)).replace(/\s+/g, ' ').
 const day = await a.evaluate(() => new Date().toLocaleDateString('sv'));
 
 await pickWho(a, 'jos'); await pickWho(b, 'joh'); await a.waitForTimeout(2200);
-check(/Flatterherz/.test(await txt(a, '.toy.flt')) && /16 Toren/.test(await txt(a, '.toy.flt')), `Lobby-Karte: „${(await txt(a, '.toy.flt')).slice(0, 80)}“`);
+check(/Flatterherz/.test(await txt(a, '.toy.flt')) && /16 Tore/.test(await txt(a, '.toy.flt')), `Lobby-Karte: „${(await txt(a, '.toy.flt')).slice(0, 80)}“`);
 await a.click('.toy.flt'); await a.waitForTimeout(1300);
 check((await txt(a, '.sg-t-next')).includes('16 Tore'), 'Startbildschirm: nächste Hürde 16 Tore');
 await shot(a, '1-start');

@@ -6,6 +6,28 @@
 // btn = Beschriftung des Weiter-Knopfs.
 export const NEWS = [
   {
+    id: '2026-12-gloeckchen-truhen',
+    slides: [
+      { kind: 'text', big: 'OSCARS GLÖCKCHEN SIND EXPLODIERT 🔔🤯‼️', text: 'der glöckchenregen ist jetzt RIESIG: unendlich viele level, kurz, knackig und immer schwerer 😈 wie weit kommst du??', small: 'dein lauf wird nach jedem wurf gespeichert – du kannst einfach später weiterspielen 💾', btn: 'ok wow 😳' },
+      {
+        kind: 'cards', big: 'NACH JEDEM 2. LEVEL: EINE TRUHE 🎁😻‼️',
+        items: [
+          { e: '👀', t: 'Such dir was aus', s: '1 von 3 fähigkeiten, die dir im lauf helfen' },
+          { e: '⚡', t: 'Legendär', s: 'mit blitzen drumherum – richtig, richtig stark 😱' },
+          { e: '🌙', t: 'Verflucht', s: 'stark, aber mit haken … und sie kleben fest 😼' },
+          { e: '👑', t: 'Große Truhe', s: 'nach jedem 10. level, immer mit was legendärem' },
+        ],
+        btn: 'aufmachen!! 🎁',
+      },
+      { kind: 'text', big: '119 FÄHIGKEITEN 🧶💥🌸‼️', text: 'zwillingswolle, rosa lawine, silvester-explosionen … und manche passen perfekt zusammen 🤝 bau dir deine eigene kombi', small: 'jede hat ihr eigenes kleines bildchen 🥹', btn: 'ich brauch ALLE 😤' },
+      { kind: 'text', big: 'ABER: OSCARS HALSBAND HAT NUR 12 PLÄTZE 🎀😼‼️', text: 'ist es voll, musst du für was neues was altes hergeben 💔 also überleg gut!!', small: 'dieselbe nochmal nehmen kostet keinen platz', btn: 'neeein, mein flummi 😭' },
+      { kind: 'text', big: 'AM ENDE KOMMT DER RÜCKBLICK 🔎🏆‼️', text: 'da steht, welche fähigkeit dir wie viele punkte, knäuel und glöckchen gebracht hat – und ein tipp für deine nächste kombi 🧠', btn: 'schlau 🤓' },
+      { kind: 'points', big: 'LEVEL 10 = 1 PUNKT FÜRS DUELL ‼️', text: 'danach alle 5 level noch einer – und ab level 40 zählt jede hürde DOPPELT 😱', btn: 'den hol ich mir 😤' },
+      { kind: 'text', big: 'UND BEI HERZCHEN VERSENKEN: DEINE EIGENE FLOTTE 🐼🦌‼️', text: 'such dir deine figuren selbst aus – 49 stück, fast alles tiere 🥹 immer genau 18 felder', small: 'welche du versteckst, bleibt dein geheimnis 🤫', btn: 'kuschel-armee 🫡' },
+      { kind: 'end', big: 'Zeig mir was du Kannst Gamergirl‼️🥹🫵', btn: 'LOS GEHT’S 💖' },
+    ],
+  },
+  {
     id: '2026-12-schrank-foto-tagebuch',
     slides: [
       { kind: 'text', big: 'OSCAR HAT JETZT EINEN KLEIDERSCHRANK 🧥😻‼️', text: '92 teile in 8 fächern – hütchen, brillen, flügel, glitzer-auren, sogar ein ufo 🛸 du ziehst ihn an, wie du willst 💅', small: 'zu finden oben rechts in der garten-karte 🧥', btn: 'modenschau!! 💃' },

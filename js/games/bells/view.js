@@ -18,7 +18,7 @@ import { shell } from '../common.js';
 import { HURDLES, dayKey } from '../hurdle.js';
 import { todayOf, todayHTML, award, resultLine, countUp, stageFrame, fmtNum, pts, dw, plusDuel } from '../solo-ui.js';
 import { canvasDpr, frameWatch } from '../quality.js';
-import { makeRun, botAim, botPick, canResume, bucketPts, W, H as FH, BR, LAUNCH, BASKET, BUCKETS, WHEEL, WHEEL_AT, STASH, aimVec } from './logic.js';
+import { makeRun, botAim, botTake, canResume, bucketPts, W, H as FH, BR, LAUNCH, BASKET, BUCKETS, WHEEL, WHEEL_AT, STASH, SLOTS, aimVec } from './logic.js';
 import { BY, RARITY } from './abilities.js';
 import { iconSVG } from './icons.js';
 import { CHEST, mix } from './icon-parts.js';
@@ -28,10 +28,12 @@ const RULES = [
   'Oscar wirft Wollknäuel. Zieh den Finger übers Feld zum Zielen – die gestrichelte Linie zeigt den Weg. Loslassen = werfen (oder Pfeiltasten und Leertaste).',
   '<b>Alle rosa Glöckchen</b> müssen läuten, dann ist das Level geschafft und du bekommst neue Knäuel. Die Level sind kurz, werden aber immer schwerer. Es gibt unendlich viele.',
   '🎁 <b>Truhe nach jedem 2. Level:</b> Such dir eine von drei Fähigkeiten aus. Sie hilft dir bis zum Ende des Laufs. Einmal pro Truhe darfst du neu würfeln. Nach jedem 10. Level kommt eine große Truhe mit etwas Legendärem.',
+  `🎀 <b>Oscars Halsband hat ${SLOTS} Plätze.</b> Ist es voll, musst du für eine neue Fähigkeit eine alte abgeben. Dieselbe noch einmal nehmen kostet keinen Platz. Flüche kleben fest, die wirst du nicht wieder los.`,
   '⭐ <b>Punkte-Leiste:</b> Jedes Glöckchen bringt Punkte, mit vielen rosa Glöckchen bis zu ×10. Ist die Leiste voll, gibt es ein Knäuel. Jedes Mal dauert es etwas länger.',
   '🧺 Fällt das Knäuel in Oscars <b>Körbchen</b>, bekommst du es zurück (pro Level höchstens 4-mal, später seltener). 🐟 Das <b>goldene Glöckchen</b> bringt eine Überraschung.',
   '<b>Später im Lauf:</b> Dicke rosa Glöckchen brauchen mehrere Treffer (die Zahl steht darauf), Steine läuten nie, manche Reihen wandern, das Körbchen wird kleiner und die Ziellinie kürzer.',
   `Mehr als ${STASH} Knäuel passen nicht in den Vorrat. Auch Fähigkeiten schenken pro Level nur begrenzt viele, sonst wäre ein starker Lauf unendlich.`,
+  '🔎 <b>Rückblick:</b> Am Ende (und in der Pause) siehst du, wie viel jede Fähigkeit gebracht hat, und bekommst einen Tipp für eine gute Kombination.',
   '💾 Der Lauf wird <b>nach jedem Wurf gespeichert</b>. Du kannst jederzeit aufhören und später weiterspielen.',
   `<b>Tages-Hürde:</b> Schaffst du in einem Lauf Level ${HU.first}, bekommst du einen Punkt fürs Duell, danach alle ${HU.step} Level wieder einen. Jeden Tag beginnt die Hürde wieder bei Level ${HU.first}. <b>Ab Level ${HU.doubleAt} zählt jede doppelt.</b>`,
   `🎡 <b>Oscars Glücksrad:</b> Nach Level ${WHEEL_AT} darfst du einmal drehen und bekommst 1 bis 6 Knäuel dazu.`,
@@ -325,7 +327,7 @@ function stage({ p, onClose }) {
       else if (e.k === 'next') {
         save = true; lastMult = 1; ringT.clear();
         sfx.unlock();
-        const t = e.temp ? `Level ${e.level}, geliehen: ${e.temp}` : e.lost?.length ? `Oscar hat ${e.lost[0]} vergessen. Zwei neue sind da!` : `Level ${e.level}`;
+        const t = e.temp ? `Level ${e.level}, geliehen: ${e.temp}` : e.lost?.length ? `Oscar hat ${e.lost[0]} vergessen. ${['', 'Eine neue ist da!', 'Zwei neue sind da!'][e.learnt.length]}` : `Level ${e.level}`;
         setTimeout(() => { if (!closed && F.over.hidden) F.say(t, 'pass', e.temp || e.lost?.length ? 2600 : 1300); }, got && e.level > 1 && HU.isMark(e.level - 1, 0) ? 2200 : 500);
       } else if (e.k === 'wheel') { save = true; setTimeout(openWheel, isBot && !qs().has('bellswheel') ? 0 : 1100); }
       else if (e.k === 'chest') { save = true; setTimeout(openChest, isBot && !qs().has('bellschest') ? 0 : 1100); }
@@ -733,13 +735,13 @@ function stage({ p, onClose }) {
   const pickHTML = (name, i) => {
     const a = BY.get(name), have = S.have[name] || 0;
     return `<button class="gr-pick r${a.r}" type="button" data-pick="${name}" style="--i:${i}">${abIcon(a, { stack: have ? have + 1 : 0 })}
-      <span class="gr-pick-t"><b>${name}</b><em>${a.fam}, ${RARITY[a.r]}</em><span>${a.d}</span></span></button>`;
+      <span class="gr-pick-t"><b>${name}</b><em>${a.fam}, ${RARITY[a.r]}${a.r === 3 ? ', klebt fest' : have ? `, hast du schon${have > 1 ? ` ${have}-mal` : ''}` : S.fits(name) ? '' : ', nur im Tausch'}</em><span>${a.d}</span></span></button>`;
   };
   let lock = false;
   const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
   async function openChest() {
     if (closed || paused || ended || S.phase !== 'chest' || !F.over.hidden) return;
-    if (isBot && !qs().has('bellschest')) { const x = botPick(S, true, botRnd); if (x) S.take(x); else S.skip(); meta(); return; }
+    if (isBot && !qs().has('bellschest')) { botTake(S, true, botRnd); meta(); return; }
     const c = S.chest, legend = c.offer.some((x) => BY.get(x).r === 2);
     lock = true;
     F.card(`<div class="gr-chest-top"><span class="gr-chest-osc">${mascot('kuro', legend ? 'shock' : 'happy')}</span>${chestSVG(sil0, art0, `shut${legend ? ' wild' : ''}`)}</div>
@@ -763,8 +765,11 @@ function stage({ p, onClose }) {
   function offer(first = false) {
     const c = S.chest, el = F.over.querySelector('[data-slot="picks"]');
     if (!el) return;
-    const best = Math.max(...c.offer.map((x) => (BY.get(x).r === 2 ? 2 : 0)));
-    el.innerHTML = `<p class="soft">${best === 2 ? 'Oscar staunt: etwas <b>Legendäres!</b>' : c.picks === 2 ? 'Nimm zwei davon.' : 'Nimm eine davon mit. Sie bleibt bis zum Ende des Laufs.'}${c.cost ? ` Die hungrige Truhe hat ${c.cost} Knäuel gefressen.` : ''}</p>
+    const best = Math.max(...c.offer.map((x) => (BY.get(x).r === 2 ? 2 : 0))), worn = S.worn().length;
+    swapIn = swapOut = null;
+    F.over.querySelector('.sg-card').classList.remove('swapping');
+    F.over.querySelector('.sg-card h2').textContent = c.big ? 'Große Truhe!' : 'Oscars Truhe';
+    el.innerHTML = `<p class="soft">${best === 2 ? 'Oscar staunt: etwas <b>Legendäres!</b>' : c.picks === 2 ? 'Nimm zwei davon.' : 'Nimm eine davon mit. Sie bleibt bis zum Ende des Laufs.'}${c.cost ? ` Die hungrige Truhe hat ${c.cost} Knäuel gefressen.` : ''} ${worn < SLOTS ? `Halsband: ${worn} von ${SLOTS} Plätzen.` : `<b>Halsband voll:</b> Für eine neue gibst du eine alte ab.`}</p>
       ${c.offer.map(pickHTML).join('')}
       <div class="gr-pick-acts">
         ${c.rolls > 0 ? `<button class="btn quiet" type="button" data-a="reroll">${icon('refresh')}<span>Neu würfeln${c.rolls > 1 ? ` (${c.rolls})` : ''}</span></button>` : ''}
@@ -776,29 +781,81 @@ function stage({ p, onClose }) {
   }
   async function pick(btn) {
     if (lock || S.phase !== 'chest') return;
+    const name = btn.dataset.pick;
+    if (!S.fits(name)) { sfx.tap(); haptic(8); swap(name); return; }
+    await take(name, null, btn);
+  }
+  async function take(name, out, btn) {
     lock = true;
-    const name = btn.dataset.pick, a = BY.get(name), res = S.take(name); // sofort genommen – der Rest ist nur Schau
+    const a = BY.get(name), res = S.take(name, out); // sofort genommen – der Rest ist nur Schau
     store(S.save());
     sfx.win(); haptic([15, 25, 15]);
     if (a.r === 2) sfx.sparkle();
-    btn.classList.add('taken');
-    F.over.querySelectorAll('.gr-pick:not(.taken), .gr-pick-acts').forEach((x) => x.classList.add('gone'));
-    if (motionOK()) await wait(420);
+    if (btn) {
+      btn.classList.add('taken');
+      F.over.querySelectorAll('.gr-pick:not(.taken), .gr-pick-acts').forEach((x) => x.classList.add('gone'));
+      if (motionOK()) await wait(420);
+    }
     lock = false;
     if (closed) return;
     if (S.phase === 'chest') { offer(); meta(); return; } // zwei auf einmal
     F.hideCard(); F.el.focus({ preventScroll: true });
     if (res?.gift) F.say(`Der Mond schenkt dir: ${res.gift}`, 'fish', 2600);
-    announce(`${name} genommen. ${a.d}`);
+    announce(`${name} genommen${out ? `, ${out} abgegeben` : ''}. ${a.d}`);
     meta();
+  }
+  // Halsband voll: Welche Fähigkeit kommt weg? Erst antippen (zeigt, was sie bisher gebracht hat), dann bestätigen.
+  let swapIn = null, swapOut = null;
+  function swap(name) {
+    const a = BY.get(name), el = F.over.querySelector('[data-slot="picks"]'), loose = S.loose().length;
+    swapIn = name; swapOut = null;
+    F.over.querySelector('.sg-card').classList.add('swapping');
+    F.over.querySelector('.sg-card h2').textContent = 'Halsband voll';
+    el.innerHTML = `<div class="gr-new">${abIcon(a)}<span><b>${name}</b><span>${a.d}</span></span></div>
+      <p class="soft">${loose ? `Welche Fähigkeit gibst du für ${name} ab?` : 'Du trägst nur Flüche, und die kleben fest.'}</p>
+      <div class="gr-collar" role="group" aria-label="Oscars Halsband">${S.worn().map((o) => `<button type="button" data-drop="${o.a.n}" aria-pressed="false"${o.a.r === 3 ? ' class="stuck"' : ''}>${abIcon(o.a, { mini: 1, stack: o.c > 1 ? o.c : 0 })}<span lang="de">${o.a.n}</span></button>`).join('')}</div>
+      <p class="gr-out" data-slot="out" aria-live="polite">Tippe eine an, dann siehst du, was sie bisher gebracht hat.</p>
+      <div class="sg-res-acts"><button class="btn primary big block" type="button" data-a="swap-ok" disabled><span>Tauschen</span></button>
+      <button class="btn quiet block" type="button" data-a="swap-back">${icon('back')}<span>Zurück zur Truhe</span></button></div>`;
+    F.over.scrollTop = 0;
+    announce(`Halsband voll. Welche Fähigkeit gibst du für ${name} ab?`);
+    el.querySelector('[data-drop]')?.focus({ preventScroll: true });
+  }
+  function drop(btn) {
+    const u = S.review().find((x) => x.a.n === btn.dataset.drop), stuck = u.a.r === 3, ok = F.over.querySelector('[data-a="swap-ok"]');
+    sfx.tap(); haptic(6);
+    swapOut = stuck ? null : u.a.n;
+    F.over.querySelectorAll('[data-drop]').forEach((x) => x.setAttribute('aria-pressed', String(x === btn)));
+    F.over.querySelector('[data-slot="out"]').innerHTML = `<b>${u.a.n}${u.c > 1 ? ` ×${u.c}` : ''}</b> ${u.a.d} ${stuck ? '<em>Klebt fest: Flüche wirst du nicht los.</em>' : `<em>Bisher: ${gain(u)}${u.c > 1 ? `. Alle ${u.c} gehen weg` : ''}.</em>`}`;
+    ok.disabled = stuck;
+    ok.querySelector('span').textContent = stuck ? 'Tauschen' : `${u.a.n} abgeben`;
   }
 
   // ---------- Pause, Fähigkeiten-Liste, Ergebnis ----------
+  // Was hat eine Fähigkeit gebracht? In Worten
+  const gain = (u) => {
+    const l = [];
+    const sign = (v, what) => { if (v) l.push(`${v < 0 ? '−' : '+'}${fmtNum(Math.abs(v))} ${what}`); };
+    sign(u.b, 'Knäuel'); sign(u.p, 'Punkte');
+    if (u.g) l.push(`${fmtNum(u.g)} Glöckchen`);
+    return l.join(', ') || (u.s ? `in ${u.s === 1 ? 'einem Wurf' : `${u.s} Würfen`} dabei` : 'noch kein Wurf');
+  };
   const listHTML = () => {
     const temp = S.temp && BY.get(S.temp), own = S.owned().reverse();
     if (!own.length && !temp) return '';
     const row = (a, c, more = '') => `<li>${abIcon(a, { mini: 1, stack: c > 1 ? c : 0 })}<span><b>${a.n}${c > 1 ? ` ×${c}` : ''}</b>${more}<span>${a.d}</span></span></li>`;
-    return `<h3 class="gr-list-h">Deine Fähigkeiten</h3><ul class="gr-list" tabindex="0">${temp ? row(temp, 1, '<em>nur in diesem Level</em>') : ''}${own.map((o) => row(o.a, o.c)).join('')}</ul>`;
+    const use = new Map(S.review().map((u) => [u.a.n, u]));
+    return `<h3 class="gr-list-h">Oscars Halsband <small>${S.worn().length} von ${SLOTS} Plätzen</small></h3><ul class="gr-list" tabindex="0">${temp ? row(temp, 1, '<em>nur in diesem Level</em>') : ''}${own.map((o) => row(o.a, o.c, `<em>${gain(use.get(o.a.n))}</em>`)).join('')}</ul>`;
+  };
+  // Rückblick auf der Ergebnis-Karte: die drei wertvollsten, auf Wunsch alle, dazu ein Tipp
+  const reviewHTML = () => {
+    const list = S.review(), top = Math.max(...list.map((u) => u.w), 0.001), tip = S.tip();
+    if (!list.length) return '';
+    const row = (u, i) => `<li${i > 2 ? ' class="more"' : ''}>${abIcon(u.a, { mini: 1, stack: u.c > 1 ? u.c : 0 })}<span><b>${u.a.n}${u.c ? '' : ' <small>(abgegeben)</small>'}</b><span>${gain(u)}</span>${u.w > 0 ? `<i style="--w:${Math.max(0.03, u.w / top).toFixed(3)}"></i>` : ''}</span></li>`;
+    return `<section class="gr-rev" data-slot="rev"><h3 class="gr-list-h">Das hat dir geholfen</h3><ol>${list.map(row).join('')}</ol>
+      ${list.length > 3 ? `<button class="btn quiet" type="button" data-a="rev" aria-expanded="false"><span>Alle ${list.length} Fähigkeiten zeigen</span></button>` : ''}
+      <p class="gr-rev-note soft">Gezählt ist, was es ohne die Fähigkeit nicht gegeben hätte. Hilfe beim Zielen, Fliegen oder Aussuchen lässt sich nicht zählen, dort steht nur, wie oft sie dabei war.</p>
+      ${tip ? `<p class="gr-tip"><b>Tipp fürs nächste Mal:</b> Zu ${tip.name} ${tip.pals.length > 1 ? 'passen' : 'passt'} auch ${tip.pals.join(' und ')}.</p>` : ''}</section>`;
   };
   function showPause() {
     if (closed || !F.over.hidden || !started || ended) return;
@@ -814,13 +871,22 @@ function stage({ p, onClose }) {
   F.over.addEventListener('click', (e) => {
     const pk = e.target.closest('[data-pick]');
     if (pk) { pick(pk); return; }
+    const dr = e.target.closest('[data-drop]');
+    if (dr) { drop(dr); return; }
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (a === 'go') { F.hideCard(); paused = false; last = 0; F.el.focus({ preventScroll: true }); resumeCard(); }
     else if (a === 'spin') spinWheel(e.target.closest('button'));
     else if (a === 'wheel-ok') wheelOk();
     else if (a === 'reroll') { if (!lock && S.reroll()) { sfx.toss(); haptic(12); store(S.save()); offer(); } }
     else if (a === 'skip') { if (!lock && S.skip()) { sfx.pop(); store(S.save()); F.hideCard(); F.el.focus({ preventScroll: true }); meta(); } }
-    else if (a === 'later') close(false);
+    else if (a === 'swap-ok') { if (!lock && swapIn && swapOut) take(swapIn, swapOut); }
+    else if (a === 'swap-back') { if (!lock) { const old = swapIn; sfx.tap(); offer(); F.over.querySelector(`[data-pick="${old}"]`)?.focus({ preventScroll: true }); } }
+    else if (a === 'rev') {
+      const b = e.target.closest('button');
+      sfx.tap();
+      b.closest('.gr-rev').classList.add('all');
+      b.remove();
+    } else if (a === 'later') close(false);
     else if (a === 'end') { if (twice(e.target.closest('button'), 'Wirklich beenden?')) { del(runKey(p)); showResult('stop'); } }
     else if (a === 'again') { sfx.pop(); close(true); }
     else if (a === 'close') close(false);
@@ -833,14 +899,14 @@ function stage({ p, onClose }) {
     const allTime = get(recKey(p), 0) || 0, best = S.levels;
     const isRec = best > allTime;
     if (isRec) set(recKey(p), best);
-    const t = todayOf(HU, p, day), next = HU.nextMark(best, t.n), own = S.owned();
+    const t = todayOf(HU, p, day), next = HU.nextMark(best, t.n);
     F.card(`
       <p class="sg-res-k">${why === 'stop' ? 'Lauf beendet' : why === 'throws' ? '5 Würfe verbraucht' : 'Keine Knäuel mehr'}</p>
       <p class="sg-res-h"><b class="tnum">${best}</b><span>Level geschafft</span></p>
       ${resultLine(gotPts, best, next, 'Level')}
       ${isRec ? `<p class="sg-res-all">${icon('crown')}<span>Neuer Rekord!</span></p>` : allTime ? `<p class="soft">Dein Rekord: Level ${allTime}</p>` : ''}
-      ${own.length ? `<div class="gr-res-ab" aria-label="Deine Fähigkeiten: ${own.map((o) => o.a.n).join(', ')}">${own.map((o) => abIcon(o.a, { mini: 1, stack: o.c > 1 ? o.c : 0 })).join('')}</div>` : ''}
-      <p class="soft">${fmtNum(S.score)} Punkte · ${S.shots} Würfe · bester Wurf ${S.bestN} Treffer</p>
+      ${reviewHTML()}
+      <p class="soft">${fmtNum(S.score)} Punkte · ${S.shots === 1 ? '1 Wurf' : `${S.shots} Würfe`} · bester Wurf ${S.bestN} Treffer</p>
       <p class="sg-res-day">Heute: <b>${t.pts * dw('bells')}</b> ${pts(t.pts * dw('bells'))} fürs Duell · nächste Hürde <b>Level ${t.next}</b></p>
       <div class="sg-res-acts">
         <button class="btn primary big block" type="button" data-a="again">${icon('refresh')}<span>Nochmal spielen</span></button>

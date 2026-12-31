@@ -93,6 +93,29 @@ async function run(browser, theme) {
   const d4 = await save();
   say(d4.level === 16 && d4.wheelDone && !(await page.locator('.gr-wheel').count()), 'Rad kommt nur einmal, weiter mit Level 16');
 
+  // Volles Halsband: eine neue Fähigkeit gibt es nur im Tausch
+  const twelve = ['Flummi', 'Echo', 'Echo', 'Rosarot', 'Leckerli', 'Fischhunger', 'Dicke Wolle', 'Gemütliches Körbchen', 'Federleicht', 'Jeder Dritte ein Riese', 'Trampolin', 'Mitdenkendes Körbchen', 'Glasknäuel'];
+  await put(craft(12, {}, twelve)); await reload(); await start(); await throwDown(); await page.mouse.up();
+  await page.waitForSelector('.gr-pick', { timeout: 12000 }); await page.waitForTimeout(1400);
+  say(/Halsband voll/.test(await txt('.gr-picks > .soft')), 'Truhe sagt, dass das Halsband voll ist');
+  const want = await page.locator('.gr-pick').evaluateAll((l) => l.find((x) => /nur im Tausch/.test(x.textContent))?.dataset.pick);
+  await page.click(`[data-pick="${want}"]`); await page.waitForSelector('.gr-collar'); await page.waitForTimeout(250);
+  say(await page.locator('.gr-collar button').count() === 12 && await page.locator('[data-a="swap-ok"]').isDisabled(), `Für ${want} muss eine von 12 weg`);
+  await page.click('[data-drop="Glasknäuel"]');
+  say(/Klebt fest/.test(await txt('.gr-out')) && await page.locator('[data-a="swap-ok"]').isDisabled(), 'Fluch lässt sich nicht abgeben');
+  await page.click('[data-drop="Echo"]');
+  say(/Echo abgeben/.test(await txt('[data-a="swap-ok"]')) && /Bisher: .*Alle 2 gehen weg/.test(await txt('.gr-out')), `„${await txt('.gr-out')}“`);
+  await shot('7-halsband');
+  await page.setViewportSize({ width: 340, height: 640 }); await page.waitForTimeout(300); await shot('7-halsband-340');
+  const col = await page.evaluate(() => { const c = document.querySelector('.sg-over .sg-card').getBoundingClientRect(), b = document.querySelector('[data-a="swap-ok"]').getBoundingClientRect(); return { l: c.left, r: innerWidth - c.right, bottom: b.bottom, wide: [...document.querySelectorAll('.gr-collar button')].some((x) => x.scrollWidth > x.clientWidth + 1) }; });
+  say(Math.abs(col.l - col.r) < 2 && col.bottom <= 640 && !col.wide, `Tausch passt auf 340 × 640 px (Knopf endet bei ${Math.round(col.bottom)})`);
+  await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(200);
+  await page.click('[data-a="swap-back"]');
+  say(await page.locator('.gr-pick').count() >= 3 && !!(await save()).have.Echo, 'Zurück zur Truhe, nichts verloren');
+  await page.click(`[data-pick="${want}"]`); await page.click('[data-drop="Echo"]'); await page.click('[data-a="swap-ok"]'); await page.waitForTimeout(500);
+  const d5 = await save();
+  say(d5.have[want] === 1 && !d5.have.Echo && Object.keys(d5.have).length === 12 && d5.level === 13, `${want} statt Echo, weiter mit Level ${d5.level}`);
+
   // Doppelte Hürde: Level 45 in einem weitergespielten Lauf zählt zwei Punkte (auch wenn heute erst wenige geschafft sind)
   await put(craft(45)); await reload(); await page.waitForSelector('.gr-saved');
   say(/Hürde: Level 45/.test(await txt('.gr-saved')), 'Startbild nennt die nächste Hürde des Laufs');
@@ -105,12 +128,14 @@ async function run(browser, theme) {
   // Pause: Liste, später weiter, Lauf beenden
   await page.click('.gr-strip'); await page.waitForSelector('.gr-list'); await page.waitForTimeout(400); await shot('5-pause');
   say(await page.locator('.gr-list li').count() === 2, 'Pause zeigt alle Fähigkeiten mit Erklärung');
+  say(/2 von 12 Plätzen/.test(await txt('.gr-list-h')) && await page.locator('.gr-list em').count() === 2, `Pause: „${await txt('.gr-list-h')}“`);
   await page.click('[data-a="later"]'); await page.waitForSelector('.gr-saved');
   say(/Level 46/.test(await txt('.gr-saved')), 'Später weiter: Lauf bleibt gespeichert');
   await start(); await page.click('.sg-pause'); await page.click('[data-a="end"]');
   say(/Wirklich/.test(await txt('[data-a="end"]')) && !!(await save()), 'Lauf beenden fragt erst nach');
   await page.click('[data-a="end"]'); await page.waitForSelector('.sg-res-h'); await page.waitForTimeout(2600); await shot('6-ende');
   say(/45/.test(await txt('.sg-res-h')) && !(await save()), `Ergebnis: „${await txt('.sg-res-h')}“, Lauf gelöscht`);
+  say(await page.locator('.gr-rev li').count() === 2, `Rückblick: „${await txt('.gr-rev ol')}“`);
   await page.click('[data-a="close"]'); await page.waitForSelector('.gr-start [data-a="start"]');
   say(/Level 45/.test(await txt('[data-slot="rec"]')) && !(await page.locator('.gr-saved').count()), `Rekord: „${await txt('[data-slot="rec"]')}“`);
   say(errors.length === 0, `keine Fehler ${JSON.stringify(errors).slice(0, 300)}`);

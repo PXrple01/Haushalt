@@ -48,7 +48,7 @@ test('Glöckchenregen: Level werden schwerer, Multiplikator, Wurf und Lauf aus d
 const bellRun = (S, rnd, { stop = 200, chest = true, each } = {}) => {
   let guard = 0;
   while (S.phase !== 'over' && S.levels < stop && guard++ < 1500) {
-    if (S.phase === 'chest') { const x = chest && GR.botPick(S, true, rnd); if (x) S.take(x); else S.skip(); continue; }
+    if (S.phase === 'chest') { if (chest) GR.botTake(S, true, rnd); else S.skip(); assert.ok(S.worn().length <= GR.SLOTS, 'höchstens 12 am Halsband'); continue; }
     S.setAim(GR.botAim(S, 20, rnd), true); S.fastShot(); each?.(S);
   }
   return S;
@@ -195,13 +195,86 @@ test('Glöckchenregen: Fähigkeiten für besondere Momente (letztes Knäuel, ein
   assert.equal(F.level, 11); assert.equal(have(F), n0 + 1); assert.ok(F.n('Vergesslich'));
 });
 
+test('Glöckchenregen: Halsband – 12 Plätze, tauschen, Mehrfache und Extra-Wolle brauchen keinen, Flüche kleben fest', () => {
+  const twelve = ['Flummi', 'Echo', 'Rosarot', 'Leckerli', 'Fischhunger', 'Dicke Wolle', 'Glockenspiel', 'Federleicht', 'Zoomies', 'Trampolin', 'Glasknäuel', 'Extra-Wolle', 'Reservewolle'];
+  const at = (offer, have = twelve, more = {}) => {
+    const S = GR.makeRun('band'); have.forEach((x) => S.learn(x));
+    return GR.makeRun('band', { from: { ...S.save(), wheelDone: true, phase: 'chest', chest: { n: 1, big: false, cost: 0, roll: 0, rolls: 1, picks: 1, offer }, level: 2, levels: 2, queue: [], ...more } });
+  };
+  let S = at(['Kopfüber', 'Echo', 'Extra-Wolle']);
+  assert.equal(GR.SLOTS, 12); assert.equal(S.worn().length, 12); assert.equal(S.loose().length, 11);
+  assert.deepEqual([S.fits('Kopfüber'), S.fits('Echo'), S.fits('Extra-Wolle')], [false, true, true]);
+  // Ohne, mit falschem oder mit verfluchtem Tausch passiert nichts
+  const before = JSON.stringify(S.save());
+  for (const out of [undefined, 'Silvester', 'Glasknäuel', 'Extra-Wolle']) assert.equal(S.take('Kopfüber', out), null, String(out));
+  assert.equal(JSON.stringify(S.save()), before);
+  assert.equal(S.take('Kopfüber', 'Zoomies').name, 'Kopfüber');
+  assert.ok(S.n('Kopfüber') && !S.n('Zoomies')); assert.equal(S.worn().length, 12); assert.equal(S.phase, 'aim'); assert.equal(S.level, 3);
+  assert.ok(!S.owned().some((o) => o.a.n === 'Zoomies'));
+  S = at(['Echo', 'Kopfüber']); S.take('Echo'); assert.equal(S.n('Echo'), 2); assert.equal(S.worn().length, 12);        // noch eins davon: kein Tausch
+  S = at(['Extra-Wolle']); S.take('Extra-Wolle'); assert.equal(S.worn().length, 12);
+  S = at(['Kopfüber'], [...twelve, 'Echo', 'Echo']); S.take('Kopfüber', 'Echo'); assert.equal(S.n('Echo'), 0);         // alle drei gehen weg
+  // Pakt mit dem Mond braucht zwei Plätze, Vergesslich lernt nur, was hinpasst
+  S = at(['Pakt mit dem Mond'], twelve.slice(0, 10)); assert.equal(S.worn().length, 10);
+  assert.ok(S.take('Pakt mit dem Mond').gift); assert.equal(S.worn().length, 12);
+  for (let i = 0; i < 40; i++) {
+    const Q = GR.makeRun('pakt' + i); twelve.slice(0, 11).forEach((x) => Q.learn(x));
+    const d = { ...Q.save(), wheelDone: true, phase: 'chest', chest: { n: i, big: true, cost: 0, roll: 0, rolls: 2, picks: 1, offer: [] }, level: 10, levels: 10, queue: [] };
+    const T = GR.makeRun('pakt' + i, { from: d }); T.reroll(); assert.ok(!T.chest.offer.includes('Pakt mit dem Mond'));
+    const V = GR.makeRun('verg' + i, { from: { ...at(['Kopfüber'], ['Vergesslich', ...twelve.slice(1)]).save(), seed: 'verg' + i, level: 10, levels: 10 } });
+    V.skip(); assert.equal(V.level, 11); assert.ok(V.worn().length <= 12 && V.n('Vergesslich'));
+  }
+  // Der Bot tauscht, ohne je mehr als 12 zu tragen, und behält seine Flüche
+  S = at(['Silvester', 'Rosa Knall', 'Kopfüber']); GR.botTake(S, true, makeRng('b')); assert.equal(S.worn().length, 12); assert.ok(S.n('Silvester') + S.n('Rosa Knall') + S.n('Kopfüber') === 1 && S.n('Glasknäuel'));
+});
+
+test('Glöckchenregen: Rückblick – zählt genau, was es ohne die Fähigkeit nicht gegeben hätte', () => {
+  const scene = (names, bells, more = {}) => {
+    const S = GR.makeRun('blick'); names.forEach((x) => S.learn(x));
+    const d = { ...S.save(), wheelDone: true, balls: 5, ...more };
+    d.bells = bells.map((b, id) => ({ id, x: 50, y: 60, kind: 'n', r: 2.5, lit: false, alive: true, ...b }));
+    d.pinkTotal = d.bells.filter((b) => b.kind === 'p').length; d.pinkHit = 0;
+    const T = GR.makeRun('blick', { from: d }); T.setAim(Math.PI / 2, true); T.fastShot();
+    return T;
+  };
+  // Ein Treffer: Punkte mit und ohne die Fähigkeit vergleichen
+  const pink = [{ kind: 'p' }, ...[30, 40, 50, 60].map((y) => ({ kind: 'p', x: 8, y }))], blue = [{ kind: 'n' }, { kind: 'p', x: 8, y: 40 }];
+  for (const [name, field, times = 1] of [['Rosarot', pink, 2], ['Schnelles Herz', pink], ['Liebesbrief', pink], ['Spiegelwelt', pink], ['Letzter Faden', pink], ['Alles oder nichts', pink], ['Glockenspiel', blue, 3], ['Blaues Wunder', blue], ['Blauer Montag', blue], ['Wollvorrat', blue]]) {
+    const base = ['Kein Körbchen']; // (nichts darf ins Körbchen fallen, sonst zählt der Fang mit)
+    const o = scene(base, field), S = scene([...base, ...Array(times).fill(name)], field, name === 'Wollvorrat' ? { balls: 11 } : {});
+    assert.ok(S.score > o.score, name);
+    assert.ok(Math.abs(S.use[name].p - (S.score - o.score)) <= 1, `${name}: ${S.use[name].p} statt ${S.score - o.score}`);
+    assert.equal(S.use[name].s, 1);
+  }
+  // Zwei Faktoren zusammen: jeder zählt, was ohne ihn fehlen würde
+  const two = scene(['Rosarot', 'Letzter Faden', 'Kein Körbchen'], pink), none = scene(['Kein Körbchen'], pink);
+  assert.equal(two.score, Math.round(none.score * 1.3 * 3)); assert.ok(Math.abs(two.use['Letzter Faden'].p - two.score * 2 / 3) <= 1);
+  // Glöckchen und Knäuel
+  const near = [{ kind: 'p' }, { kind: 'n', x: 56 }, { kind: 'n', x: 44 }, { kind: 'p', x: 8, y: 40 }];
+  const boom = scene(['Rosa Knall'], near); assert.ok(boom.use['Rosa Knall'].g >= 1 && boom.use['Rosa Knall'].p > 0);
+  assert.equal(scene(['Sparfuchs'], [{ kind: 'p' }]).use.Sparfuchs.b, 2);
+  const X = GR.makeRun('x'); X.learn('Extra-Wolle'); assert.equal(X.use['Extra-Wolle'].b, 3);
+  // Reihenfolge, abgelegte bleiben dabei, Tipp nennt nur, was fehlt und geht
+  const R = scene(['Flummi', 'Rosarot', 'Silvester', 'Kein Körbchen'], near), rev = R.review();
+  assert.equal(rev.length, 4); assert.equal(rev.at(-1).a.n, 'Flummi'); assert.equal(rev.at(-1).w, 0); assert.ok(rev[0].w >= rev[1].w);
+  assert.equal(scene([], pink).tip(), null);
+  for (let i = 0; i < 12; i++) {
+    const S = bellRun(GR.makeRun('tipp' + i), makeRng('t' + i), { stop: 8 }), t = S.tip(), gone = S.review().filter((u) => !u.c);
+    assert.ok(S.review().every((u) => Number.isFinite(u.w) && Number.isInteger(u.p) && Number.isInteger(u.b) && u.s <= S.shots));
+    assert.equal(S.review().length, S.owned().length + gone.length);
+    if (t) for (const x of t.pals) assert.ok(GRA.BY.has(x) && !GRA.LATER.has(x) && !S.have[x] && !GRA.CLASH[t.name]?.includes(x), `${t.name}: ${x}`);
+  }
+  for (const [k, l] of Object.entries(GRA.PAIR)) for (const x of [k, ...l]) assert.ok(GRA.BY.has(x), `PAIR: ${x}`);
+});
+
 test('Glöckchenregen: Spielstand – nach jedem Wurf speichern und laden ändert nichts, auch mitten im Flug', () => {
   const names = ['Hälften von Hälften', 'Zwei Fische', 'Kiki hilft mit', 'Funkenflug', 'Knallharter Dritter', 'Wackelpfote', 'Kater-Chaos', 'Zoomies', 'Rettungspfote'];
   let A = GR.makeRun('stand'), B = GR.makeRun('stand');
   names.forEach((x) => { A.learn(x); B.learn(x); });
   const rnd = makeRng('hand');
+  let swaps = 0;
   for (let i = 0; i < 40 && A.phase !== 'over'; i++) {
-    if (A.phase === 'chest') { const x = A.chest.offer[i % 3]; A.take(x); B.take(x); }
+    if (A.phase === 'chest') { const x = A.chest.offer[i % 3], out = A.fits(x) ? null : A.loose()[i % 5].a.n; if (out) swaps++; assert.ok(A.take(x, out)); assert.ok(B.take(x, out)); }
     else if (A.phase === 'wheel') { A.spin(); A.wheelOk(); B.spin(); B.wheelOk(); }
     else {
       const w = Math.floor(rnd() * 200) / 60, a = 0.3 + rnd() * 2.4;
@@ -216,7 +289,7 @@ test('Glöckchenregen: Spielstand – nach jedem Wurf speichern und laden änder
     assert.deepEqual(cut(B), cut(A), `Wurf ${i}`);
     A = GR.makeRun('egal', { from: A.save() }); B = GR.makeRun('egal', { from: A.save() });
   }
-  assert.ok(A.levels >= 2);
+  assert.ok(A.levels >= 2); assert.ok(Object.keys(A.use).length > 8);
   assert.equal(GR.canResume(null), false); assert.equal(GR.canResume({ v: 1 }), false);
 });
 
